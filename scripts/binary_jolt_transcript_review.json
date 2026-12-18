@@ -1,0 +1,43 @@
+{
+  "cost_model_version": 2,
+  "comparisons": {
+    "default": "254470.6906",
+    "set2": "162520.8328",
+    "sets_at_22": {
+      "1": "254470.69",
+      "2": "162520.83",
+      "3": "128954.14",
+      "4": "110232.08",
+      "5": "264917.28",
+      "6": "170655.41"
+    },
+    "default_exact": [
+      "86591888900255836951681253436591080774720887",
+      "340282366920938463463374607431768211456"
+    ],
+    "set2_exact": [
+      "55302973669931540410691727179699651262009743",
+      "340282366920938463463374607431768211456"
+    ],
+    "default_minus_set2_exact": [
+      "3911114403790537067623690782111428689088893",
+      "42535295865117307932921825928971026432"
+    ]
+  },
+  "resources": {
+    "K": 347,
+    "max_squeeze_bytes": 1096,
+    "max_squeeze_blocks": 9,
+    "static_squeeze_bytes": 312,
+    "front_squeeze_bytes": 632,
+    "max_sampled_queries": 270,
+    "trace_merkle_queries": 41850,
+    "static_merkle_queries": 33210,
+    "main_digest_queries": 116913,
+    "setup_permutation_queries": 32,
+    "setup_digest_queries": 536870913,
+    "absorbed_byte_limit": 137438549632,
+    "digest_query_sum": 536988174,
+    "v": 1073741824
+  }
+}

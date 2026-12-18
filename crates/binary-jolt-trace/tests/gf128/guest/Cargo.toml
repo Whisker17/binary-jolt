@@ -1,0 +1,60 @@
+[package]
+name = "gf128-contract-guest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+
+[workspace]
+
+[package.metadata.cargo-machete]
+# Shared #[path] modules live outside this package: ../workload.rs,
+# ../runtime_workload.rs, and the census runtime.
+ignored = [
+  "binary-jolt-keccak-gkr",
+  "binary-jolt-arith",
+  "binary-jolt-integer",
+  "binary-jolt-verifier",
+  "getrandom",
+  "jolt-algebra",
+  "jolt-transcript",
+  "rayon",
+]
+
+[features]
+default = ["accelerated", "prover"]
+accelerated = ["xgf128"]
+xgf128 = ["jolt-algebra/xgf128", "binary-jolt-keccak-gkr/xgf128"]
+runtime-contract = [
+  "dep:binary-jolt-verifier",
+  "binary-jolt-verifier/xgf128",
+  "dep:binary-jolt-arith",
+  "dep:jolt-transcript",
+  "dep:rayon",
+]
+# Enables the accumulator workload (mode 9).
+prover = []
+# The path-imported census runtime checks this cfg; this guest never enables it.
+canonical-node-shapes = []
+
+[dependencies]
+binary-jolt-verifier = { path = "../../../../../crates/binary-jolt-verifier", default-features = false, optional = true }
+binary-jolt-arith = { path = "../../../../../crates/binary-jolt-arith", default-features = false, optional = true }
+jolt-transcript = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "binary",
+  "transcript-keccak",
+], optional = true }
+rayon = { version = "1.12", optional = true }
+binary-jolt-integer = { path = "../../../../../crates/binary-jolt-integer", default-features = false }
+binary-jolt-keccak-gkr = { path = "../../../../../crates/binary-jolt-keccak-gkr", default-features = false }
+jolt-algebra = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "binary",
+] }
+jolt-platform = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false }
+getrandom = "=0.4.3"
+
+[profile.release]
+panic = "abort"
+opt-level = 2
+lto = true
+codegen-units = 1

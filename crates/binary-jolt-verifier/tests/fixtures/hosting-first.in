@@ -1,0 +1,44 @@
+binary_jolt_verifier::statement::PinnedContinuationGeometry { integer: { use core::num::NonZeroU16; binary_jolt_verifier::statement::PinnedIntegerGeometry { log_K_bytecode: 11, lowest_address: 2147483392, families: &[binary_jolt_verifier::key::FamilyEntry { kind: 2, n_max: 32 }, binary_jolt_verifier::key::FamilyEntry { kind: 3, n_max: 32 }, binary_jolt_verifier::key::FamilyEntry { kind: 9, n_max: 32 }, binary_jolt_verifier::key::FamilyEntry { kind: 10, n_max: 32 }], bytecode_widths: &[4, 4, 3], ram_widths: &[3, 3], log_committed_sheets: 0, rects: &[
+    binary_jolt_arith::family::segments::Rect {
+        column: 192,
+        row: 0,
+        log_columns: 6,
+        log_rows: 0,
+    },
+    binary_jolt_arith::family::segments::Rect {
+        column: 192,
+        row: 1,
+        log_columns: 5,
+        log_rows: 0,
+    },
+    binary_jolt_arith::family::segments::Rect {
+        column: 192,
+        row: 2,
+        log_columns: 4,
+        log_rows: 0,
+    },
+    binary_jolt_arith::family::segments::Rect {
+        column: 192,
+        row: 3,
+        log_columns: 3,
+        log_rows: 0,
+    },
+    binary_jolt_arith::family::segments::Rect {
+        column: 192,
+        row: 4,
+        log_columns: 2,
+        log_rows: 0,
+    },
+    binary_jolt_arith::family::segments::Rect {
+        column: 192,
+        row: 5,
+        log_columns: 1,
+        log_rows: 0,
+    },
+    binary_jolt_arith::family::segments::Rect {
+        column: 192,
+        row: 6,
+        log_columns: 0,
+        log_rows: 0,
+    },
+], pointer_chunks: Some(1), retained_pointer_chunks: None, placement_digest: [36, 243, 26, 22, 75, 107, 146, 141, 86, 185, 7, 153, 5, 210, 61, 141, 43, 202, 44, 89, 153, 39, 147, 169, 244, 164, 128, 44, 123, 165, 128, 150], registration_digest: [114, 127, 230, 79, 172, 201, 102, 16, 88, 146, 235, 139, 41, 60, 216, 206, 61, 81, 105, 95, 203, 6, 112, 221, 180, 76, 183, 148, 55, 76, 45, 27], version: NonZeroU16::new(1), hosting: || { use binary_jolt_verifier::{grinding::RoundBatch, hosting::Hosting}; let members: &[(RoundBatch, &[usize])] = &[(RoundBatch::Bytecode, &[]), (RoundBatch::Reduction, &[2, 2, 2, 2, 2, 2])]; Hosting::from_integer_schedule(members, &[]) } } } }

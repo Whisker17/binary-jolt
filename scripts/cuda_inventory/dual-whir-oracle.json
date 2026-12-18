@@ -1,0 +1,8 @@
+{
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "device::whir::tests::auxiliary::device_concurrent_auxiliary_and_trace_match_cpu"
+    ]
+  ]
+}

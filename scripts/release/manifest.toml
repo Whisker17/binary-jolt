@@ -1,0 +1,220 @@
+# What ships in the public single-commit release, and what the residue scan rejects.
+#
+# Every tracked file ships unless it matches an `exclude` pattern and no `keep` pattern. A
+# pattern ending in `/**` matches everything under that directory; any other pattern is an
+# fnmatch glob over the repository-relative path (`*` also matches `/`).
+
+[exclude]
+# Agent automation and the agent configuration that only serves internal review. `AGENTS.md`,
+# `CLAUDE.md` and the contributor skills in `[keep]` ship.
+agent = [
+  ".claude/**",
+  ".github/ai-merge-gate.md",
+  ".github/workflows/_fire-claude-routine.yml",
+  ".github/workflows/ai-merge-gate*.yml",
+  ".github/workflows/claude-routines.yml",
+  ".github/workflows/diff-classifier*.yml",
+  "scripts/ci/ai_merge_gate.py",
+  "scripts/ci/classifier_agent.py",
+  "scripts/ci/diff_classifier*.py",
+  "scripts/tests/fixtures/ai_merge_gate_*",
+  "scripts/tests/test_ai_merge_gate.py",
+  "scripts/tests/test_diff_classifier_comment.py",
+]
+# Internal notes, reports and release-preparation tooling.
+internal = [
+  "report.md",
+  "bytegate/**",
+  "docs/reports/**",
+  "scripts/release/**",
+  ".github/workflows/release-check.yml",
+]
+
+# A manual probe that compares the port fixtures against an internal base commit, which the
+# single-commit release does not contain. No test or CI job runs it.
+history = [
+  "crates/binary-jolt-verifier/src/stages/reduce/ports/batch/tests/port_inventory.*",
+]
+
+# Upstream Jolt's hosted benchmark harness and its tests. Binary Jolt's CI does not run them.
+upstream = ["scripts/bench/**", "scripts/tests/test_e2e_*.py"]
+
+# Files that ship even though an `exclude` pattern matches them.
+[keep]
+# Contributor skills for writing specs, docs, comments and tests.
+agent = [
+  ".claude/skills/analyze-spec/**",
+  ".claude/skills/comment-policy/**",
+  ".claude/skills/implement-spec/**",
+  ".claude/skills/new-spec/**",
+  ".claude/skills/test-policy/**",
+  ".claude/skills/update-docs/**",
+]
+
+# The public repository's default branch is `main`, and it has no epoch or personal branches.
+# The export and the residue scan apply these replacements in order to every shipped text file,
+# so internal CI keeps running on `feat/binary-jolt`. Each replacement must match some shipped
+# file, so one that no longer matches stops the export.
+[[rewrite]]
+old = "[feat/binary-jolt, 'epoch/**']"
+new = "[main]"
+
+[[rewrite]]
+old = "[epoch/4, feat/binary-jolt]"
+new = "[main]"
+
+[[rewrite]]
+old = "[quang/qed, feat/binary-jolt, epoch/4]"
+new = "[main]"
+
+[[rewrite]]
+old = "${{ (github.base_ref || github.ref_name) == 'feat/binary-jolt' && 'feat' || 'epoch' }} "
+new = ""
+
+[[rewrite]]
+old = "(github.base_ref == 'feat/binary-jolt' || github.base_ref == 'epoch/4')"
+new = "github.base_ref == 'main'"
+
+[[rewrite]]
+old = "(github.repository == 'a16z/jolt' && 'origin/main' || 'origin/feat/binary-jolt')"
+new = "'origin/main'"
+
+[[rewrite]]
+old = """
+  # manual run and pushes to quang/qed or epoch/4, and on pushes to feat/binary-jolt and PRs into
+  # epoch/4 only when they change an input of the build. PRs into feat/binary-jolt skip it.
+"""
+new = """
+  # manual run, and on pushes to main only when they change an input of the build. PRs into main
+  # skip it.
+"""
+
+[[rewrite]]
+old = "  # A PR into epoch/4 or a push to feat/binary-jolt runs the Lean build only when it changes an\n"
+new = "  # A push to main runs the Lean build only when it changes an\n"
+
+[[rewrite]]
+old = """
+          if [[ "$EVENT" == pull_request && "$BASE_REF" == epoch/4 ]]; then
+            range="$PR_BASE_SHA...$PR_HEAD_SHA"
+          elif [[ "$EVENT" == push && "$REF" == refs/heads/feat/binary-jolt &&
+"""
+new = """
+          if [[ "$EVENT" == push && "$REF" == refs/heads/main &&
+"""
+
+[[rewrite]]
+old = "  # GitHub schedules only the default branch, so nightly runs start once epoch 4 merges into feat/binary-jolt.\n"
+new = ""
+
+[[rewrite]]
+old = """
+                remotes = git(root, "for-each-ref", "--format=%(refname:short)", "refs/remotes/").decode().splitlines()
+                base_ref = next((ref for ref in ("origin/feat/binary-jolt", "private/feat/binary-jolt")
+                                 if ref in remotes), "origin/main")
+"""
+new = """
+                base_ref = "origin/main"
+"""
+
+[[rewrite]]
+old = """
+# The diff-scoped style rules need the branch the PR targets; CI uses feat/binary-jolt in the fork
+# and main upstream.
+base=""
+for candidate in "$remote/feat/binary-jolt" "$remote/main"; do
+"""
+new = """
+# The diff-scoped style rules need the branch the PR targets.
+base=""
+for candidate in "$remote/main"; do
+"""
+
+[[rewrite]]
+old = "feat/binary-jolt"
+new = "main"
+
+# Commands that must pass in the exported tree, run from its root with no git history. Cargo
+# builds and tests belong here too once the check runs on a build host or in CI.
+[check]
+commands = [
+  "python3 -B scripts/ci/check_docs_book.py --no-fragment-checks",
+  "python3 -B scripts/check_doc_citations.py",
+  "python3 -B scripts/check_specs_index.py",
+  "python3 -B scripts/check_style_invariants.py",
+  "python3 -B scripts/check_file_sizes.py --layout --all",
+  "python3 -B scripts/binary_jolt_grinding_ledger.py --check",
+  "python3 -B -m unittest scripts.tests.test_check_docs_book",
+  "python3 -B -m unittest scripts.tests.test_rust_spec_paths",
+  # Every `sorry` in the Lean development sits in a proof that owed-proofs.txt lists (comment
+  # lines are ignored).
+  "test \"$(grep -rnw --include='*.lean' sorry BinaryJoltQed | grep -cv -E ':[0-9]+:[[:space:]]*--')\" -eq \"$(python3 -B BinaryJoltQed/scripts/owed_proofs.py list | grep -cv 'not found')\"",
+]
+
+# Each rule is a regular expression applied line by line to every shipped text file. A hit
+# blocks the release once the scan runs with --strict. `allow` lists path patterns where the
+# rule does not apply, each with the reason.
+
+[residue.pr-number]
+about = "Pull-request numbers, which mean nothing without the internal history"
+# A `}` before `#` is a format placeholder followed by Lean's bit-vector width suffix, as in
+# `0x{:032x}#128`.
+pattern = '(?<![\w#&/}])#[0-9]{3,4}\b|\bbinary-jolt/(?:pull|issues)/[0-9]+'
+# Raw compute-sanitizer captures whose bytes their tests pin by SHA-256.
+allow = ["scripts/tests/fixtures/cuda-*-13.4.json"]
+
+[residue.commit]
+about = "Commit hashes that resolve in the internal repository"
+pattern = '\b[0-9a-f]{7,40}\b'
+# Raw compute-sanitizer captures whose bytes their tests pin by SHA-256.
+allow = ["scripts/tests/fixtures/cuda-*-13.4.json"]
+
+[residue.branch]
+about = "Internal branch names"
+pattern = '\b(?:epoch/[0-9]|quang/|feat/binary-jolt|e5-rc-design)'
+# Tests of the epoch-branch fixture exceptions name a made-up epoch branch.
+allow = [
+  "scripts/tests/test_binary_proof_tests.py",
+  "scripts/tests/test_epoch_stale.py",
+]
+
+[residue.decision-id]
+about = "Decision-ledger identifiers"
+pattern = '\bD[0-9]{2,3}\b'
+# The book checker validates `D<n>` citations against the book's decision list; its tests use
+# made-up identifiers. Drop this entry with the rule if the book drops the decision list.
+allow = ["scripts/tests/test_check_docs_book.py"]
+
+[residue.host]
+about = "Internal machine names"
+pattern = '(?i:\b(?:macpro|macair|personal-dev|rf-x86)\b)|\bBoat\b'
+allow = []
+
+# Home-relative forms count too: `$HOME/...`, `${HOME}/...`, `~/...` and Python's
+# `Path.home() / "..."`. Dot directories such as `~/.cargo` and the CI runner's
+# `/home/runner/` are standard locations and pass.
+[residue.home-path]
+about = "Paths into a developer's home directory"
+pattern = '''/Users/[A-Za-z]|/home/(?!runner/)[a-z]+/|(?<![\w.~/])~/(?!\.)[\w-]|\$\{?HOME\}?/(?!\.)|Path\.home\(\)\s*/\s*["'](?!\.)|Documents/SNARKs'''
+# The citation linter's tests feed it made-up home paths to check its own home-path rule.
+allow = ["scripts/tests/test_check_doc_citations.py"]
+
+[residue.internal-tool]
+about = "Internal benchmark-scheduling wrappers and research working directories"
+pattern = '\b(?:macslot|benchlock|memcap)\b|\bwork/(?:runs|tools)/'
+allow = []
+
+[residue.email]
+about = "Email addresses other than documentation placeholders and the public contact jolt@a16z.com"
+pattern = '(?<![A-Za-z0-9._%+-])(?!jolt@a16z\.com\b)[A-Za-z0-9._%+-]{1,64}@(?!example\.|github\.com\b)[A-Za-z0-9-]+\.[A-Za-z.]{2,}'
+allow = ["third-party/**"]
+
+[residue.private-repo]
+about = "Links to private repositories and to the jeth guest's old location (the public names are a16z/binary-jolt and a16z/jeth)"
+pattern = 'binary-jolt-paper|jolt-binary-research|aerie-private|quangvdao/jeth'
+allow = []
+
+[residue.agent]
+about = "References to AI agents and their workflows"
+pattern = '\b(?:Claude|Codex|ChatGPT|GPT-[0-9]|AI-generated|AI merge gate)\b'
+allow = []

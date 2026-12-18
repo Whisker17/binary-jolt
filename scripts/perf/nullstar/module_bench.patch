@@ -1,0 +1,194 @@
+diff --git a/crates/magnetar/src/bin/module_bench.rs b/crates/magnetar/src/bin/module_bench.rs
+index f0cd8fa..52fca66 100644
+--- a/crates/magnetar/src/bin/module_bench.rs
++++ b/crates/magnetar/src/bin/module_bench.rs
+@@ -1,10 +1,15 @@
+ //! Prove and verify a checked Keccak chain, a Reth block, or a linked ML-DSA batch.
+ use magnetar::{
+     pcs::{self, flock::FlockFast, BackendId, Pcs},
++    runtime::workers,
+     zkvm::prover::{assemble, e2e, inputs::load_guest, keccak_shout, templates},
+ };
+ use sha3::{Digest, Keccak256, Sha3_256};
+-use std::{path::Path, time::Instant};
++use std::{
++    path::Path,
++    sync::{Barrier, OnceLock},
++    time::{Duration, Instant},
++};
+ 
+ #[path = "../../tools/bench_rss.rs"]
+ mod bench_rss;
+@@ -15,7 +20,7 @@ static ALLOCATOR: magnetar::runtime::pool::RoomAllocator = magnetar::runtime::po
+ fn main() -> pcs::Result<()> {
+     let args: Vec<_> = std::env::args().skip(1).collect();
+     let [directory, arg, mode] = args.as_slice() else {
+-        return Err("usage: module_bench GUEST (CALLS --checked-stores|CALLS --shout|FIXTURE --reth|COUNT --linked)".into());
++        return Err("usage: module_bench GUEST (CALLS --checked-stores|CALLS --shout|FIXTURE --reth|COUNT --linked|FIXTURE --program)".into());
+     };
+     let dir = Path::new(directory);
+     // Keep the original Keccak CLI's Flock Fast default. Other guests use the corpus profiles.
+@@ -41,9 +46,27 @@ fn hex(bytes: &[u8]) -> String {
+     bytes.iter().map(|x| format!("{x:02x}")).collect()
+ }
+ 
++// verify_unadmitted re-enters this pool. Rendezvous before timing so no other
++// worker can steal verifier tasks while it waits for the shared result.
++fn verify_one(verify: impl Fn() -> pcs::Result<Duration> + Sync) -> pcs::Result<Duration> {
++    let pool = workers::pool();
++    let ready = Barrier::new(pool.current_num_threads());
++    let result = OnceLock::new();
++    pool.broadcast(|_| {
++        ready.wait();
++        result.get_or_init(&verify);
++    });
++    result.into_inner().ok_or("empty verifier pool")?
++}
++
+ fn run<B: Pcs>(dir: &Path, arg: &str, mode: &str) -> pcs::Result<()> {
+-    let input = (mode == "--reth").then(|| Path::new(arg));
+-    let rss = input.is_some() && std::env::var_os("MAGNETAR_BENCH_RSS").is_some();
++    // `--program -` reads the guest's own fixture.
++    let input = (mode == "--reth" || (mode == "--program" && arg != "-")).then(|| Path::new(arg));
++    let rss = mode == "--reth" && std::env::var_os("MAGNETAR_BENCH_RSS").is_some();
++    let single = std::env::var("MAGNETAR_BENCH_VERIFY_ONE").as_deref() == Ok("1");
++    if single && rss {
++        return Err("single-thread verification requires external RSS measurement".into());
++    }
+     let (elf, config, mut fixture) = load_guest(dir, input)?;
+     let env = pcs::KeyEnv {
+         scratch: &std::env::temp_dir(),
+@@ -57,17 +80,45 @@ fn run<B: Pcs>(dir: &Path, arg: &str, mode: &str) -> pcs::Result<()> {
+             expected = Keccak256::digest(expected).into();
+         }
+     }
++    let mut times = None;
++    let mut program_mode = "full";
+     let start = Instant::now();
+     let (mut parts, facts) = match mode {
+         "--reth" => {
+-            let (parts, facts, program) = assemble::parts_from_elf_committed::<B>(
++            let program = assemble::Preprocessed::<B>::committed(
+                 &elf,
+                 config,
+-                &fixture,
+                 templates::STANDARD_PROVIDERS,
+                 &env,
+             )?;
++            let commit = start.elapsed();
++            let t = Instant::now();
++            let (parts, facts, program) = program.parts(&fixture)?;
++            times = Some((commit, t.elapsed()));
++            let program = program.ok_or("committed mode without its committed program")?;
+             pre.push(program.precommitment);
++            program_mode = "committed";
++            (parts, facts)
++        }
++        "--program" => {
++            // As the corpus driver: full-program mode, or committed mode where full mode refuses with Π7.
++            let program = match assemble::Preprocessed::<B>::full(&elf, config, templates::STANDARD_PROVIDERS) {
++                Err(e) if e.contains("row: \"Π7\"") => assemble::Preprocessed::<B>::committed(
++                    &elf,
++                    config,
++                    templates::STANDARD_PROVIDERS,
++                    &env,
++                )?,
++                other => other?,
++            };
++            let commit = start.elapsed();
++            let t = Instant::now();
++            let (parts, facts, program) = program.parts(&fixture)?;
++            times = Some((commit, t.elapsed()));
++            if let Some(program) = program {
++                pre.push(program.precommitment);
++                program_mode = "committed";
++            }
+             (parts, facts)
+         }
+         "--linked" => {
+@@ -96,7 +147,9 @@ fn run<B: Pcs>(dir: &Path, arg: &str, mode: &str) -> pcs::Result<()> {
+             (parts, facts)
+         }
+         "--checked-stores" | "--shout" => {
++            let t = Instant::now();
+             let (provider, calls) = keccak_shout::prepare(&elf, &config, &mut fixture, 0, 1 << 30)?;
++            let discovery = t.elapsed();
+             let provider = if mode == "--checked-stores" {
+                 provider.checked_stores()
+             } else {
+@@ -109,7 +162,11 @@ fn run<B: Pcs>(dir: &Path, arg: &str, mode: &str) -> pcs::Result<()> {
+                 &templates::traps::Traps,
+                 &templates::atomic::Atomics,
+             ];
+-            let (parts, facts) = assemble::parts_from_elf::<B>(&elf, config, &fixture, providers)?;
++            let program = assemble::Preprocessed::<B>::full(&elf, config, providers)?;
++            let commit = start.elapsed() - discovery;
++            let t = Instant::now();
++            let (parts, facts, _) = program.parts(&fixture)?;
++            times = Some((commit, discovery + t.elapsed()));
+             if calls != arg.parse::<usize>()? || parts.statement.outputs != expected {
+                 return Err("incorrect Keccak call count or guest digest".into());
+             }
+@@ -125,13 +182,15 @@ fn run<B: Pcs>(dir: &Path, arg: &str, mode: &str) -> pcs::Result<()> {
+     // Count real fetches before proving can release the CPU trace. Exclude
+     // this diagnostic pass from both the prover and end-to-end timers.
+     let census = Instant::now();
+-    if mode == "--reth" {
++    if matches!(mode, "--reth" | "--program") {
+         details = reth_profile(&parts, facts.halt_cycle + 1);
+     }
+     let census_time = census.elapsed();
++    let key_start = Instant::now();
+     let params = B::params(&parts.slots.pcs)?;
+     let pk = B::prover_key(&params, &env)?;
+     let vk = B::verifier_key(&params, &env)?;
++    let key_setup = key_start.elapsed();
+     parts.cpu.allow_release();
+     let g = parts.take_g();
+     let setup = start.elapsed() - census_time;
+@@ -141,7 +200,7 @@ fn run<B: Pcs>(dir: &Path, arg: &str, mode: &str) -> pcs::Result<()> {
+     let t = Instant::now();
+     let (proof, _) = e2e::prove::<B>(&pk, &parts.public(), &parts.witness(), g, pre)?;
+     let proving = t.elapsed();
+-    let (verification, total, outputs) = if rss {
++    let (verification, mut total, outputs) = if rss {
+         let prove_peak = bench_rss::peak_rss()?;
+         drop((pk, params, elf));
+         let outputs = hex(&parts.statement.outputs);
+@@ -153,9 +212,17 @@ fn run<B: Pcs>(dir: &Path, arg: &str, mode: &str) -> pcs::Result<()> {
+         // Exclude RSS bookkeeping and allocator cleanup from end-to-end time.
+         (elapsed, setup + proving + elapsed, outputs)
+     } else {
+-        let t = Instant::now();
+-        e2e::verify_unadmitted::<B>(&vk, &parts.public(), trusted.as_deref(), &proof)?;
+-        let elapsed = t.elapsed();
++        let public = parts.public();
++        let verify = || {
++            let t = Instant::now();
++            e2e::verify_unadmitted::<B>(&vk, &public, trusted.as_deref(), &proof)?;
++            Ok(t.elapsed())
++        };
++        let elapsed = if single {
++            verify_one(verify)?
++        } else {
++            verify()?
++        };
+         let total = start.elapsed() - census_time;
+         if matches!(mode, "--checked-stores" | "--shout") {
+             let mut inputs = Sha3_256::new();
+@@ -171,6 +238,15 @@ fn run<B: Pcs>(dir: &Path, arg: &str, mode: &str) -> pcs::Result<()> {
+         }
+         (elapsed, total, hex(&parts.statement.outputs))
+     };
++    if let Some((commit, assembly)) = times {
++        total = assembly + proving;
++        let threads = workers::pool().current_num_threads();
++        let verify_threads = if single { 1 } else { threads };
++        details.push_str(&format!(
++            " program_commit_s={:.9} trace_witness_s={:.9} key_setup_s={:.9} threads={threads} verify_threads={verify_threads} mode={program_mode} verified=true",
++            commit.as_secs_f64(), assembly.as_secs_f64(), key_setup.as_secs_f64()
++        ));
++    }
+     if let Some(path) = std::env::var_os("MAGNETAR_BENCH_PROOF_OUT") {
+         std::fs::write(path, &proof)?;
+     }

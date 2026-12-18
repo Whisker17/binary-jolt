@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Pre-push hook: the fast checks of the rust.yml "Quick lints" job, so a push does not spend a CI
+# run on formatting, TOML layout, typos or the style invariants.
+# Install once per clone or worktree: git config core.hooksPath scripts/hooks
+# Skip once with `git push --no-verify`.
+set -uo pipefail
+
+remote="${1:-origin}"
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+failed=()
+run() {
+    local name="$1"
+    shift
+    echo "pre-push: $name"
+    if ! "$@"; then
+        failed+=("$name")
+    fi
+}
+
+run "cargo fmt --all --check" cargo fmt --all --check
+
+if command -v taplo >/dev/null 2>&1; then
+    run "taplo fmt --check" env RUST_LOG=warn taplo fmt --check
+else
+    echo "pre-push: taplo not installed; skipping taplo fmt --check"
+fi
+
+if command -v typos >/dev/null 2>&1; then
+    run "typos" typos .
+else
+    echo "pre-push: typos not installed; skipping typos"
+fi
+
+# The diff-scoped style rules need the branch the PR targets; CI uses feat/binary-jolt in the fork
+# and main upstream.
+base=""
+for candidate in "$remote/feat/binary-jolt" "$remote/main"; do
+    if git rev-parse --verify --quiet "$candidate" >/dev/null; then
+        base="$candidate"
+        break
+    fi
+done
+if [ -n "$base" ]; then
+    run "check_style_invariants.py --base $base" python3 scripts/check_style_invariants.py --base "$base"
+else
+    run "check_style_invariants.py" python3 scripts/check_style_invariants.py
+fi
+
+if [ "${#failed[@]}" -gt 0 ]; then
+    printf 'pre-push: failed: %s\n' "${failed[@]}" >&2
+    echo "pre-push: fix the above or push with --no-verify" >&2
+    exit 1
+fi

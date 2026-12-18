@@ -1,0 +1,40 @@
+[package]
+name = "binary-jolt-bench-prod"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[lints]
+workspace = true
+
+[features]
+default = ["arch"]
+arch = ["binary-jolt-prover/arch"]
+test-utils = ["binary-jolt-prover/test-utils"]
+trace-timing = [
+  "binary-jolt-prover/trace-timing",
+  "dep:tracing-chrome",
+  "dep:tracing-subscriber",
+]
+
+[dependencies]
+binary-jolt-arith.workspace = true
+binary-jolt-isa = { workspace = true, features = ["image"] }
+binary-jolt-prover = { path = "../binary-jolt-prover", default-features = false }
+binary-jolt-verifier.workspace = true
+binary-jolt-trace = { workspace = true, features = ["emulator"] }
+clap.workspace = true
+common.workspace = true
+hex.workspace = true
+rayon.workspace = true
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true, features = ["std"] }
+sha2.workspace = true
+thiserror.workspace = true
+tracing-chrome = { workspace = true, optional = true }
+tracing-subscriber = { workspace = true, optional = true }
+
+[[bench]]
+name = "real_programs"
+harness = false

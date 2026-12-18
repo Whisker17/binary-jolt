@@ -1,0 +1,193 @@
+[package]
+name = "binary-jolt-prover"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Binary-field RV64I prover protocol"
+
+[lints]
+workspace = true
+
+[features]
+binary-mul-count = [
+  "jolt-field/binary-mul-count",
+  "binary-jolt-kernels/binary-mul-count",
+]
+# Counts F_q multiplications for the BitZ verifier's operation-count test.
+bitz-mul-count = ["binary-jolt-integer/mul-count"]
+keccak-precompile = ["binary-jolt-verifier/keccak-precompile"]
+default = ["arch"]
+arch = ["binary-jolt-pcs/arch"]
+allocative = [
+  "dep:allocative",
+  "binary-jolt-kernels/allocative",
+  "binary-jolt-verifier/allocative",
+  "jolt-kernels/allocative",
+  "jolt-verifier/allocative",
+]
+parallel = ["jolt-kernels/parallel", "jolt-sumcheck/parallel"]
+trace-timing = [
+  "binary-jolt-trace/trace-timing",
+  "binary-jolt-kernels/trace-timing",
+]
+# Enables the allocation inventory on the streaming CPU continuation benchmark.
+continuation-heap = ["trace-timing"]
+nvtx = ["dep:nvtx"]
+profiling = [
+  "dep:tracing-subscriber",
+  "dep:libc",
+  "dep:serde",
+  "dep:serde_json",
+]
+test-utils = [
+  "binary-jolt-arith/test-utils",
+  "binary-jolt-verifier/test-utils",
+  "binary-jolt-kernels/test-utils",
+  "binary-jolt-pcs/test-utils",
+  "binary-jolt-transcript/test-utils",
+  "dep:rand",
+]
+# Exposes `test_programs`: the small RV64I test programs and the builders that
+# run them and return their statement, preprocessing, witness and facts, for
+# this crate's tests and for tools outside the workspace.
+test-programs = ["test-utils"]
+
+[dependencies]
+binary-jolt-isa = { workspace = true, features = ["image"] }
+binary-jolt-tracer.workspace = true
+nvtx = { version = "=2.1.0", optional = true, default-features = false, features = [
+  "std",
+] }
+binary-jolt-keccak = { path = "../binary-jolt-keccak", features = ["prover"] }
+jolt-program = { workspace = true, features = ["image"] }
+allocative = { workspace = true, optional = true }
+sha3.workspace = true
+common.workspace = true
+jolt-protocol-traits.workspace = true
+jolt-field = { workspace = true, features = ["binary"] }
+jolt-poly.workspace = true
+binary-jolt-arith.workspace = true
+binary-jolt-integer.workspace = true
+jolt-riscv.workspace = true
+binary-jolt-kernels = { path = "../binary-jolt-kernels" }
+rayon.workspace = true
+jolt-sumcheck = { workspace = true, features = ["parallel"] }
+jolt-utils = { workspace = true, features = ["parallel"] }
+jolt-transcript = { workspace = true, features = ["transcript-keccak"] }
+thiserror.workspace = true
+jolt-kernels.workspace = true
+jolt-kernel-algorithms.workspace = true
+jolt-prover.workspace = true
+jolt-verifier.workspace = true
+tracing.workspace = true
+tracing-subscriber = { workspace = true, optional = true }
+libc = { workspace = true, optional = true }
+serde = { workspace = true, optional = true, features = ["std"] }
+serde_json = { workspace = true, optional = true, features = ["std"] }
+binary-jolt-verifier = { workspace = true, features = ["prover"] }
+binary-jolt-pcs.workspace = true
+binary-jolt-transcript = { workspace = true, features = [
+  "sumcheck",
+  "prover-grinding",
+  "transcript-keccak",
+] }
+rand = { workspace = true, optional = true, features = ["std", "std_rng"] }
+hex.workspace = true
+sysinfo.workspace = true
+
+[dev-dependencies]
+binary-jolt-recursion = { path = "../binary-jolt-recursion", features = [
+  "test-utils",
+] }
+keccak-rv-verifier-guest = { path = "../binary-jolt-keccak/rv-census/guest", default-features = false, features = [
+  "host",
+  "host-test-utils",
+] }
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true, features = ["std"] }
+sha2.workspace = true
+binary-jolt-tracer = { workspace = true, features = [
+  "test-utils",
+  "transpile-experimental",
+] }
+num-bigint = { workspace = true, features = ["std"] }
+continuation-guests = { path = "benches/guests/continuations" }
+ecrecover-guest = { path = "benches/guests/ecrecover", features = ["host"] }
+object.workspace = true
+tracer = { workspace = true, features = ["std", "test-utils"] }
+libc.workspace = true
+jolt = { workspace = true, features = ["default", "host"] }
+postcard = { workspace = true, features = ["use-std"] }
+btreemap-guest = { workspace = true }
+software-sha2-chain-guest = { path = "tests/fixtures/standard/software-sha2-chain" }
+software-sha3-chain-guest = { path = "tests/fixtures/standard/software-sha3-chain" }
+binary-jolt-kernels = { path = "../binary-jolt-kernels", features = [
+  "test-utils",
+] }
+binary-jolt-planner = { path = "../binary-jolt-planner", features = [
+  "test-utils",
+] }
+binary-jolt-transcript = { workspace = true, features = ["schedule"] }
+binary-jolt-trace = { workspace = true, features = ["emulator"] }
+jolt-program = { workspace = true, features = ["image"] }
+tracing-subscriber.workspace = true
+tracing-chrome.workspace = true
+binary-jolt-prover = { path = ".", features = ["test-programs"] }
+
+# Most integration suites are modules of one binary; tests/rest/main.rs says
+# which suites keep a binary of their own.
+[[test]]
+name = "rest"
+path = "tests/rest/main.rs"
+
+[[test]]
+name = "real_programs_bitz"
+path = "benches/real_programs.rs"
+required-features = ["test-utils"]
+
+[[test]]
+name = "configured"
+path = "tests/configured/main.rs"
+required-features = ["test-utils"]
+
+[[test]]
+name = "tamper"
+required-features = ["test-utils"]
+
+[[test]]
+name = "e2e"
+required-features = ["test-utils"]
+
+[[test]]
+name = "device_trace_measurements"
+path = "tests/device/trace_measurements.rs"
+
+[[bench]]
+name = "real_programs"
+harness = false
+required-features = ["test-utils"]
+
+[[bench]]
+name = "continuations_cpu"
+harness = false
+required-features = ["test-utils"]
+
+[[example]]
+name = "pq_sig_measure"
+required-features = ["test-utils"]
+
+[[example]]
+name = "generate_digest_fixture"
+required-features = ["test-utils"]
+
+[[example]]
+name = "keccak_native_verifier_census"
+required-features = ["test-utils", "trace-timing"]
+
+[[example]]
+name = "binary_multiply_profile"
+required-features = ["test-utils"]
+
+[[example]]
+name = "floor_scorecard"
+required-features = ["test-utils", "profiling"]

@@ -1,0 +1,98 @@
+[files]
+# golden_bytes.rs is hex fixture data (byte-encoding pins); hex substrings
+# trigger false positives ("ede", "ba").
+extend-exclude = [
+  "patches/*.patch",
+  "crates/jolt-algebra/tests/golden_bytes.rs",
+  "**/fuzz/artifacts/**",
+  "**/fuzz/corpus/**",
+  "**/fuzz/fixtures/**",
+  "**/fuzz/regressions/**",
+  "**/fuzz/seeds/**",
+  # Generated Sail model: Sail's name mangling (`zopz0zIzJ_u`) reads as misspellings.
+  "third-party/sail-riscv-lean/LeanRV64D/**",
+]
+
+[default]
+# Frozen digest and sponge-state strings are hexadecimal data.
+extend-ignore-re = ['"[0-9a-f]{16,}"']
+
+[default.extend-words]
+"groth" = "groth"
+"fle" = "fle"
+"sie" = "sie"
+"stip" = "stip"
+"thr" = "thr"
+"thre" = "thre"
+"numer" = "numer"
+"Hax" = "Hax"
+"Toom" = "Toom"
+# "iy" is an index variable (paired with "ix") in jolt-poly's lagrange code.
+"iy" = "iy"
+# ".cmo" is the OCaml bytecode object extension (HOL Light build check).
+"cmo" = "cmo"
+# sail_riscv_sim config schema field names (tests/arch-tests/jolt/sail.json):
+# "nto" is Zawrs "no timeout", "useed"/"sseed" are Zkr entropy CSR fields.
+"nto" = "nto"
+"useed" = "useed"
+"sseed" = "sseed"
+"mis" = "mis"
+# RISC-V mstatus field names (SXL, UXL) in the M-mode trap and CSR spec.
+"sxl" = "sxl"
+# "tru"/"unt" are the trusted/untrusted advice commitment-object shorthands
+# (A_tru, A_unt) in the packed (Akita) prove path docs.
+"tru" = "tru"
+"unt" = "unt"
+# Canonical Akita schedule artifact extension.
+"aks" = "aks"
+# Names in BinaryJoltQed/BinaryJoltQed/Hart (adapted from jolt-qed): `ue`, the end of the
+# untrusted advice region, and `thmName`, a macro's theorem-name argument.
+"ue" = "ue"
+"thm" = "thm"
+# Mathlib's morphism names (`RingHom`, `ZMod.castHom`) and "ring hom" in the BinaryJoltQed docs.
+"hom" = "hom"
+
+[default.extend-identifiers]
+# A Sail-mangled name of the generated model, used in BinaryJoltQed/BinaryJoltQed/Hart.
+"zopz0zIzJ_u" = "zopz0zIzJ_u"
+
+[type.lean]
+# Plan.lean's frontier lists chains of row exponents as space-separated hex words.
+extend-ignore-re = ['"[0-9a-f ]+ ba [0-9a-f ]+"']
+
+[type.lean.extend-words]
+# BinaryJoltQed hypothesis and local names (`hge`: a `≥` fact, `hel`, `happend`, `alog`: the
+# log a run returns) and `nd`, the product n·d in a cost formula.
+"hge" = "hge"
+"hel" = "hel"
+"happend" = "happend"
+"alog" = "alog"
+"nd" = "nd"
+# `gam` is the WHIR batching challenge γ, beside `lam` (λ), in Verifier/Commitment/Whir.
+"gam" = "gam"
+
+[type.ocaml.extend-words]
+# HOL Light tactic identifiers.
+"ASSUM" = "ASSUM"
+"THM" = "THM"
+
+[type.sh.extend-words]
+# HOL Light theorem type emitted and checked by the proof runner.
+"thm" = "thm"
+
+[type.rust.extend-words]
+# Hex known answers, `(aa, ba)` RAM split halves, and the NTT bench's "BA" label.
+"ba" = "ba"
+
+[type.py.extend-words]
+# Proof checkers contain this x86 immediate and the HOL Light theorem type.
+"ba" = "ba"
+"thm" = "thm"
+
+[type.md]
+# Git short hashes quoted in backticks (tests/arch-tests/README.md).
+extend-ignore-re = ["`[0-9a-f]{7,40}`"]
+
+[type.md.extend-words]
+# `nd`, the product n·d in the BinaryJoltQed docs' cost formulas.
+"nd" = "nd"

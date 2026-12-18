@@ -1,0 +1,8 @@
+{
+  "bounded-cuda": [
+    ["binary-jolt-cuda", "device::replay::tests::fragment::native_fragment_matches_cpu"],
+    ["binary-jolt-cuda", "device::replay::tests::resident::native_compact_scatter_matches_cpu"],
+    ["binary-jolt-cuda", "device::replay::tests::keccak::gf_events_expand_to_canonical_replay_and_bits_on_the_device"],
+    ["binary-jolt-cuda", "device::replay::tests::crossings::zicclsm_port_events_match_interpreter"]
+  ]
+}

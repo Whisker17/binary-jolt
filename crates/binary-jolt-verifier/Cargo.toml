@@ -1,0 +1,98 @@
+[package]
+name = "binary-jolt-verifier"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Binary-field RV64I verifier protocol"
+
+[lints]
+workspace = true
+
+[features]
+xgf128 = ["dep:jolt-platform", "jolt-field/xgf128", "binary-jolt-keccak/xgf128"]
+binary-mul-count = ["jolt-field/binary-mul-count"]
+keccak-precompile = [
+  "dep:jolt-platform",
+  "jolt-transcript/keccak-precompile",
+  "binary-jolt-transcript/keccak-precompile",
+]
+default = []
+node-row-profile = []
+observe-openings = []
+prover = [
+  "jolt-transcript/prover-grinding",
+  "jolt-transcript/prover-entropy",
+  "binary-jolt-transcript/prover-grinding",
+]
+allocative = ["dep:allocative", "jolt-protocol-traits/allocative"]
+fixture-generation = ["test-utils"]
+test-utils = [
+  "observe-openings",
+  "prover",
+  "jolt-transcript/test-utils",
+  "binary-jolt-transcript/test-utils",
+  "binary-jolt-arith/test-utils",
+  "binary-jolt-keccak/test-utils",
+]
+
+[dependencies]
+binary-jolt-isa = { workspace = true, features = ["serialization"] }
+jolt-platform = { workspace = true, optional = true }
+binary-jolt-keccak = { path = "../binary-jolt-keccak", default-features = false }
+binary-jolt-transcript = { workspace = true, features = [
+  "sumcheck",
+  "lane-cursor",
+  "transcript-keccak",
+] }
+allocative = { workspace = true, optional = true }
+sha3.workspace = true
+shake.workspace = true
+keccak.workspace = true
+bytemuck.workspace = true
+common.workspace = true
+num-bigint.workspace = true
+jolt-protocol-traits.workspace = true
+jolt-field = { workspace = true, features = ["binary"] }
+jolt-poly.workspace = true
+binary-jolt-arith.workspace = true
+binary-jolt-integer.workspace = true
+jolt-riscv.workspace = true
+jolt-sumcheck.workspace = true
+jolt-transcript = { workspace = true, features = [
+  "binary",
+  "transcript-keccak",
+] }
+tracing.workspace = true
+thiserror.workspace = true
+spongefish.workspace = true
+jolt-program.workspace = true
+jolt-verifier.workspace = true
+serde.workspace = true
+
+[target.'cfg(not(target_os = "zkvm"))'.dependencies]
+rayon.workspace = true
+
+[dev-dependencies]
+binary-jolt-isa = { workspace = true, features = ["image"] }
+binary-jolt-transcript = { workspace = true, features = [
+  "test-utils",
+  "prover-grinding",
+] }
+jolt-sumcheck = { workspace = true, features = ["prover"] }
+jolt-transcript = { workspace = true, features = [
+  "binary",
+  "prover-entropy",
+  "test-utils",
+  "prover-grinding",
+] }
+binary-jolt-arith = { workspace = true, features = ["test-utils"] }
+serde_json = { workspace = true, features = ["std"] }
+jolt-program = { workspace = true, features = ["image"] }
+binary-jolt-integer = { workspace = true, features = ["mul-count"] }
+
+[[test]]
+name = "port_calls"
+
+[[test]]
+name = "round_transcript"
+required-features = ["test-utils"]

@@ -1,0 +1,43 @@
+[package]
+name = "binary-jolt-planner"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Offline search and exact certificate of binary-jolt's Johnson-regime WHIR schedules"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+binary-jolt-arith.workspace = true
+binary-jolt-verifier.workspace = true
+clap.workspace = true
+num.workspace = true
+rayon.workspace = true
+serde_json = { workspace = true, features = ["std"] }
+sha2 = { workspace = true, optional = true }
+thiserror.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+
+[features]
+# The verifier-data catalogue sweeps the scoped descriptor constructors, which only
+# the verifier's `test-utils` build exports. Kept off by default so ordinary builds
+# never enable the verifier's test constructors through feature unification.
+test-utils = ["binary-jolt-verifier/fixture-generation", "dep:sha2"]
+
+[[bin]]
+name = "gen_whir_schedules"
+path = "src/bin/gen_whir_schedules.rs"
+
+[[bin]]
+name = "gen_verifier_data"
+path = "src/bin/gen_verifier_data.rs"
+required-features = ["test-utils"]
+
+[[bin]]
+name = "regen_sweeps"
+path = "src/bin/regen_sweeps.rs"
+required-features = ["test-utils"]

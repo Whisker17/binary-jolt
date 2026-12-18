@@ -1,0 +1,947 @@
+{
+  "format_epoch": 1,
+  "base": "3f2e4a2b6a75c1af77b18e39fff31ae7fcefd929",
+  "toolchains": {
+    "host_rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "guest_rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "objdump": "LLVM version 23.1.1-rust-1.99.1-stable",
+    "clang": "Homebrew clang version 23.1.1",
+    "nextest": "cargo-nextest 0.9.143 (60fa45f63 2026-08-04)\nrelease: 0.9.143\ncommit-hash: 60fa45f638ffc3f35e74afa65737f45fcd32db2a\ncommit-date: 2026-08-04\nhost: aarch64-apple-darwin",
+    "sdk_cli_source": "b2592437697854d15b6137ba4044423566a9281f"
+  },
+  "inputs": [
+    {
+      "path": "$REGEN_INPUTS/binary-jolt-sdk-b2592437697854d15b6137ba4044423566a9281f.tar.gz",
+      "stage": "guests",
+      "sha256": "e24faad21932941c4958efe27d8986dbb078d72707f98bf8dbdbc428bca8ed9f"
+    },
+    {
+      "path": "$REGEN_INPUTS/shape-inputs/block-26437503-plan.json",
+      "stage": "cpu",
+      "sha256": "179a9c1869970ea15f9584866126fbeb55e9fcb1f1a3517f6b32a003d1600c36"
+    },
+    {
+      "path": "$REGEN_INPUTS/shape-inputs/jeth-guest-c040eb49.elf",
+      "stage": "cpu",
+      "sha256": "c040eb49567e0d4d4f444303e1dd8b97b343e75d1e1fd92f4001962701e04298"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "crates/binary-jolt-prover/tests/rest/advice/generated_mul_schedule.rs",
+      "stage": "cpu",
+      "generator": "mkdir -p \"$(dirname \"$REGEN_OUT/crates/binary-jolt-prover/tests/rest/advice/generated_mul_schedule.rs\")\"\ncargo nextest run --locked --cargo-profile ci -p binary-jolt-verifier --features test-utils --lib --run-ignored only --no-tests=fail -E 'test(=admission::descriptor::tests::write_generated_mul_schedule)'\ncp \"$REGEN_OUT/crates/binary-jolt-prover/tests/rest/advice/generated_mul_schedule.rs\" crates/binary-jolt-prover/tests/rest/advice/generated_mul_schedule.rs",
+      "sha256": "8e58b9ce07a17eee01dace7c5a01698c9bb8c3b160904bab2f5ad8de992bbd32"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/vectors/continuation-absence-bitz-budgeted-sha3.json",
+      "stage": "cpu",
+      "generator": "CAPTURE_BASE_REV=71ca6bcece9eef26ed890a35dbf2b76781b8923f cargo nextest run --locked --cargo-profile ci -p binary-jolt-prover --features test-utils --test rest --run-ignored only --no-tests=fail -E 'test(=bitz::staged::continuations::budgeted::generate_budgeted_integer_continuation_vectors) | test(=bitz::staged::determinism::generate_late_integer_sha3_proof_vectors)'\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors\"\ncp crates/binary-jolt-prover/tests/vectors/continuation-absence-bitz-budgeted-sha3.json crates/binary-jolt-prover/tests/vectors/late-integer-budgeted-prime-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/\"",
+      "sha256": "af55f1f05f11e8032bbfd8c99ef63e84870e89cde2e66d80351494a76459da4f"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/vectors/late-integer-budgeted-prime-sha3.json",
+      "stage": "cpu",
+      "generator": "CAPTURE_BASE_REV=71ca6bcece9eef26ed890a35dbf2b76781b8923f cargo nextest run --locked --cargo-profile ci -p binary-jolt-prover --features test-utils --test rest --run-ignored only --no-tests=fail -E 'test(=bitz::staged::continuations::budgeted::generate_budgeted_integer_continuation_vectors) | test(=bitz::staged::determinism::generate_late_integer_sha3_proof_vectors)'\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors\"\ncp crates/binary-jolt-prover/tests/vectors/continuation-absence-bitz-budgeted-sha3.json crates/binary-jolt-prover/tests/vectors/late-integer-budgeted-prime-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/\"",
+      "sha256": "929e9b800a8238b23c412571ee090766030d5ff360e743f2e86ec9b2c3e291ac"
+    },
+    {
+      "path": "crates/binary-jolt-verifier/tests/vectors/binary_jolt_bitz_planner_vectors.json",
+      "stage": "cpu",
+      "generator": "python3 -I scripts/binary_jolt_bitz_planner_vectors.py --write\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-verifier/src/bitz/plan\" \"$REGEN_OUT/crates/binary-jolt-verifier/tests/vectors\"\ncp crates/binary-jolt-verifier/tests/vectors/binary_jolt_bitz_planner_vectors.json \"$REGEN_OUT/crates/binary-jolt-verifier/tests/vectors/binary_jolt_bitz_planner_vectors.json\"\ncp crates/binary-jolt-verifier/src/bitz/plan/tables.rs \"$REGEN_OUT/crates/binary-jolt-verifier/src/bitz/plan/tables.rs\"",
+      "sha256": "d153d225f5fa5a6e28b2c591d0154cb070843773f6a6c952ffbc1f8a638bff64"
+    },
+    {
+      "path": "crates/binary-jolt-verifier/src/bitz/plan/tables.rs",
+      "stage": "cpu",
+      "generator": "python3 -I scripts/binary_jolt_bitz_planner_vectors.py --write\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-verifier/src/bitz/plan\" \"$REGEN_OUT/crates/binary-jolt-verifier/tests/vectors\"\ncp crates/binary-jolt-verifier/tests/vectors/binary_jolt_bitz_planner_vectors.json \"$REGEN_OUT/crates/binary-jolt-verifier/tests/vectors/binary_jolt_bitz_planner_vectors.json\"\ncp crates/binary-jolt-verifier/src/bitz/plan/tables.rs \"$REGEN_OUT/crates/binary-jolt-verifier/src/bitz/plan/tables.rs\"",
+      "sha256": "0e4b2b11a0fe2da72b7b4585160ed08d7efadd3d79d868bc481e4cafd1e745cf"
+    },
+    {
+      "path": "crates/binary-jolt-planner/data/family-level-inputs.json",
+      "stage": "cpu",
+      "generator": "mkdir -p \"$REGEN_OUT/crates/binary-jolt-verifier/src/admission/descriptor\" \"$REGEN_OUT/crates/binary-jolt-planner/data\"\nbash scripts/binary_jolt_family_level_inputs.sh --write \"$REGEN_OUT/crates/binary-jolt-planner/data/family-level-inputs.json\" \"$REGEN_OUT/crates/binary-jolt-verifier/src/admission/descriptor/soundness_generated.rs\"",
+      "sha256": "31286a9b48b4e292f83efdd10fe456c639833b17e3adee36b097776e83055729"
+    },
+    {
+      "path": "crates/binary-jolt-verifier/src/admission/descriptor/soundness_generated.rs",
+      "stage": "cpu",
+      "generator": "mkdir -p \"$REGEN_OUT/crates/binary-jolt-verifier/src/admission/descriptor\" \"$REGEN_OUT/crates/binary-jolt-planner/data\"\nbash scripts/binary_jolt_family_level_inputs.sh --write \"$REGEN_OUT/crates/binary-jolt-planner/data/family-level-inputs.json\" \"$REGEN_OUT/crates/binary-jolt-verifier/src/admission/descriptor/soundness_generated.rs\"",
+      "sha256": "3581aa09cf0c3ec9276b900e826219c804e9a15e3a7534dc7ac933891fef6b4e"
+    },
+    {
+      "path": "scripts/binary_jolt_transcript_policy.json",
+      "stage": "cpu",
+      "generator": "python3 -B scripts/binary_jolt_transcript_policy.py --write\nmkdir -p \"$REGEN_OUT/scripts\"\ncp scripts/binary_jolt_transcript_policy.json \"$REGEN_OUT/scripts/binary_jolt_transcript_policy.json\"\ncp scripts/binary_jolt_public_positional.json \"$REGEN_OUT/scripts/binary_jolt_public_positional.json\"",
+      "sha256": "33c8892d91594b9b34c571611a68f166ebf9116076c6585b8db075bc7b3f1712"
+    },
+    {
+      "path": "scripts/binary_jolt_public_positional.json",
+      "stage": "cpu",
+      "generator": "python3 -B scripts/binary_jolt_transcript_policy.py --write\nmkdir -p \"$REGEN_OUT/scripts\"\ncp scripts/binary_jolt_transcript_policy.json \"$REGEN_OUT/scripts/binary_jolt_transcript_policy.json\"\ncp scripts/binary_jolt_public_positional.json \"$REGEN_OUT/scripts/binary_jolt_public_positional.json\"",
+      "sha256": "48919ef01f3977555e70e71b9e04e50896f00d2d78ea9608cde2dfab950bf220"
+    },
+    {
+      "path": "scripts/fixtures/registration_descriptor.json",
+      "stage": "cpu",
+      "generator": "mkdir -p \"$REGEN_OUT/scripts/fixtures\"\npython3 -B -m scripts.binary_jolt_registration_descriptor --write-scoped-eth-vectors --output \"$REGEN_OUT/scripts/fixtures/registration_descriptor.json\"",
+      "sha256": "3fb564071a31a6c2da20e00e7f66b850c089df20adcb4821a379ac03b6def50a"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/vectors/events-sha3.json",
+      "stage": "cpu",
+      "generator": "cargo run --locked --profile ci -p binary-jolt-prover --features test-utils --example generate_digest_fixture -- crates/binary-jolt-prover/tests/vectors\npython3 -B crates/binary-jolt-prover/tests/vectors/generate_digest_vectors.py --write\npython3 -B crates/binary-jolt-prover/tests/vectors/generate_key_vectors.py --check\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors\"\ncp crates/binary-jolt-prover/tests/vectors/events-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/events-sha3.json\"\ncp crates/binary-jolt-prover/tests/vectors/key-vectors-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/key-vectors-sha3.json\"\ncp crates/binary-jolt-prover/tests/vectors/key-sha3.bin \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/key-sha3.bin\"\ncp crates/binary-jolt-prover/tests/vectors/wire-sha3.bin \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/wire-sha3.bin\"\ncp crates/binary-jolt-prover/tests/vectors/digest_vectors.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/digest_vectors.json\"",
+      "sha256": "057522c612b0c92d568f2ad1ec5947cf6d441aa5c1580da7dbcac6be37be64d0"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/vectors/key-vectors-sha3.json",
+      "stage": "cpu",
+      "generator": "cargo run --locked --profile ci -p binary-jolt-prover --features test-utils --example generate_digest_fixture -- crates/binary-jolt-prover/tests/vectors\npython3 -B crates/binary-jolt-prover/tests/vectors/generate_digest_vectors.py --write\npython3 -B crates/binary-jolt-prover/tests/vectors/generate_key_vectors.py --check\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors\"\ncp crates/binary-jolt-prover/tests/vectors/events-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/events-sha3.json\"\ncp crates/binary-jolt-prover/tests/vectors/key-vectors-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/key-vectors-sha3.json\"\ncp crates/binary-jolt-prover/tests/vectors/key-sha3.bin \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/key-sha3.bin\"\ncp crates/binary-jolt-prover/tests/vectors/wire-sha3.bin \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/wire-sha3.bin\"\ncp crates/binary-jolt-prover/tests/vectors/digest_vectors.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/digest_vectors.json\"",
+      "sha256": "daa8d86188a33cb31421bada26a13320a6f95af9bad2e6a6da66d0b2df8a945f"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/vectors/key-sha3.bin",
+      "stage": "cpu",
+      "generator": "cargo run --locked --profile ci -p binary-jolt-prover --features test-utils --example generate_digest_fixture -- crates/binary-jolt-prover/tests/vectors\npython3 -B crates/binary-jolt-prover/tests/vectors/generate_digest_vectors.py --write\npython3 -B crates/binary-jolt-prover/tests/vectors/generate_key_vectors.py --check\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors\"\ncp crates/binary-jolt-prover/tests/vectors/events-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/events-sha3.json\"\ncp crates/binary-jolt-prover/tests/vectors/key-vectors-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/key-vectors-sha3.json\"\ncp crates/binary-jolt-prover/tests/vectors/key-sha3.bin \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/key-sha3.bin\"\ncp crates/binary-jolt-prover/tests/vectors/wire-sha3.bin \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/wire-sha3.bin\"\ncp crates/binary-jolt-prover/tests/vectors/digest_vectors.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/digest_vectors.json\"",
+      "sha256": "043136fa1c1822b400df14a14d8a36243966e58191bc6c84253c7771adbd3ced"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/vectors/wire-sha3.bin",
+      "stage": "cpu",
+      "generator": "cargo run --locked --profile ci -p binary-jolt-prover --features test-utils --example generate_digest_fixture -- crates/binary-jolt-prover/tests/vectors\npython3 -B crates/binary-jolt-prover/tests/vectors/generate_digest_vectors.py --write\npython3 -B crates/binary-jolt-prover/tests/vectors/generate_key_vectors.py --check\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors\"\ncp crates/binary-jolt-prover/tests/vectors/events-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/events-sha3.json\"\ncp crates/binary-jolt-prover/tests/vectors/key-vectors-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/key-vectors-sha3.json\"\ncp crates/binary-jolt-prover/tests/vectors/key-sha3.bin \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/key-sha3.bin\"\ncp crates/binary-jolt-prover/tests/vectors/wire-sha3.bin \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/wire-sha3.bin\"\ncp crates/binary-jolt-prover/tests/vectors/digest_vectors.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/digest_vectors.json\"",
+      "sha256": "e5bc796c7bcc224448dea1ebc273f16e6bdc3e6f7f6bbaa25a242017cab02b5a"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/vectors/digest_vectors.json",
+      "stage": "cpu",
+      "generator": "cargo run --locked --profile ci -p binary-jolt-prover --features test-utils --example generate_digest_fixture -- crates/binary-jolt-prover/tests/vectors\npython3 -B crates/binary-jolt-prover/tests/vectors/generate_digest_vectors.py --write\npython3 -B crates/binary-jolt-prover/tests/vectors/generate_key_vectors.py --check\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors\"\ncp crates/binary-jolt-prover/tests/vectors/events-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/events-sha3.json\"\ncp crates/binary-jolt-prover/tests/vectors/key-vectors-sha3.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/key-vectors-sha3.json\"\ncp crates/binary-jolt-prover/tests/vectors/key-sha3.bin \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/key-sha3.bin\"\ncp crates/binary-jolt-prover/tests/vectors/wire-sha3.bin \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/wire-sha3.bin\"\ncp crates/binary-jolt-prover/tests/vectors/digest_vectors.json \"$REGEN_OUT/crates/binary-jolt-prover/tests/vectors/digest_vectors.json\"",
+      "sha256": "8c61bae5fcfa37bc15ef48055db378b203b4db488e69b959efa400ae1597be47"
+    },
+    {
+      "path": "crates/binary-jolt-verifier/tests/vectors/session_vectors.json",
+      "stage": "cpu",
+      "generator": "python3 -B crates/binary-jolt-verifier/tests/vectors/generate_session_vectors.py --write\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-verifier/tests/vectors\"\ncp crates/binary-jolt-verifier/tests/vectors/session_vectors.json \"$REGEN_OUT/crates/binary-jolt-verifier/tests/vectors/session_vectors.json\"",
+      "sha256": "8713fbd2d80f938798d0497d4447c34873f0ded380910df1a32a4ab69de9ca79"
+    },
+    {
+      "path": "crates/binary-jolt-verifier/src/public/routes/lane_routes.bin",
+      "stage": "cpu",
+      "generator": "cargo nextest run --locked --cargo-profile ci -p binary-jolt-verifier --features test-utils --lib --run-ignored only -E 'test(=public::routes::template::generate::write_lane_route_templates)'\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-verifier/src/public/routes\"\ncp crates/binary-jolt-verifier/src/public/routes/lane_routes.bin \"$REGEN_OUT/crates/binary-jolt-verifier/src/public/routes/lane_routes.bin\"",
+      "sha256": "df3b98a41aef7979c3b00978608cca8dafb9a81258a791fae2eae474ad812d6b"
+    },
+    {
+      "path": "crates/binary-jolt-isa/tests/fixtures/decode_digests.txt",
+      "stage": "cpu",
+      "generator": "export BINARY_JOLT_DECODE_ELF_PATHS=\"$(python3 -B -c 'import json; m = json.load(open(\"scripts/binary-jolt-epoch-artifacts.json\")); print(\"\\n\".join(sorted(row[\"path\"] for row in m[\"artifacts\"] if row[\"path\"].endswith(\".elf\"))))')\"\nBINARY_JOLT_WRITE_DECODE_DIGESTS=1 cargo nextest run --locked -p binary-jolt-isa --test golden -E 'test(=committed_elf_decode_digests)'\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-isa/tests/fixtures\"\ncp crates/binary-jolt-isa/tests/fixtures/decode_digests.txt \"$REGEN_OUT/crates/binary-jolt-isa/tests/fixtures/decode_digests.txt\"",
+      "sha256": "1cd35a88a15abfda9c88772f96acc9f8d362e350aae284cf37d21ff6264a9732"
+    },
+    {
+      "path": "crates/binary-jolt-verifier/src/statement/bigint/shapes/block-key.bin",
+      "stage": "cpu",
+      "generator": "shape_dir=crates/binary-jolt-verifier/src/statement/bigint/shapes\nBINARY_JOLT_SHAPES_PLAN=\"$REGEN_INPUTS/shape-inputs/block-26437503-plan.json\" BINARY_JOLT_SHAPES_ELF=\"$REGEN_INPUTS/shape-inputs/jeth-guest-c040eb49.elf\" BINARY_JOLT_SHAPES_OUT=\"$REGEN_ROOT/$shape_dir\" cargo nextest run --locked --cargo-profile ci -p binary-jolt-prover --features test-utils --lib --run-ignored only --no-tests=fail -E 'test(=continuation::fit::tests::export_production_shape_inputs)'\nmkdir -p \"$REGEN_OUT/$shape_dir\"\ncp \"$shape_dir/block-key.bin\" \"$REGEN_OUT/$shape_dir/\"",
+      "sha256": "16ac404b9c0ba757ec353685597096b658c6d920cb2a7bba69862cfdcc309786"
+    },
+    {
+      "path": "crates/binary-jolt-planner/data/binary-jolt-verifier-data-manifest.json",
+      "stage": "cpu",
+      "generator": "cargo run --locked --profile ci -p binary-jolt-planner --features test-utils --bin gen_verifier_data -- --stage catalogue --write\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-planner/data\"\ncp crates/binary-jolt-planner/data/binary-jolt-verifier-data-manifest.json \"$REGEN_OUT/crates/binary-jolt-planner/data/binary-jolt-verifier-data-manifest.json\"",
+      "sha256": "f84950efe320720795622903be44f1d593320cbae17fadbdfa3e6dae9d39ed78"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binary-multiply-m.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "b05f127fef7ba4c0c6e3267b495583cd930b0902d040dfb2df49cbb245b31a04",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binary-multiply.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "78b54ea017a5d8b6115a7a176b64490b06d7a80bc3d1f9a978ca34c8c086091d",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-carryless-control.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "44d0d1aa0817bca53a68d7cab8bd93db52be56126306cc03ee056cc9e181e720",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-carryless-software.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "2ffb7b34795b51e6c95ebe5f2450efbd9ed155dbb157110e507eae52c5e9555e",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-carryless.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "a2b3bce9ac998e3a652413d77a829d440affb8bc3514ed57a334bd85655807e6",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-horner-control.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "89f012c495036c8811184ea63fff78082a24ea6477de5bcc75baab83c811d8ea",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-horner-software.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "36c0ee7a6c35be1b761b75a20d6c467a4fbe897a9f0c22c5e37d9104b1b8c7df",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-horner.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "97155f524f7e392fcc0711b8f7c14165708054fc508b5cf7950976529320b5ca",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-inner-control.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "0ed40e916d0247431fe1de4febf4d371f292cfc7bc9aa9a6bf6e072bfc56eb56",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-inner-software.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "b9ec03d09615becf53de19b124d59e502cee10d35b9b5e93949ebe31547a2f20",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-inner.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "91da2e61631bcc0314820458a3476080e01334db29fc8d95a07b5e7e3afd2c6f",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-mixed-control.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "9e0f60af472fa17a103934c2268a4cf87443833ff406e48b32b47392acba792e",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-mixed-software.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "0b7d26efae7a59e107bfeaa04c0c300cbaec7dfe290f95192fbfeccb8a4a73dc",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/binperf-mixed.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "13bd615a5ce997d2b6b81c58bbde67202fa947dd66b99914c3cecffd28687136",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/byte-checksum.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "610417a1608c02a093fdd162c12a0cedea58fc1452960d7e608c86fd8e9a8e4d",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/carryless-multiply.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "e62b94a269336332a313fd3761615a9515016902e52e6c19995a23162113ac1e",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/gf128-multiply.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "35db91f83c189bb3083c6f0cc95dc6e5a53b718562a06e12c8cd4499408b02d9",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/input-loop.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "f1cb0cf39f0b1ec2074ce6b07ff1c3d3a310e3db912818e171f4d01ae2bf0b70",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/recursion.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "11f987875efec335d59ca89048869596f4d5453403b959c52237ae114367b400",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/software-carryless-multiply.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "e8a5bf4a8e58f97afb9b297eeccc114f91bc12ca6e7a576af4d05c94171c2f5f",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/software-gf128-multiply.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "852c6c62c952629924fd2effae27f1ce369fe85233271b83e430810e4c2dfdac",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-trace/tests/fixtures/keccak-hash.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "84aabe7165e588582e8c9427676b2976a35ff0bc74d470322673e9373935e42c",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-trace/tests/fixtures/keccak-permutations.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "fa94e061bd7a181989751446a54c07b5a253aca6814651afc7eefbb2c0730c81",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-trace/tests/fixtures/keccak.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "ec9dd3eb4af0e1f2e207caf050541f47d0710697381825f5a01ed28c4631b81f",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-trace/tests/fixtures/software-keccak-permutations.elf",
+      "stage": "guests",
+      "generator": "RUSTFLAGS='-C target-feature=-m,-a,-c,-zmmul,-zca,-zaamo,-zalrsc' cargo build --locked --manifest-path crates/binary-jolt-trace/tests/fixtures/Cargo.toml --release --bins --target riscv64imac-unknown-none-elf\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures\"\nfor guest in binary-multiply-m binary-multiply binperf-carryless-control binperf-carryless-software binperf-carryless binperf-horner-control binperf-horner-software binperf-horner binperf-inner-control binperf-inner-software binperf-inner binperf-mixed-control binperf-mixed-software binperf-mixed byte-checksum carryless-multiply gf128-multiply input-loop recursion software-carryless-multiply software-gf128-multiply; do\n    \"$llvm/llvm-objcopy\" --remove-section=.comment \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/$guest.elf\"\ndone\nfor guest in keccak-hash keccak-permutations keccak software-keccak-permutations; do\n    cp \"$CARGO_TARGET_DIR/riscv64imac-unknown-none-elf/release/$guest\" \"$REGEN_OUT/crates/binary-jolt-trace/tests/fixtures/$guest.elf\"\ndone",
+      "sha256": "45be4c4487f4f5424cc8c7e6335fb452768627c8804d30767da57658b32ef4a4",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-add-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "13d04de2cbf0232cce3f7e3068aa8c7146db0e4239571bddc4612cc5afdfaed8",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-addi-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "b2d394afce68c2bfaf9a43a8cfd4b10a40ff01fb6ae21ca70b62e17df1f82b32",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-addiw-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "3814698e1119d39021f877efb545254de8a0c29b61b5d71b9e97543f1fd26609",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-addw-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "83327e62bfbbb56a20bf654b92dedeb3317fd91d859629ffecfbd55f4661ae90",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-and-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "9b5b53520f6d6c1957321bdb11066e37946569ef0f7e241afceda14f063a6feb",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-andi-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "4dc381b67d625afe0117d6719d6840ee560e97263f0e2f211dce24d3250b7258",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-auipc-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "8778ec99c2ef6a2b18870ed4a79d7be73a4b2a9df2181d68c4005c4f5a09b2b1",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-beq-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "1a000b50ad6fa9bb2df68d83e7163023f315b25255cc40574b94c505b678cd5a",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-bge-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "ad1dc82576a7edd9991637885edb4f3928a7255d7e8d33079e1533d6f5567b2d",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-bgeu-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "84bdc1ed2417425f497f89c49104f8635bf9fac8bbd1ed3a489c555498fcfdb6",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-blt-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "579b1bd7a1166249cc40ef56bea6c7e5a210e36ef69498ad57ec01771ad386b5",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-bltu-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "9f662e19885a9d755ee9bcc7464150f118f54475603dc8ced38e7acc9d321e1c",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-bne-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "facec0708d7f6dd7c1343956a609073239e7e417b8d3f77d37f4b6a30779ce1d",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-fence-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "303985524132383551ff41bd74b7149fc141a622c16fef6b99857d5dd94e1035",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-jal-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "26d1b49723ae85d730bdf61139031688b5378da7db3a6c19d39cb07a3e46d607",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-jalr-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "888bddcfe37352be32cbdef5954037c9f7226efb1caf2975a1649fcc03fc500e",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-lb-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "18f5574f412502818b7ce7a8711f2e40e4c43e430bd5e2f42e75b1210c21fb30",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-lbu-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "79db0961d7c0eb51ec1a2707a219b739dce85ab35ada73f12a65b4e3e677ea33",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-ld-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "e53e4b5cf70778e70d15eadbf5c49f27c3a3e1cde042397b2c795101b3ba7108",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-lh-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "d2133342313d130bcfeb7207bd49ee2e2e46dd2639611bce826b50d3d4b141ab",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-lhu-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "428c2d96bfdf8d222b5998e346b2d58087f6a604027ec2d3866a808c458d49cd",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-lui-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "8b9c51c36421f6835aae8bbfb4087430f6bf6164f756885d683f29d7efde83b7",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-lw-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "34b6a180cb9f5a534cef21d0124bcf7f95a48452d96c50c68d7185ca678606a4",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-lwu-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "302fcbb942ffb1064e141c6630ea6756854ce80362e66c6eb48ee8f4db99111d",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-nop-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "c8ad06c0923571bfe77226ac1250a8cc168d165a85190c834a469d659cb7e9f5",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-or-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "23d908c752b37a640e48bd91edb060a48ddc6fd9f0f4f461a0881ff390423d06",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-ori-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "4c4ae00c3d1f3610ec3c94a5842903e1619a3fac11086d51261fe58f04520d0c",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sb-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "bef0acf0aabf8c7ed9bdf2574123a89e3307a9baf352f331def232a5c4bd8113",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sd-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "b489fe454dc9d25e834b8d3dbe7676d1e0e591677a6d3fce4ea94c489bf0ef68",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sh-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "647755f3bc3a4519b51977d3a41507e8d916fe2679e62b4942338afd79650c28",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sll-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "84ed95f5e9400eb2110e7aebd3cc6c55211747eeb70f97035c412e6bfbae64d5",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-slli-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "aaadf11c4410f8634a0f124565fb3e9560327cfdb7e8266e72555b75dc7cc8fc",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-slliw-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "434f03d84d57ce65aca09c35be75bf6679444f99e4d562f80dd48619bf1343e0",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sllw-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "35f299592ed03b2b7cc2d9ab8817c971f4e33f45eaa184cae7a43d461402a019",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-slt-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "33aee3c0270aea579d6bbc9737328c51de9f2ec45dfcb0c07a08a24f67cd5892",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-slti-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "7fb861fc8fe32149bb82884252683882ac57f48f8a835690b99a04a703d0e4d8",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sltiu-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "fdd9c14982b0c2620ebc8ededdad3998abf33cdbf2732c771a966023327ab89f",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sltu-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "6bc73efee17b382ad273826816599dcc53ebcdab62865766fa3eb903214273d7",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sra-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "7496affc4df811d95798eebbd4e8bef0ec0097263168f24312bdb2128f456f2d",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-srai-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "484382c239cfa3454fccbd57b377159eb2e568a78d14298d2d6759c97f2bf4d8",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sraiw-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "b717dbd4c095d4de0473568f8b4e9ca3182053eaeffb8e855f7535ee60945a6c",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sraw-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "f333eaf6c17b97edaeb630c2dbd835291282c468baecc5fc4ed8ba2045feef79",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-srl-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "73fee1f111c54a4a81e4110a1b9cd04a53fe62550a4ee3d6d9a5d63852e2f5c5",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-srli-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "8fcfb201715b5b85cb5ee5353596634f06ae981b1292a4971b763bdc7b1e292e",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-srliw-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "ad8a0a26bd6c4ba0dcbe7909ea01e4c376f019d7b8f8b617798e6263c13f9534",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-srlw-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "b865c8fa1458dec833d00ed2bb0d0afee5a598180af8807e7a5d337b65b721c3",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sub-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "15dfdb6b1164893ce45d2f52b9744dad54268709b5641a46c05a83ac9d6e6aeb",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-subw-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "000cc6d5bd196b627098a0b86aeff0890fd9edbba5ed4e125c9b82438db319e7",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-sw-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "a7ef32079c7ab82894d3ebb6bc30a316bd4325d2125cd8e0b9269cccbc05a285",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-xor-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "d3d31af70ba5d0382deadbbb46621399155d94092ecd5b8b54e444d16984a7ec",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/act4/I-xori-00.elf",
+      "stage": "guests",
+      "generator": "archive=\"$REGEN_OUT/act4-a7c99303516f4e668f7488f172043392e23b9dfd.tar.gz\"\ncurl -fLsS --retry 2 https://codeload.github.com/riscv/riscv-arch-test/tar.gz/a7c99303516f4e668f7488f172043392e23b9dfd -o \"$archive\"\nprintf '%s  %s\\n' d835d43f5cccff459d1f6ab25eeede1343aa4d047266ff56b09e24dbe206b603 \"$archive\" | shasum -a 256 -c\nmkdir -p \"$REGEN_OUT/act4-src\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"\ntar -xzf \"$archive\" -C \"$REGEN_OUT/act4-src\" --strip-components=1\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\npython3 -B crates/binary-jolt-prover/tests/fixtures/real/act4/rebuild.py \"$REGEN_OUT/act4-src\" --clang \"$clang\" --linker \"$(rustc +1.99.1 --print target-libdir)/../bin/gcc-ld/ld.lld\" --output \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/act4\"",
+      "sha256": "a9c74a6783af1b6a4bb5c948c221821960a11337ce5585089bdb5ad531a53eb0",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/standard/alloc.elf",
+      "stage": "frozen",
+      "generator": "frozen: producer packages removed; input program, bytes independent of the format epoch",
+      "sha256": "a8d49e3f2ccd5f5f331b5b6d535262bf9e752fc9d10b8c02d5cdce168034ed79"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/standard/btreemap.elf",
+      "stage": "frozen",
+      "generator": "frozen: producer packages removed; input program, bytes independent of the format epoch",
+      "sha256": "e50641a2dfda241f417a9b459e81502bb9bcab12c67462fcfbea158d099d18f3"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/standard/collatz.elf",
+      "stage": "frozen",
+      "generator": "frozen: producer packages removed; input program, bytes independent of the format epoch",
+      "sha256": "2c00871938460a9b1049e5cac065b58a5d5f8b8c0984cd74d258f1c1b14829a6"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/standard/fibonacci.elf",
+      "stage": "frozen",
+      "generator": "frozen: producer packages removed; input program, bytes independent of the format epoch",
+      "sha256": "1de4e662994fc5092f5956ce184478d9e57623a83f677688caa9ad629191b460"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/standard/memory-ops.elf",
+      "stage": "frozen",
+      "generator": "frozen: producer packages removed; input program, bytes independent of the format epoch",
+      "sha256": "04228803ed4b1b92283538e28f0f885e589c9e12f8cdd165b6a56e9648cc19a9"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/standard/sha2-chain.elf",
+      "stage": "frozen",
+      "generator": "frozen: producer packages removed; input program, bytes independent of the format epoch",
+      "sha256": "e52c95b34b02daf3d50fa9560889647b51a61df53a4050b64a5d877b9abfd9fb"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/standard/sha3-chain.elf",
+      "stage": "frozen",
+      "generator": "frozen: producer packages removed; input program, bytes independent of the format epoch",
+      "sha256": "a59152c4560e7f41340e3ee4e15fefc08a7b23d5b96fab98ee0a9e809052f4a3"
+    },
+    {
+      "path": "scripts/perf/eval_guests/btreemap-rv64im/program.elf",
+      "stage": "frozen",
+      "generator": "frozen: evaluation guest built by scripts/perf/eval_guests/build.py from an external Jolt 708e6a05 checkout; input program, bytes independent of the format epoch",
+      "sha256": "1e84a566f39b2e5216eaaa7f4d8b2a6080ca548fd1c4ea1774b0355f960c95c5"
+    },
+    {
+      "path": "scripts/perf/eval_guests/fibonacci-u64/program.elf",
+      "stage": "frozen",
+      "generator": "frozen: evaluation guest built by scripts/perf/eval_guests/build.py from an external Jolt 708e6a05 checkout; input program, bytes independent of the format epoch",
+      "sha256": "6062dd90bcccf19d26bf5f570507e0813b186dc4b4640d946815dc0a92066b49"
+    },
+    {
+      "path": "scripts/perf/eval_guests/sha3-chain-xkeccak/program.elf",
+      "stage": "frozen",
+      "generator": "frozen: evaluation guest built by scripts/perf/eval_guests/build.py from an external Jolt 708e6a05 checkout; input program, bytes independent of the format epoch",
+      "sha256": "9c4e089c15c5b7e829a37c626e96bb7d6ed51921f8003b78d8d142822945d08d"
+    },
+    {
+      "path": "scripts/perf/eval_guests/software-sha3-chain-rv64im/program.elf",
+      "stage": "frozen",
+      "generator": "frozen: evaluation guest built by scripts/perf/eval_guests/build.py from an external Jolt 708e6a05 checkout; input program, bytes independent of the format epoch",
+      "sha256": "1d73fa5de2ceaf55537354770e439b2086d21cc1226d59e48f97d3118ca46562"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/standard/software-sha2-chain.elf",
+      "stage": "guests",
+      "generator": "if [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then export CLANG=/opt/homebrew/opt/llvm/bin/clang; fi\nsource=\"$REGEN_OUT/sdk-source\"\nmkdir -p \"$source\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/standard\"\ntar -xzf \"$REGEN_INPUTS/binary-jolt-sdk-b2592437697854d15b6137ba4044423566a9281f.tar.gz\" -C \"$source\"\n(\n    cd \"$source\"\n    export CARGO_TARGET_DIR=\"$REGEN_OUT/sdk-target\"\n    mkdir -p \"$CARGO_TARGET_DIR\"\n    cargo build --locked -p jolt --bin jolt\n    export PATH=\"$CARGO_TARGET_DIR/debug:$(rustc +1.99.1 --print target-libdir)/../bin:$PATH\"\n    python3 -B crates/binary-jolt-prover/tests/fixtures/standard/build.py software-sha2-chain software-sha3-chain\n)\ncp \"$source/crates/binary-jolt-prover/tests/fixtures/standard/software-sha2-chain.elf\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/standard/software-sha2-chain.elf\"\ncp \"$source/crates/binary-jolt-prover/tests/fixtures/standard/software-sha3-chain.elf\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/standard/software-sha3-chain.elf\"",
+      "sha256": "8a9be4d4ccb0c49f691d89cfedf7fb2cc73fd511f7a1528c5b5369712809e3fe",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/standard/software-sha3-chain.elf",
+      "stage": "guests",
+      "generator": "if [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then export CLANG=/opt/homebrew/opt/llvm/bin/clang; fi\nsource=\"$REGEN_OUT/sdk-source\"\nmkdir -p \"$source\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/standard\"\ntar -xzf \"$REGEN_INPUTS/binary-jolt-sdk-b2592437697854d15b6137ba4044423566a9281f.tar.gz\" -C \"$source\"\n(\n    cd \"$source\"\n    export CARGO_TARGET_DIR=\"$REGEN_OUT/sdk-target\"\n    mkdir -p \"$CARGO_TARGET_DIR\"\n    cargo build --locked -p jolt --bin jolt\n    export PATH=\"$CARGO_TARGET_DIR/debug:$(rustc +1.99.1 --print target-libdir)/../bin:$PATH\"\n    python3 -B crates/binary-jolt-prover/tests/fixtures/standard/build.py software-sha2-chain software-sha3-chain\n)\ncp \"$source/crates/binary-jolt-prover/tests/fixtures/standard/software-sha2-chain.elf\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/standard/software-sha2-chain.elf\"\ncp \"$source/crates/binary-jolt-prover/tests/fixtures/standard/software-sha3-chain.elf\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/standard/software-sha3-chain.elf\"",
+      "sha256": "0f78e388e2e662a7dd02e32117754e25b04733596aaa1dd9953b6fe483dc6de2",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/mext/base-convert/guest-i.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/mext/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests/mext\"",
+      "sha256": "b85aa48e2dcc37e8333eae45138297136be5a6c0d3ef17f63e7a8fda51090e57",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/mext/base-convert/guest-m.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/mext/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests/mext\"",
+      "sha256": "e8c7c1b933c9356b0dc70445556275872633b15a7f42db83859a9fadb08022d3",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/mext/hash-probe/guest-i.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/mext/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests/mext\"",
+      "sha256": "1fc323bc94ed1c0a8fa4e42192f7883f5cc5a7334733ebcbe3fb3ee1f911d744",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/mext/hash-probe/guest-m.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/mext/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests/mext\"",
+      "sha256": "8b3a7664924263a2f54c8c468f55c2c3022f7cf18578f1e426cc0877f2691eae",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/mext/matrix-mul/guest-i.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/mext/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests/mext\"",
+      "sha256": "b98b2fcbe871b4f50b84e4aa26c209ed0669ab37a357473ed5f1c14108f69b8c",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/mext/matrix-mul/guest-m.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/mext/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests/mext\"",
+      "sha256": "ceb6a55b284b14ac145f749e101442b5b5afb7f75f64f2ad8bf13232c7575dcd",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/mext/modmul256/guest-i.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/mext/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests/mext\"",
+      "sha256": "c2fb8adc160c4c47e79eaeb14e03ec2cd3fec3af18f399d39e3a27b34a7ad3a6",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/mext/modmul256/guest-m.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/mext/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests/mext\"",
+      "sha256": "a2feea9b24117c28537c3b3c844478c4109afd49083ecd974064a5fef495f314",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/mext/sha256-chain/guest-i.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/mext/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests/mext\"",
+      "sha256": "23ef1eacc166572b6c747fb556948007f72aebc63fd6530da5309f5b6b05bfa2",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/mext/sha256-chain/guest-m.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/mext/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests/mext\"",
+      "sha256": "b7850586d40f2831b3248bbac7f6301a2efc3bb853973d6db2b7f266438dacc4",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/keccak-chain/guest.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests\"",
+      "sha256": "a4efe50121d8360427e70709dd246aeca24d00563175aa979be2b1a7731bfa74",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/merge-sort/guest.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests\"",
+      "sha256": "f83ef030b2f3842df23492eaa594a72894e1a69ff0ee6e7ce43bf65ca7aff4fa",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/benches/guests/sha256-chain/guest.elf",
+      "stage": "guests",
+      "generator": "bash crates/binary-jolt-prover/benches/guests/build.sh \"$REGEN_OUT/crates/binary-jolt-prover/benches/guests\"",
+      "sha256": "2d1f654e139ca588a5c4cf8e0bb0ada8bd0ea779065809b36e41c24dab7a0d99",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/ecrecover-xbigint.elf",
+      "stage": "guests",
+      "generator": "if [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then export CLANG=/opt/homebrew/opt/llvm/bin/clang; fi\nbash crates/binary-jolt-prover/benches/guests/ecrecover/build.sh \"$REGEN_OUT/ecrecover\"\nmkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\"\ncp \"$REGEN_OUT/ecrecover/ecrecover-xbigint.elf\" \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/ecrecover-xbigint.elf\"",
+      "sha256": "014af115df0902db0a107d2866d62dd72556e260f71a09be54073f2aba16e786",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/signed-div-loop.elf",
+      "stage": "guests",
+      "generator": "mkdir -p \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real\"\nclang=\"$(command -v clang)\"\nif [[ -x /opt/homebrew/opt/llvm/bin/clang ]]; then clang=/opt/homebrew/opt/llvm/bin/clang; fi\n\"$clang\" --target=riscv64-unknown-elf -march=rv64im -mabi=lp64 -nostdlib --ld-path=\"$(command -v ld.lld)\" -Wl,--nmagic,--no-relax,-Ttext=0x80000000 crates/binary-jolt-prover/tests/fixtures/real/signed-div-loop.S -o \"$REGEN_OUT/crates/binary-jolt-prover/tests/fixtures/real/signed-div-loop.elf\"",
+      "sha256": "0393424d4f59cab3499924e4dd654095b7f2cebd3cd61cf3adaaef67d3143ff4",
+      "unchanged": true
+    },
+    {
+      "path": "crates/binary-jolt-keccak/rv-census/guest/maintained-traps.json",
+      "stage": "guests",
+      "generator": "mkdir -p \"$REGEN_OUT/crates/binary-jolt-keccak/rv-census/guest\"\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\n(cd \"$REGEN_SOURCE\" && cargo build --locked --release -p binary-jolt-prover --features test-utils,trace-timing --example keccak_native_verifier_census)\nhost=\"$CARGO_TARGET_DIR/release/examples/keccak_native_verifier_census\"\n\"$host\" generate-recursion \"$REGEN_OUT/corpus\"\nmkdir -p \"$REGEN_OUT/images\"\nfor profile in maintained profiling; do\n    cargo_flags=(--no-default-features --features \"$profile\")\n    if [[ \"$profile\" == maintained ]]; then\n        export BINARY_JOLT_CENSUS_TRUSTED_CONTEXT=\"$REGEN_OUT/corpus/context.bin\"\n    else\n        unset BINARY_JOLT_CENSUS_TRUSTED_CONTEXT\n    fi\n    (cd \"$REGEN_SOURCE\" && bash crates/binary-jolt-keccak/rv-census/build-guest.sh \"${cargo_flags[@]}\")\n    python3 -B crates/binary-jolt-trace/tests/gf128/inventory-runtime.py \"$CARGO_TARGET_DIR/rv64im-census/release/keccak-rv-verifier-guest\" --objdump \"$llvm/llvm-objdump\" --write-baseline \"$REGEN_OUT/crates/binary-jolt-keccak/rv-census/guest/$profile-traps.json\" --write-manifest \"$REGEN_OUT/$profile-traps.json\"\n    cp \"$CARGO_TARGET_DIR/rv64im-census/release/keccak-rv-verifier-guest\" \"$REGEN_OUT/images/$profile.elf\"\ndone\n\"$host\" check-recursion \"$REGEN_OUT/images/maintained.elf\" \"$REGEN_OUT/maintained-traps.json\" \"$REGEN_OUT/corpus\" > \"$REGEN_OUT/maintained-census.jsonl\"\n\"$host\" generate \"$REGEN_OUT/profiling-k9.bin\" 9 1\n\"$host\" census \"$REGEN_OUT/images/profiling.elf\" \"$REGEN_OUT/profiling-k9.bin\" data-holes \"$REGEN_OUT/profiling-traps.json\" > \"$REGEN_OUT/profiling-census.jsonl\"",
+      "sha256": "585e05feb51e3c41bb3c96dfc4e2d5cc6e55dddf0989e33df2e6901ffc1726e4"
+    },
+    {
+      "path": "crates/binary-jolt-keccak/rv-census/guest/profiling-traps.json",
+      "stage": "guests",
+      "generator": "mkdir -p \"$REGEN_OUT/crates/binary-jolt-keccak/rv-census/guest\"\nllvm=\"$(rustc +1.99.1 --print target-libdir)/../bin\"\n(cd \"$REGEN_SOURCE\" && cargo build --locked --release -p binary-jolt-prover --features test-utils,trace-timing --example keccak_native_verifier_census)\nhost=\"$CARGO_TARGET_DIR/release/examples/keccak_native_verifier_census\"\n\"$host\" generate-recursion \"$REGEN_OUT/corpus\"\nmkdir -p \"$REGEN_OUT/images\"\nfor profile in maintained profiling; do\n    cargo_flags=(--no-default-features --features \"$profile\")\n    if [[ \"$profile\" == maintained ]]; then\n        export BINARY_JOLT_CENSUS_TRUSTED_CONTEXT=\"$REGEN_OUT/corpus/context.bin\"\n    else\n        unset BINARY_JOLT_CENSUS_TRUSTED_CONTEXT\n    fi\n    (cd \"$REGEN_SOURCE\" && bash crates/binary-jolt-keccak/rv-census/build-guest.sh \"${cargo_flags[@]}\")\n    python3 -B crates/binary-jolt-trace/tests/gf128/inventory-runtime.py \"$CARGO_TARGET_DIR/rv64im-census/release/keccak-rv-verifier-guest\" --objdump \"$llvm/llvm-objdump\" --write-baseline \"$REGEN_OUT/crates/binary-jolt-keccak/rv-census/guest/$profile-traps.json\" --write-manifest \"$REGEN_OUT/$profile-traps.json\"\n    cp \"$CARGO_TARGET_DIR/rv64im-census/release/keccak-rv-verifier-guest\" \"$REGEN_OUT/images/$profile.elf\"\ndone\n\"$host\" check-recursion \"$REGEN_OUT/images/maintained.elf\" \"$REGEN_OUT/maintained-traps.json\" \"$REGEN_OUT/corpus\" > \"$REGEN_OUT/maintained-census.jsonl\"\n\"$host\" generate \"$REGEN_OUT/profiling-k9.bin\" 9 1\n\"$host\" census \"$REGEN_OUT/images/profiling.elf\" \"$REGEN_OUT/profiling-k9.bin\" data-holes \"$REGEN_OUT/profiling-traps.json\" > \"$REGEN_OUT/profiling-census.jsonl\"",
+      "sha256": "15b618080b0fb4ee9de64acc079e296b8fce82636a1925bd649f5ae162e18b6a"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/recursion-root/joint-aggregator-key.bin",
+      "stage": "frozen",
+      "generator": "frozen: retired Xbigint Node root; no current test reads it",
+      "sha256": "48611a6828646e14668106c776669e354a7e0ab98853ce609f917ce80f78aafc"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/recursion-root/joint-context.bin",
+      "stage": "frozen",
+      "generator": "frozen: retired Xbigint Node root; no current test reads it",
+      "sha256": "ccfaf10af7ca86a1f20c080275f862332dcef0d8f33c68afc6723a8fd77a47ee"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/recursion-root/joint-request.bin",
+      "stage": "frozen",
+      "generator": "frozen: retired Xbigint Node root; no current test reads it",
+      "sha256": "5d04dfb652392e86846b1ad8f66e8362fcbf8a73422be140d46b9a9666585c14"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/recursion-root/advised-group-frame.bin",
+      "stage": "frozen",
+      "generator": "frozen: retired Group/Union route; no current test reads it",
+      "sha256": "3ce03c4ce7c6b82394a3618783b4e73fe56a102f832c15dff3ebaad1186a5990"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/recursion-root/padded-advice-group-frame.bin",
+      "stage": "frozen",
+      "generator": "frozen: retired Group/Union route; no current test reads it",
+      "sha256": "145157b4e3a7cd3253bc8ab23a9f2f1100c79085c567555de9c01494490d237b"
+    },
+    {
+      "path": "crates/binary-jolt-prover/tests/fixtures/real/rv64im-zicclsm-xkeccak-trusted.json",
+      "stage": "frozen",
+      "generator": "frozen: independent block reference result and historical census pinned to its input ELF",
+      "sha256": "064373bcd1bc917233b2cbdad648e2882501b92da77351b93adc756bef3702da"
+    },
+    {
+      "path": "crates/binary-jolt-keccak/rv-census/guest/compiler-traps.json",
+      "stage": "frozen",
+      "generator": "frozen: compiler trap manifest for the historical Rust 1.95 profiling ELF",
+      "sha256": "8a36eb2ff611d02a11ee4ff16bd9a4fe751dc1b807dbe8558d9e3ab1b72617a4"
+    },
+    {
+      "path": "crates/binary-jolt-verifier/tests/fixtures/pre-epoch-key.bin",
+      "stage": "frozen",
+      "generator": "frozen: archived verifier rejection control under D2",
+      "sha256": "966d61bdf15de8d9fdfaa76f748d7442ed2cc523eedc206a79e19a877171ee67"
+    },
+    {
+      "path": "crates/binary-jolt-verifier/tests/fixtures/pre-epoch-proof.bin",
+      "stage": "frozen",
+      "generator": "frozen: archived verifier rejection control under D2",
+      "sha256": "7c2c369675280bb2aea8dd624787671f3d23c849f77a6c7153753a94dd178121"
+    },
+    {
+      "path": "crates/binary-jolt-verifier/tests/fixtures/superseded-xbigint-t25.bin",
+      "stage": "frozen",
+      "generator": "frozen: archived verifier rejection control under D2",
+      "sha256": "7ca9d91ad5fc3a3efb1c514e7e2515ea77d9bd382739091c6bea45bc0ac500db"
+    },
+    {
+      "path": "crates/binary-jolt-bench-prod/mixed_layout.elf",
+      "stage": "guests",
+      "generator": "mkdir -p \"$REGEN_OUT/crates/binary-jolt-bench-prod\"\npython3 -B - \"$REGEN_OUT/layout.rs\" <<'PYLAYOUT'\nimport json, subprocess, sys\nfrom pathlib import Path\n\nmeta = json.loads(subprocess.check_output([\"cargo\", \"metadata\", \"--format-version\", \"1\", \"--locked\"]))\ntracer_manifest = next(Path(p[\"manifest_path\"]) for p in meta[\"packages\"] if p[\"name\"] == \"tracer\")\nsource = (tracer_manifest.parent / \"src/emulator/elf_analyzer.rs\").read_text()\nmodule = source[source.index(\"pub mod test_elf {\"):]\nPath(sys.argv[1]).write_text(module + '''\nfn main() {\n    let path = std::env::args_os().nth(1).unwrap();\n    let elf = test_elf::build_elf64(&[0; 66], &[], test_elf::StrtabOrder::GnuLd);\n    std::fs::write(path, elf).unwrap();\n}\n''')\nPYLAYOUT\nrustc +1.99.1 --edition=2021 \"$REGEN_OUT/layout.rs\" -o \"$REGEN_OUT/layout\"\n\"$REGEN_OUT/layout\" \"$REGEN_OUT/crates/binary-jolt-bench-prod/mixed_layout.elf\"",
+      "sha256": "c140aceac9a962527434aa4925afeb45606581f13b26819713782e19b1a78240",
+      "unchanged": true
+    }
+  ]
+}

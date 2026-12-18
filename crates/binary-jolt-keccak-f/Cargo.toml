@@ -1,0 +1,16 @@
+[package]
+name = "binary-jolt-keccak-f"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Single-state and lane-transposed Keccak-f[1600] permutations"
+
+[lints]
+workspace = true
+
+[features]
+default = ["std"]
+std = []
+
+[dependencies]
+keccak.workspace = true

@@ -1,0 +1,32 @@
+[test-groups]
+# Dory tests mutate global state and use #[serial] from serial_test, but that
+# only serializes within a single process. Nextest runs each test in its own
+# process, so we use a test group to enforce serial execution instead.
+dory = { max-threads = 1 }
+# The binary-jolt observed hash-chain tests take about 7 GB each; never run two at once.
+binary-jolt-heavy = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = 'test(dory)'
+test-group = 'dory'
+
+[[profile.default.overrides]]
+filter = 'package(binary-jolt-prover) and test(observed_hash_chain)'
+test-group = 'binary-jolt-heavy'
+
+[[profile.default.overrides]]
+filter = 'package(binary-jolt-recursion) and binary(eth_scoped_fixture) and test(=scoped_xbigint_two_chunk_root_verifies)'
+slow-timeout = { period = "5m" }
+
+# Whole-program proofs peak at about 7 GB per test; two at once were OOM-killed on 15 GB builders.
+[[profile.default.overrides]]
+filter = 'package(binary-jolt-prover) and binary(rest) and (test(/^standard_programs::/) or test(/^real_programs::/))'
+test-group = 'binary-jolt-heavy'
+
+# Concurrent Keccak fixtures can exhaust the GPU's VRAM even at bounded sizes.
+[[profile.default.overrides]]
+filter = 'package(binary-jolt-cuda) and test(/^keccak_gkr::(records|resident|early|split)::/)'
+test-group = 'binary-jolt-heavy'
+
+[profile.proof-ci.junit]
+path = "junit.xml"

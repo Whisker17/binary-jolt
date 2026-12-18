@@ -1,0 +1,86 @@
+[
+  {
+    "suite": "verifier",
+    "package": "binary-jolt-verifier",
+    "targets": ["--lib", "--test", "continuation_gate", "--test", "planner_preparse_alloc", "--test", "round_transcript"],
+    "features": "test-utils",
+    "filter": "all()"
+  },
+  {
+    "suite": "verifier",
+    "package": "binary-jolt-planner",
+    "targets": ["--lib"],
+    "features": "",
+    "filter": "test(/^bitz_inventory::tests::/)"
+  },
+  {
+    "suite": "wire",
+    "package": "binary-jolt-prover",
+    "targets": ["--test", "e2e"],
+    "features": "test-utils",
+    "filter": "test(/^stream::/) | test(=negative_single_routes)"
+  },
+  {
+    "suite": "wire",
+    "package": "binary-jolt-prover",
+    "targets": ["--test", "rest"],
+    "features": "test-utils",
+    "filter": "test(/^wire::/)"
+  },
+  {
+    "suite": "wire",
+    "package": "binary-jolt-prover",
+    "targets": ["--test", "rest"],
+    "features": "test-utils",
+    "filter": "test(=bitz::staged::determinism::late_integer_sha3_proof_bytes_are_frozen) | test(=bitz::staged::continuations::budgeted::budgeted_integer_continuation_wires_and_seams_are_frozen) | test(=advice::scoped::bigint::pinned_xbigint_chunks_match_native_groups_and_bind_their_bigint_header)"
+  },
+  {
+    "suite": "wire",
+    "package": "binary-jolt-verifier",
+    "targets": ["--lib"],
+    "features": "test-utils",
+    "filter": "test(=proof::tests::hosting::hosting_matches_feat) | test(=admission::descriptor::domain::hosting_tests::catalogue_hosting_matches_feat) | test(=admission::descriptor::continuation::advice::tests::pinned_m_first_accepts_the_bound_recipe) | test(=proof::advice_envelope::advice_admission_tests::block_preflight_matches_online_admission)"
+  },
+  {
+    "suite": "wire",
+    "package": "binary-jolt-prover",
+    "targets": ["--test", "e2e"],
+    "features": "test-utils",
+    "filter": "test(/^bitz::(tamper|keccak_tamper|registration|envelope|continuations::tamper)::/) | test(=bitz::structural::canonical_multilevel_division_authenticates_the_auxiliary_root) | test(/^grind_audit::routes::/) | test(=grind_audit::every_route_phase_meets_the_loss_rule_or_is_listed)"
+  },
+  {
+    "suite": "wire",
+    "package": "binary-jolt-prover",
+    "targets": ["--test", "e2e"],
+    "features": "test-utils",
+    "filter": "test(/^keccak::splices::/) | test(=continuations::emissions::frozen_rv64i_chunk_emissions) | test(=advice::scoped::scoped_single_requires_its_advice_on_typed_wire_and_worker_routes)"
+  },
+  {
+    "suite": "wire",
+    "package": "binary-jolt-prover",
+    "targets": ["--test", "proof_golden"],
+    "features": "test-utils",
+    "filter": "test(=input_loop_whir_public) | test(/^keccak_family::/)"
+  },
+  {
+    "suite": "tamper",
+    "package": "binary-jolt-prover",
+    "targets": ["--test", "tamper", "--test", "configured", "--test", "recursion_root"],
+    "features": "test-utils",
+    "filter": "binary(=recursion_root)"
+  },
+  {
+    "suite": "tamper",
+    "package": "binary-jolt-prover",
+    "targets": ["--test", "tamper", "--test", "configured", "--test", "recursion_root"],
+    "features": "test-utils",
+    "filter": "binary(=tamper) | (binary(=configured) & test(/^(tamper|order|endpoint)::/))"
+  },
+  {
+    "suite": "mock-cuda",
+    "package": "binary-jolt-cuda",
+    "targets": ["--lib", "--test", "capability"],
+    "features": "test-utils",
+    "filter": "binary(=capability) | test(=backend::proof_tests::cuda_backend_proof_bytes_match_the_cpu_backend) | test(=backend::router::tests::scoped_eth_block_router_budget)"
+  }
+]

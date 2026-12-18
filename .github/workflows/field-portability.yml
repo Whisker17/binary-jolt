@@ -1,0 +1,200 @@
+name: Field portability
+
+on:
+  schedule:
+    - cron: "43 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [feat/binary-jolt]
+    paths:
+      - ".github/workflows/field-portability.yml"
+      - "crates/binary-jolt-kernels/**"
+      - "scripts/ci/checkout-jolt.sh"
+      - "scripts/locked_jolt.py"
+      - "Cargo.toml"
+      - "Cargo.lock"
+  pull_request:
+    paths:
+      - ".github/workflows/field-portability.yml"
+      - "crates/binary-jolt-kernels/**"
+      - "scripts/ci/checkout-jolt.sh"
+      - "scripts/locked_jolt.py"
+      - "Cargo.toml"
+      - "Cargo.lock"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && format('nightly-{0}', github.run_id) || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# These short builds would each save a separate copy of the Cargo checkout cache.
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      binary: ${{ steps.paths.outputs.binary }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          binary=false
+          changed="$RUNNER_TEMP/field-paths"
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
+            binary=true
+          else
+            if [ "$EVENT" = pull_request ]; then
+              git diff --no-renames --name-only -z "$PR_BASE...$PR_HEAD" > "$changed"
+            elif [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+              git ls-files -z > "$changed"
+            else
+              git diff --no-renames --name-only -z "$BEFORE" "$HEAD" > "$changed"
+            fi
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                Cargo.toml|Cargo.lock|crates/binary-jolt-kernels/*|scripts/ci/checkout-jolt.sh|scripts/locked_jolt.py|.github/workflows/field-portability.yml)
+                  binary=true ;;
+              esac
+            done < "$changed"
+          fi
+          echo "binary=$binary" >> "$GITHUB_OUTPUT"
+
+  binary-x86:
+    needs: changes
+    if: needs.changes.outputs.binary == 'true'
+    name: Binary fields on x86_64 (${{ matrix.feature }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - feature: +pclmulqdq
+            kernel: true
+          - feature: -pclmulqdq
+            kernel: false
+    env:
+      RUSTFLAGS: -D warnings -C target-feature=${{ matrix.feature }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache: false
+      - name: Prepare the locked upstream workspace
+        run: scripts/ci/checkout-jolt.sh "$RUNNER_TEMP/locked-jolt"
+      - name: Install nextest
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Require native x86_64 carry-less multiply
+        run: |
+          test "$(uname -m)" = "x86_64"
+          grep -Eq '(^|[[:space:]])pclmulqdq([[:space:]]|$)' /proc/cpuinfo
+      - name: Clippy binary backend
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: |
+          cargo clippy -p jolt-algebra --all-targets --no-default-features --features binary
+          cargo clippy -p jolt-algebra --all-targets --no-default-features --features binary,allocative
+          cargo clippy -p jolt-algebra --all-targets --features solinas,binary,allocative
+      - name: Require kernel differential test discovery
+        if: matrix.kernel
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: |
+          cargo nextest list -p jolt-algebra --no-default-features --features binary --cargo-quiet --lib --message-format json > /tmp/binary-tests.json
+          python3 -c 'import json; suites = json.load(open("/tmp/binary-tests.json"))["rust-suites"]; assert any("binary::tests::kernel_matches_portable" in suite["testcases"] for suite in suites.values()), "binary kernel differential test was not discovered"'
+      - name: Compare binary kernels with portable arithmetic
+        if: matrix.kernel
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run -p jolt-algebra --no-default-features --features binary --cargo-quiet --lib -E 'test(=binary::tests::kernel_matches_portable)'
+      - name: Run whole binary field suite
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run -p jolt-algebra --no-default-features --features binary --cargo-quiet
+      - name: Clippy binary polynomial and sumcheck backends
+        if: matrix.kernel
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo clippy -p jolt-poly -p jolt-sumcheck --all-targets --features jolt-poly/binary,jolt-sumcheck/binary,jolt-sumcheck/prover -- -D warnings
+      - name: Test binary polynomial and sumcheck backends
+        if: matrix.kernel
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run -p jolt-poly -p jolt-sumcheck --features jolt-poly/binary,jolt-sumcheck/binary,jolt-sumcheck/prover --cargo-quiet
+      - name: Clippy and test the packed-row byte plan
+        if: matrix.kernel
+        run: |
+          cargo clippy -p binary-jolt-kernels --lib --tests -- -D warnings
+          cargo nextest run -p binary-jolt-kernels --lib --cargo-quiet -E 'test(/^packed::byte_plan::/)'
+
+  binary-aarch64:
+    needs: changes
+    if: needs.changes.outputs.binary == 'true'
+    name: Binary fields on AArch64 (${{ matrix.feature }})
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        include:
+          - feature: +aes
+            kernel: true
+          - feature: -aes
+            kernel: false
+    env:
+      RUSTFLAGS: -D warnings -C target-feature=${{ matrix.feature }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache: false
+      - name: Prepare the locked upstream workspace
+        run: scripts/ci/checkout-jolt.sh "$RUNNER_TEMP/locked-jolt"
+      - name: Install nextest
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Require native AArch64 polynomial multiply
+        run: |
+          test "$(uname -m)" = "aarch64"
+          grep -Eq '(^|[[:space:]])aes([[:space:]]|$)' /proc/cpuinfo
+          grep -Eq '(^|[[:space:]])pmull([[:space:]]|$)' /proc/cpuinfo
+      - name: Clippy binary backend
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: |
+          cargo clippy -p jolt-algebra --all-targets --no-default-features --features binary
+          cargo clippy -p jolt-algebra --all-targets --no-default-features --features binary,allocative
+          cargo clippy -p jolt-algebra --all-targets --features solinas,binary,allocative
+      - name: Require kernel differential test discovery
+        if: matrix.kernel
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: |
+          cargo nextest list -p jolt-algebra --no-default-features --features binary --cargo-quiet --lib --message-format json > /tmp/binary-tests.json
+          python3 -c 'import json; suites = json.load(open("/tmp/binary-tests.json"))["rust-suites"]; assert any("binary::tests::kernel_matches_portable" in suite["testcases"] for suite in suites.values()), "binary kernel differential test was not discovered"'
+      - name: Compare binary kernels with portable arithmetic
+        if: matrix.kernel
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run -p jolt-algebra --no-default-features --features binary --cargo-quiet --lib -E 'test(=binary::tests::kernel_matches_portable)'
+      - name: Run whole binary field suite
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run -p jolt-algebra --no-default-features --features binary --cargo-quiet
+      - name: Clippy binary polynomial and sumcheck backends
+        if: matrix.kernel
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo clippy -p jolt-poly -p jolt-sumcheck --all-targets --features jolt-poly/binary,jolt-sumcheck/binary,jolt-sumcheck/prover -- -D warnings
+      - name: Test binary polynomial and sumcheck backends
+        if: matrix.kernel
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run -p jolt-poly -p jolt-sumcheck --features jolt-poly/binary,jolt-sumcheck/binary,jolt-sumcheck/prover --cargo-quiet
+      - name: Clippy and test the packed-row byte plan
+        if: matrix.kernel
+        run: |
+          cargo clippy -p binary-jolt-kernels --lib --tests -- -D warnings
+          cargo nextest run -p binary-jolt-kernels --lib --cargo-quiet -E 'test(/^packed::byte_plan::/)'

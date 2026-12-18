@@ -1,0 +1,9 @@
+{
+  "cuda": [
+    ["binary-jolt-cuda", "keccak_gkr::tests::cuda_witness_openings"]
+  ],
+  "bounded-cuda": [
+    ["binary-jolt-cuda", "keccak_gkr::tests::cuda_gkr_matches_cpu_bounded_sanitizer"],
+    ["binary-jolt-cuda", "keccak_gkr::tests::cuda_witness_openings_sanitizer"]
+  ]
+}

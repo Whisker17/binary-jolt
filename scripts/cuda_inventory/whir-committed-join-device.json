@@ -1,0 +1,8 @@
+{
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "device::whir::tests::join::device_kept_join_opens_like_cpu"
+    ]
+  ]
+}

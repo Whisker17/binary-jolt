@@ -1,0 +1,42 @@
+[package]
+name = "continuation-guests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+path = "algorithms.rs"
+
+[dependencies]
+sha2 = { version = "=0.11.0", default-features = false }
+k256 = { version = "=0.13.4", default-features = false, features = ["ecdsa"] }
+
+[features]
+guest = []
+
+[[bin]]
+name = "software-sha2-chain"
+required-features = ["guest"]
+
+[[bin]]
+name = "software-secp256k1-ecdsa-verify"
+required-features = ["guest"]
+
+[[bin]]
+name = "btreemap"
+required-features = ["guest"]
+
+[[bin]]
+name = "software-merkle-tree"
+required-features = ["guest"]
+
+[[bin]]
+name = "portable-large-alloc"
+required-features = ["guest"]
+
+[[bin]]
+name = "fibonacci"
+required-features = ["guest"]

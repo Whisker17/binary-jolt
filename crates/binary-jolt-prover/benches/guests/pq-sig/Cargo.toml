@@ -1,0 +1,30 @@
+# Standalone workspace: the guests and their input generator build against leanVM's
+# signature crates without touching the main workspace's lockfile.
+[workspace]
+members = ["guest", "inputs"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+lean_xmss = { git = "https://github.com/leanEthereum/leanVM", rev = "0d5249571e9b7fccd02e2b7a3f610b036095c65b", default-features = false }
+lean_sphincs = { git = "https://github.com/leanEthereum/leanVM", rev = "0d5249571e9b7fccd02e2b7a3f610b036095c65b", default-features = false }
+claims = { git = "https://github.com/leanEthereum/leanVM", rev = "0d5249571e9b7fccd02e2b7a3f610b036095c65b" }
+keccak256 = { git = "https://github.com/leanEthereum/leanVM", rev = "0d5249571e9b7fccd02e2b7a3f610b036095c65b" }
+
+slh-dsa = { version = "0.2", default-features = false }
+
+[profile.guest]
+inherits = "release"
+debug = false
+lto = "fat"
+strip = false
+codegen-units = 1
+panic = "abort"
+
+# The host tests sign with the reference schemes, which are slow unoptimized.
+[profile.dev.package."*"]
+opt-level = 3

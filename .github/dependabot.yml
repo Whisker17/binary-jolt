@@ -1,0 +1,59 @@
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # One PR per week for all patch and minor bumps, so they are reviewed and
+    # run through CI once instead of once per dependency.
+    groups:
+      cargo-weekly:
+        patterns: ["*"]
+        update-types: ["patch", "minor"]
+    ignore:
+      - dependency-name: "z3-src"
+      - dependency-name: "z3"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # akita-transcript (the akita dependency) pins `spongefish = "=0.8.0"` and
+      # exposes spongefish 0.8 types that jolt-akita mixes with jolt-transcript's.
+      # Bump only together with akita, by hand.
+      - dependency-name: "spongefish"
+      # Branchless git dependency (used only by examples/sig-recovery): it would
+      # reopen a PR every time reth's default branch moves. Update it by hand.
+      - dependency-name: "reth-ethereum-primitives"
+      # Pinned exactly (`=` versions) in the continuations bench guest, the
+      # software-sha2-chain fixture and binary-jolt-secp256k1. A bump changes
+      # guest bytes, program keys and fixtures, and the shared lockfile keeps
+      # host uses at the same pin. Bump by hand with regeneration.
+      - dependency-name: "sha2"
+      - dependency-name: "k256"
+      # Pinned a16z/jolt git dependencies require coordinated Rust call-site and
+      # BinaryJoltQed fixture lockfile updates. Dependabot treats git SHAs as
+      # unclassifiable versions and opens duplicate failing PRs; bump by hand.
+      - dependency-name: "common"
+      - dependency-name: "tracer"
+      - dependency-name: "btreemap-guest"
+      - dependency-name: "jolt-claims"
+      - dependency-name: "jolt-protocol-traits"
+      - dependency-name: "jolt-field"
+      - dependency-name: "jolt-verifier"
+      - dependency-name: "jolt-kernels"
+      - dependency-name: "jolt-kernel-algorithms"
+      - dependency-name: "jolt-prover"
+      - dependency-name: "jolt-poly"
+      - dependency-name: "jolt-r1cs"
+      - dependency-name: "jolt-transcript"
+      - dependency-name: "jolt-utils"
+      - dependency-name: "jolt-sumcheck"
+      - dependency-name: "jolt-riscv"
+      - dependency-name: "jolt-program"
+      - dependency-name: "jolt-platform"
+      - dependency-name: "jolt-sdk"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions-weekly:
+        patterns: ["*"]

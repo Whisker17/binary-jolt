@@ -1,0 +1,8 @@
+{
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "backend::reduce::tests::device_reduce_cycles_session_matches_cpu_bytes"
+    ]
+  ]
+}

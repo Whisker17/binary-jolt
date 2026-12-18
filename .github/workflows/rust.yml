@@ -1,0 +1,1023 @@
+name: Build and Test Jolt extended
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches-ignore: [feat/binary-jolt, 'epoch/**']
+
+env:
+  RUSTFLAGS: -D warnings
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  # Give each push its own group to preserve pending runs.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Only the default branch publishes caches. Prover archive shard 0 seeds the
+# shared test cache, and the Clippy job seeds the shared lint cache.
+# Both workflows pin Ubuntu 24.04 for jobs that share compiled dependencies.
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.paths.outputs.rust }}
+      modular: ${{ steps.paths.outputs.modular }}
+      census: ${{ steps.paths.outputs.census }}
+      bitz: ${{ steps.paths.outputs.bitz }}
+      arch_rows: ${{ steps.paths.outputs.arch_rows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          rust=true
+          modular=true
+          census=true
+          bitz=true
+          arch_args=()
+          if [[ "$EVENT" == workflow_dispatch && "$GITHUB_REF" == refs/heads/epoch/* ]]; then
+            arch_args=(--full)
+          fi
+          if [ "$EVENT" = pull_request ]; then
+            git diff --no-renames --name-only -z "$BASE...$HEAD" > "$RUNNER_TEMP/changed-paths"
+            arch_args=(--changed "$RUNNER_TEMP/changed-paths")
+            python3 -B scripts/ci/binary_jolt_changes.py filter < "$RUNNER_TEMP/changed-paths" > "$RUNNER_TEMP/rust-paths"
+            if [[ ! -s "$RUNNER_TEMP/rust-paths" ]]; then
+              rust=false
+              modular=false
+              census=false
+              bitz=false
+            else
+              scopes=$(python3 scripts/ci/skip_scope.py --changed "$RUNNER_TEMP/rust-paths") || scopes=
+              case "$scopes" in *modular=false*) modular=false ;; *) modular=true ;; esac
+              case "$scopes" in *census=false*) census=false ;; *) census=true ;; esac
+            fi
+          fi
+          arch_rows=$(python3 scripts/ci/arch_test_inventory.py rows --event "$EVENT" "${arch_args[@]}")
+          {
+            echo "arch_rows=$arch_rows"
+            echo "rust=$rust"
+            echo "modular=$modular"
+            echo "census=$census"
+            echo "bitz=$bitz"
+          } >> "$GITHUB_OUTPUT"
+
+  # The modular-crate and architecture gates look this job up by ID.
+  quick-lints:
+    name: Quick lints
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./scripts/ci/setup-quick-lints
+      - name: Run quick lints
+        env:
+          QUICK_LINTS_BASE: ${{ github.event.pull_request.base.sha || (github.repository == 'a16z/jolt' && 'origin/main' || 'origin/feat/binary-jolt') }}
+          QUICK_LINTS_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: scripts/ci/quick-lints.sh
+      - name: Check architecture test coverage
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/arch_test_inventory.py check .github/workflows/rust.yml
+      - name: Check modular test coverage
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/modular_test_inventory.py check .github/workflows/rust.yml
+      - name: Test CI coverage checks
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest scripts.tests.test_ci_balance -v
+      - name: Spell check
+        if: ${{ !cancelled() && github.event_name != 'push' }}
+        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
+        with:
+          files: .
+
+  clippy:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      RUSTFLAGS: -D warnings -C target-feature=+avx2,+pclmulqdq
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          components: clippy
+          cache: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v0-rust-ubuntu24
+          shared-key: clippy
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      # The list `changes` uses to skip jobs a pull request cannot reach comes from the
+      # package graph and must be regenerated when that graph changes.
+      - name: Check the skip list
+        run: python3 -m unittest scripts.tests.test_skip_scope -v
+      - name: Clippy Binary Jolt with allocation profiling
+        run: >
+          cargo clippy --locked --all-targets -p binary-jolt-prover -p binary-jolt-verifier -p binary-jolt-kernels
+          --features binary-jolt-prover/allocative,binary-jolt-prover/test-utils
+      - name: Clippy Binary Jolt without default features
+        run: >
+          cargo clippy --locked --all-targets --no-default-features
+          -p binary-jolt-prover -p binary-jolt-pcs -p binary-jolt-transcript
+          --features binary-jolt-transcript/test-codecs
+      - name: Clippy Binary Jolt transcript with optional backends
+        run: >
+          cargo clippy --locked -p binary-jolt-transcript --all-targets
+          --features arch,keccak-precompile,test-codecs,test-utils
+          --features jolt-transcript/blake2-inline,jolt-transcript/prover-coins,jolt-transcript/solinas,jolt-transcript/transcript-poseidon
+      - name: Clippy Binary Jolt transcript with sequential grinding
+        run: >
+          cargo clippy --locked -p binary-jolt-transcript --all-targets
+          --features prover-grinding,test-codecs,jolt-transcript/solinas
+      - name: Clippy Binary Jolt verifier-only build
+        run: cargo clippy --locked -p binary-jolt-verifier --lib
+      - name: Check provider verifier features
+        run: |
+          scripts/ci/checkout-jolt.sh "$RUNNER_TEMP/locked-jolt"
+          cd "$RUNNER_TEMP/locked-jolt"
+          cargo clippy --locked -p jolt-sumcheck -p jolt-zk --all-targets
+          cargo clippy --locked -p jolt-verifier --lib
+          tree=$(cargo tree --locked -p jolt-verifier -e normal,features --prefix none)
+          if grep -E 'feature "(prover|prover-grinding|yolocrypto)"' <<< "$tree"; then
+            echo "jolt-verifier enables the prover's proof-of-work search" >&2
+            exit 1
+          fi
+          cargo clippy --locked -p jolt-poly -p jolt-sumcheck --all-targets \
+            --features jolt-poly/binary,jolt-sumcheck/binary,jolt-sumcheck/committed,jolt-sumcheck/r1cs,jolt-sumcheck/prover
+      # Match the features selected by scripts/ci/test_binary_jolt.sh.
+      - name: Clippy Binary Jolt crate test targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          meta=$(cargo metadata --format-version=1 --no-deps)
+          pkgs=$(scripts/ci/binary-jolt-deps.sh local)
+          for pkg in $pkgs; do
+            features=$(jq -r --arg pkg "$pkg" '.packages[] | select(.name == $pkg) | .features | keys | map(select(. == "arch" or . == "test-codecs" or . == "test-utils")) | join(",")' <<<"$meta")
+            cargo clippy --locked -p "$pkg" --all-targets ${features:+--features "$features"} -- -D warnings
+          done
+
+      - name: Compile combined transcript feature test targets
+        run: >
+          cargo check --locked --all-targets
+          -p binary-jolt-prover -p binary-jolt-verifier -p binary-jolt-pcs -p binary-jolt-cuda
+          -p binary-jolt-transcript
+          --features binary-jolt-prover/test-utils
+          --features binary-jolt-verifier/test-utils,binary-jolt-pcs/arch,binary-jolt-pcs/test-utils,binary-jolt-cuda/test-utils
+          --features jolt-transcript/blake2-inline,jolt-transcript/bn254,jolt-transcript/keccak-precompile
+          --features jolt-transcript/prover-coins,jolt-transcript/solinas,jolt-transcript/binary
+          --features jolt-transcript/transcript-blake2b,jolt-transcript/transcript-poseidon,jolt-transcript/test-utils
+          --features binary-jolt-transcript/arch,binary-jolt-transcript/keccak-precompile,binary-jolt-transcript/test-codecs,binary-jolt-transcript/test-utils
+
+  test-gf128-guest:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: Test GF128 guest contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUSTFLAGS: -D warnings -C target-feature=+avx2,+pclmulqdq
+      CARGO_BUILD_JOBS: 2
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target/gf128-contract
+      GF128_ACCELERATED_ELF: ${{ github.workspace }}/target/gf128-contract/gf128-contract-accelerated.elf
+      GF128_SOFTWARE_ELF: ${{ github.workspace }}/target/gf128-contract/gf128-contract-software.elf
+      GF128_RUNTIME_ELF: ${{ github.workspace }}/target/gf128-contract/gf128-contract-runtime.elf
+      GF128_RUNTIME_MANIFEST: ${{ github.workspace }}/target/gf128-contract/gf128-runtime-traps.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          toolchain: 1.99.1
+          components: rust-src,llvm-tools
+          cache: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: gf128-contract
+          workspaces: |
+            crates/binary-jolt-trace/tests/gf128 -> ../../../../target/gf128-contract
+            crates/binary-jolt-trace/tests/gf128/guest -> ../../../../../target/gf128-contract
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Build GF128 guests
+        run: |
+          bash crates/binary-jolt-trace/tests/gf128/build-guest.sh accelerated
+          bash crates/binary-jolt-trace/tests/gf128/build-guest.sh software
+          bash crates/binary-jolt-trace/tests/gf128/build-guest.sh runtime
+      - name: Check runtime-service compiler traps
+        run: |
+          python3 -B crates/binary-jolt-trace/tests/gf128/test_inventory_runtime.py -v
+          python3 crates/binary-jolt-trace/tests/gf128/inventory-runtime.py \
+            "$GF128_RUNTIME_ELF" \
+            --objdump "$(rustc --print target-libdir)/../bin/llvm-objdump" \
+            --check-baseline crates/binary-jolt-trace/tests/gf128/runtime-traps.json \
+            --write-manifest "$GF128_RUNTIME_MANIFEST"
+      - name: Test counted-node linker audit
+        run: python3 -B crates/binary-jolt-keccak/rv-census/test/linker_test.py -v
+      - name: Test field arithmetic and disabled-family rejection
+        run: cargo nextest run --manifest-path crates/binary-jolt-trace/tests/gf128/Cargo.toml --cargo-quiet --success-output immediate
+      - name: Test recursion aggregation and chunk order
+        run: >
+          cargo nextest run --locked --cargo-profile ci -p binary-jolt-prover --features test-utils,trace-timing
+          --example keccak_native_verifier_census
+          -E 'test(aggregator_accepts_admitted_m_only_chunk_and_rejects_corrupted_proof) | test(aggregator_packs_fresh_base_and_recursive_children_and_checks_their_proofs) | test(range_loader_refuses_empty_past_end_and_misplaced_chunks) | test(canonical_upper_rejects_a_foreign_key) | test(counted_group_admits_its_own_row) | test(/^manifest::tests::/)'
+      - name: Build and audit the recursion node guest
+        run: |
+          time bash crates/binary-jolt-keccak/rv-census/build-guest.sh \
+            --no-default-features --features node,node-experimental \
+            --bin node-rv-verifier-guest
+          python3 -B crates/binary-jolt-trace/tests/gf128/inventory-runtime.py \
+            "$CARGO_TARGET_DIR/rv64im-census/release/node-rv-verifier-guest" \
+            --objdump "$(rustc --print target-libdir)/../bin/llvm-objdump" \
+            --write-manifest "$CARGO_TARGET_DIR/node-traps.json"
+      - name: Check the compiled node against honest and tampered inputs
+        run: |
+          cargo build --locked --profile ci -p binary-jolt-prover --features test-utils,trace-timing \
+            --example keccak_native_verifier_census
+          host="$CARGO_TARGET_DIR/ci/examples/keccak_native_verifier_census"
+          elf="$CARGO_TARGET_DIR/rv64im-census/release/node-rv-verifier-guest"
+          traps="$CARGO_TARGET_DIR/node-traps.json"
+          fixtures="$CARGO_TARGET_DIR/node-checks"
+          mkdir -p "$fixtures"
+          key="$fixtures/node.key"
+          "$host" export-node-key "$elf" "$traps" "$key"
+          "$host" generate-continuation-chunks "$fixtures/3" 3
+          "$host" check-node-refusals "$elf" "$traps" "$fixtures/3" "$key"
+
+          two_mul="$fixtures/two-mul"
+          "$host" generate-two-mul-continuation "$two_mul"
+          "$host" assemble-node "$key" "$two_mul/node.input" "$two_mul/node.advice" \
+            "base:$two_mul/chunk-0/accepted.bin" "base:$two_mul/chunk-1/accepted.bin"
+          "$host" check-node "$elf" "$traps" "$two_mul/node.input" "$two_mul/node.advice"
+
+  test-recursion-corpus:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: Test pinned recursion corpus
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RUSTFLAGS: -D warnings -C target-feature=+avx2,+pclmulqdq
+      CARGO_BUILD_JOBS: 2
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target/recursion-corpus/target
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          toolchain: 1.99.1
+          components: rust-src,llvm-tools
+          cache: false
+      - name: Build and check pinned recursion guest
+        run: bash crates/binary-jolt-keccak/rv-census/run-corpus.sh target/recursion-corpus
+
+  test-crates-shard:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.modular == 'true'
+    name: Test modular crates (shard ${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    env:
+      RUSTFLAGS: -D warnings -C target-feature=+avx2,+pclmulqdq
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 6, 7]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          components: rust-src
+          cache: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v0-rust-ubuntu24
+          shared-key: dev-tests-binary-jolt
+          save-if: false
+      - name: Install nextest
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Compile local Binary Jolt consumer tests
+        if: matrix.shard < 3
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          package_list=$(scripts/ci/binary-jolt-deps.sh local)
+          readarray -t packages <<< "$package_list"
+          selection=$(python3 scripts/ci/modular_test_inventory.py select --shard "$SHARD" "${packages[@]}")
+          if [[ -n "$selection" ]]; then
+            read -r -a selected <<< "$selection"
+            args=()
+            for package in "${selected[@]}"; do args+=(-p "$package"); done
+            cargo check --locked --tests "${args[@]}"
+          fi
+      - name: Prepare the locked upstream workspace
+        run: scripts/ci/checkout-jolt.sh "$RUNNER_TEMP/locked-jolt"
+      - name: Restore ZeroOS musl toolchain
+        if: matrix.shard == 2 || matrix.shard == 3 || matrix.shard == 7
+        id: cache-zeroos-musl
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.zeroos/musl
+          key: zeroos-musl-toolchain-musl-1.2.3-gcc-9.4.0-Linux-x86_64
+      - name: Install ZeroOS musl toolchain
+        if: (matrix.shard == 2 || matrix.shard == 3 || matrix.shard == 7) && steps.cache-zeroos-musl.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL https://github.com/LayerZero-Labs/ZeroOS/releases/download/musl-toolchain-musl-1.2.3-gcc-9.4.0/zeroos-musl-toolchain-musl-1.2.3-gcc-9.4.0-Linux-x86_64.tar.gz -o /tmp/zeroos-musl.tar.gz
+          mkdir -p ~/.zeroos
+          tar -xzf /tmp/zeroos-musl.tar.gz -C ~/.zeroos
+      - name: Save ZeroOS musl toolchain
+        if: matrix.shard == 2 && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.cache-zeroos-musl.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.zeroos/musl
+          key: ${{ steps.cache-zeroos-musl.outputs.cache-primary-key }}
+      - name: Build and install jolt CLI
+        if: matrix.shard == 2 || matrix.shard == 3 || matrix.shard == 7
+        working-directory: ${{ runner.temp }}/locked-jolt
+        env:
+          RUSTFLAGS: ""
+        run: cargo install --path . --locked --force --profile ci --target-dir target
+      - name: Test resolved upstream packages
+        if: matrix.shard < 3
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          package_list=$(scripts/ci/binary-jolt-deps.sh upstream)
+          readarray -t packages <<< "$package_list"
+          selection=$(python3 scripts/ci/modular_test_inventory.py select --shard "$SHARD" "${packages[@]}")
+          read -r -a selected <<< "$selection"
+          cd "$RUNNER_TEMP/locked-jolt"
+          meta=$(cargo metadata --format-version=1 --no-deps)
+          for package in "${selected[@]}"; do
+            features=()
+            if jq -e --arg pkg "$package" '.packages[] | select(.name == $pkg) | .features | has("test-utils")' <<< "$meta" >/dev/null; then
+              features=(--features test-utils)
+            fi
+            cargo nextest run --locked -p "$package" "${features[@]}" --no-tests=pass
+          done
+      # Exercise the inline digest backends with SHA3-256.
+      - name: Test jolt-transcript with the optional backends
+        if: matrix.shard == 1
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: >
+          cargo nextest run --locked -p jolt-transcript
+          --features parallel,prover-grinding,blake2-inline,bn254,keccak-precompile,prover-coins,solinas,binary,transcript-blake2b,transcript-poseidon,test-utils --cargo-quiet
+      - name: Test jolt-transcript with every sponge and SHA3-256 digests
+        if: matrix.shard == 1
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked -p jolt-transcript --features bn254,solinas,binary,transcript-blake2b,transcript-poseidon,test-utils --cargo-quiet
+      - name: Test jolt-transcript with sequential grinding
+        if: matrix.shard == 1
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked -p jolt-transcript --features bn254,solinas,binary,prover-grinding --cargo-quiet
+      - name: Test binary-jolt-transcript with portable features
+        if: matrix.shard == 2
+        env:
+          # Exercise the portable transcript backend.
+          RUSTFLAGS: -D warnings
+        run: LANE=transcript-portable bash scripts/ci/test_binary_jolt.sh
+      - name: Test binary-jolt-transcript with the optional backends
+        if: matrix.shard == 1
+        run: LANE=transcript-optional-backends bash scripts/ci/test_binary_jolt.sh
+      - name: Test binary-jolt-transcript with every sponge and SHA3-256 digests
+        if: matrix.shard == 1
+        run: LANE=transcript-sha3 bash scripts/ci/test_binary_jolt.sh
+      - name: Test binary-jolt-transcript with sequential grinding
+        if: matrix.shard == 1
+        run: LANE=transcript-sequential bash scripts/ci/test_binary_jolt.sh
+      # binary-jolt enables these non-default features; the loop above tests
+      # each crate with its defaults only.
+      - name: Test jolt-utils with parallel
+        if: matrix.shard == 2
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked -p jolt-utils --features parallel --cargo-quiet
+      - name: Run Fiat-Shamir attacks with Dory clear
+        if: matrix.shard == 2
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: >
+          cargo nextest run --locked --cargo-profile ci -p jolt-verifier --test fs_attacks
+          --features fs-audit,prover-fixtures --cargo-quiet
+      - name: Test jolt-sumcheck with committed proofs
+        if: matrix.shard == 0
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked -p jolt-sumcheck --features committed,prover --cargo-quiet
+      # The shard loop above tests jolt-zk without its prover, which
+      # skips the proof pipelines.
+      - name: Test jolt-zk with its prover
+        if: matrix.shard == 0
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked -p jolt-zk --features prover --cargo-quiet
+      - name: Test jolt-poly and jolt-sumcheck with binary fields
+        if: matrix.shard == 0
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked -p jolt-poly -p jolt-sumcheck --features jolt-poly/binary,jolt-sumcheck/binary,jolt-sumcheck/prover --cargo-quiet
+      # nextest skips doctests. jolt-poly's compile_fail examples are the only
+      # check that a Gruen round handle borrows its split-eq state.
+      - name: Test jolt-poly doctests
+        if: matrix.shard == 0
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo test --locked -p jolt-poly --doc -q
+      - name: Test isolated external sumcheck consumer
+        if: matrix.shard == 0
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --manifest-path crates/jolt-sumcheck/tests/external-consumer/Cargo.toml --locked --cargo-quiet
+      - name: Check external sumcheck dependency boundary
+        if: matrix.shard == 0
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: |
+          cargo fetch --locked
+          cargo fetch --locked --manifest-path crates/jolt-sumcheck/tests/external-consumer/Cargo.toml
+          scripts/check-external-sumcheck.sh
+      - name: Run Fiat-Shamir attacks with Akita clear
+        if: matrix.shard == 3
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: >
+          cargo nextest run --locked --cargo-profile ci -p jolt-verifier --test fs_attacks
+          --features fs-audit,prover-fixtures,akita --cargo-quiet
+      - name: Test jolt-verifier with akita feature
+        if: matrix.shard == 3
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked -p jolt-verifier --features akita --no-tests=pass --cargo-quiet
+      # One run per lazy-table field specialization; each filter must match.
+      - name: Test lazy tables over BN254
+        if: matrix.shard == 3
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked -p jolt-kernel-algorithms --lib --no-tests=fail -E 'test(=lazy_ra::prefix_tests::constant_tail_binds_match_dense_multilinears)'
+      - name: Test lazy tables over F128
+        if: matrix.shard == 3
+        run: >-
+          cargo nextest run --locked -p binary-jolt-kernels --lib --no-tests=fail
+          -E 'test(=chunk_mirror::tests::constant_suffix_matches_the_defining_sum_across_the_fold_boundary) | test(=chunk_mirror::tests::gather_hooks_match_weighted_digit_evaluations_at_every_branch_width)'
+      - name: Test lazy tables over the Solinas prime
+        if: matrix.shard == 3
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked -p jolt-kernel-algorithms --features akita --lib --no-tests=fail -E 'test(=lazy_ra::prefix_tests::constant_tail_binds_match_dense_multilinears_fp128)'
+      - name: Test paired instruction gathers with akita
+        if: matrix.shard == 3
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked -p jolt-kernels --features akita --lib --no-tests=fail -E 'test(/::paired_instruction_gathers_match_multilinear_definition$/)'
+      - name: Test verifier-side crates with field-inline
+        if: matrix.shard == 7
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: >
+          cargo nextest run --locked -p jolt-claims -p jolt-verifier
+          --features field-inline --no-tests=pass --cargo-quiet
+      - name: Run Fiat-Shamir attacks with Dory ZK
+        if: matrix.shard == 7
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: >
+          cargo nextest run --locked --cargo-profile ci -p jolt-verifier --test fs_attacks
+          --features fs-audit,prover-fixtures,zk --cargo-quiet
+      - name: Test prover-side crates with field-inline
+        if: matrix.shard == 4 || matrix.shard == 6
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          filter=$(python3 scripts/ci/modular_test_inventory.py field-filter --shard "$SHARD")
+          cd "$RUNNER_TEMP/locked-jolt"
+          cargo nextest run --locked -p jolt-kernels -p jolt-program -p jolt-riscv --features field-inline --no-tests=pass --cargo-quiet -E "$filter"
+      - name: Test Binary Jolt ISA decoder with field-inline
+        if: matrix.shard == 6
+        run: cargo nextest run -p binary-jolt-isa --lib --features image,jolt-program/field-inline --cargo-quiet --no-tests=fail
+
+  # Integration binaries dominate codegen; split them across three archives.
+  # Shard 0 holds the library and `rest`, the binary with most suites and the
+  # hash-chain tests; shards 1 and 2 share the other binaries.
+  binary-jolt-prover-build:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: Build binary-jolt prover tests (${{ matrix.shard }})
+    env:
+      RUSTFLAGS: -D warnings -C target-feature=+avx2,+pclmulqdq
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v0-rust-ubuntu24
+          shared-key: dev-tests-binary-jolt
+          save-if: ${{ matrix.shard == 0 && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - name: Install nextest
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Archive the regular prover test binaries
+        shell: bash
+        env:
+          RUST_TEST_THREADS: 1
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          features_of() {
+            cargo metadata --format-version=1 --no-deps \
+              | jq -r --arg pkg "$1" '.packages[] | select(.name == $pkg) | .features | keys | map(select(. == "arch" or . == "test-utils")) | join(",")'
+          }
+          features=$(features_of binary-jolt-prover)
+          test_targets=$(cargo metadata --format-version=1 --no-deps | jq -r '
+            .packages[] | select(.name == "binary-jolt-prover") | .targets[] |
+            select(.kind == ["test"]) |
+            select(((.["required-features"] // []) - ["arch", "test-utils"]) | length == 0) |
+            .name' | sort)
+          targets=()
+          if [ "$SHARD" = 0 ]; then targets+=(--lib); fi
+          i=0
+          while read -r target; do
+            if [ "$target" = rest ]; then shard=0; else shard=$((1 + i++ % 2)); fi
+            if [ "$shard" = "$SHARD" ]; then targets+=(--test "$target"); fi
+          done <<< "$test_targets"
+          cargo nextest archive -p binary-jolt-prover "${targets[@]}" ${features:+--features "$features"} \
+            --archive-file "binary-jolt-prover-tests-$SHARD.tar.zst"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: binary-jolt-prover-tests-${{ matrix.shard }}
+          path: binary-jolt-prover-tests-${{ matrix.shard }}.tar.zst
+          retention-days: 1
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
+
+  test-binary-jolt-prover:
+    name: Test binary-jolt crates (${{ matrix.lane }})
+    needs: [changes, binary-jolt-prover-build]
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        lane:
+          - prover-bitz
+          - prover-continuations
+          - prover-rest
+          - hash-chain
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache: false
+      - name: Install nextest
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: binary-jolt-prover-tests-*
+          merge-multiple: true
+      - name: Test the regular prover from the archive
+        shell: bash
+        env:
+          LANE: ${{ matrix.lane }}
+          RUST_TEST_THREADS: 1
+        run: |
+          set -euo pipefail
+          hash_chain=observed_hash_chain_matches_reference_proof
+          case "$LANE" in
+            hash-chain)
+              status=0
+              for suffix in public committed with_whir_public with_whir_committed; do
+                cargo nextest run --archive-file binary-jolt-prover-tests-0.tar.zst --workspace-remap . \
+                  --no-tests=fail -E "binary(rest) & test(=standard_programs::${hash_chain}_$suffix)" || status=1
+              done
+              exit "$status"
+              ;;
+            prover-*)
+              for archive in binary-jolt-prover-tests-*.tar.zst; do
+                filter=$(python3 scripts/ci/prover_test_inventory.py --lane "$LANE" --archive "$archive")
+                [ -n "$filter" ] || continue
+                cargo nextest run --archive-file "$archive" --workspace-remap . \
+                  -E "$filter" --no-tests=pass
+              done
+              ;;
+          esac
+
+  test-binary-jolt:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: Test binary-jolt crates (${{ matrix.lane }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      # Keep the portable PCS lane on the portable field backend.
+      RUSTFLAGS: ${{ matrix.lane == 'pcs-portable' && '-D warnings' || '-D warnings -C target-feature=+avx2,+pclmulqdq' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The others lanes cover every binary-jolt crate except prover, kernels,
+        # and cuda. pcs-portable also tests binary-jolt-pcs with test-utils.
+        lane:
+          - others-arith
+          - others-pcs
+          - pcs-portable
+          - others-rest
+          - kernels
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: matrix.lane != 'pcs-portable'
+        with:
+          prefix-key: v0-rust-ubuntu24
+          shared-key: dev-tests-binary-jolt
+          save-if: false
+      - name: Install nextest
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      # Nextest runs one test per process, but libtest with more than one
+      # test thread prints a "running for over 60 seconds" warning from its
+      # main thread. The kernels' allocation-count tests use a global
+      # counting allocator and fail when that warning lands mid-measurement.
+      - name: Test each binary-jolt crate with its arch and test-utils features
+        shell: bash
+        env:
+          LANE: ${{ matrix.lane }}
+          CENSUS_CHANGED: ${{ needs.changes.outputs.census }}
+          RUST_TEST_THREADS: 1
+        run: |
+          bash scripts/ci/test_binary_jolt.sh
+
+  test-keccak:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: Test Keccak wrapper and GKR reduction
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      RUSTFLAGS: -D warnings -C target-feature=+avx2,+pclmulqdq
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v0-rust-ubuntu24
+          shared-key: dev-tests-binary-jolt
+          save-if: false
+      - name: Install nextest
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Check Keccak kernel licences
+        run: |
+          for name in THIRD_PARTY_NOTICES.md LICENSE-MIT LICENSE-APACHE; do
+            test -f "crates/binary-jolt-keccak-f/$name"
+          done
+      - name: Check Keccak specification and budget fixtures
+        run: python3 scripts/binary_jolt_keccak_check.py --check-fixtures
+      - name: List prover wrapper integration tests
+        run: cargo nextest list -p binary-jolt-keccak --features prover --test wrapper
+      - name: Test Keccak wrapper with prover enabled
+        env:
+          RUST_TEST_THREADS: 1
+        run: cargo nextest run -p binary-jolt-keccak --features prover
+      - name: List GKR commitment consumer test
+        run: cargo nextest list -p binary-jolt-keccak-gkr --features prover,test-utils --test consumer
+      - name: Test all native GKR reduction tests and consumer
+        env:
+          RUST_TEST_THREADS: 1
+        run: cargo nextest run -p binary-jolt-keccak-gkr --features prover,test-utils
+      - name: Test bounded tracing with an unused Keccak extension
+        env:
+          RUST_TEST_THREADS: 1
+        run: cargo nextest run -p binary-jolt-trace --features trace-timing --test keccak_empty_stream
+      - name: Test bounded Keccak execution observer
+        env:
+          RUST_TEST_THREADS: 1
+        run: cargo nextest run -p binary-jolt-tracer --lib --features trace-timing -E 'test(source_trace::keccak::tests)'
+
+  bitz-spec:
+    needs: changes
+    if: needs.changes.outputs.bitz == 'true'
+    name: Check BitZ integer reference
+    runs-on: ubuntu-latest
+    # Estimated 3 min on hosted runners (not yet measured there); the limit
+    # stays far above that because a cancelled run costs a full CI cycle.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch locked Cargo sources
+        run: cargo fetch --locked
+      - name: Check BitZ equations, planner and table pins
+        run: python3 -I scripts/binary_jolt_bitz_check.py
+      - name: Check the Rust BitZ planner tables and vectors against the reference
+        run: python3 -I scripts/binary_jolt_bitz_planner_vectors.py --check
+
+  binary-jolt-arch-lint:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    name: Clippy binary-jolt arch
+    # Pinned so a move of ubuntu-latest to a new release is a deliberate change.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          components: clippy
+          cache: false
+      - name: Install aarch64 Linux target
+        run: rustup target add aarch64-unknown-linux-gnu
+      - name: Install aarch64 Linux C compiler and headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+      - name: Prepare the locked upstream workspace
+        run: scripts/ci/checkout-jolt.sh "$RUNNER_TEMP/locked-jolt"
+      # Uncached on purpose: no saver job builds these per-lane flags and targets.
+      - name: Clippy every architecture flag set
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r target features; do
+            export RUSTFLAGS="-D warnings -C target-feature=$features"
+            echo "Clippy $target with $RUSTFLAGS"
+            cargo clippy --target "$target" -p binary-jolt-pcs -p binary-jolt-keccak-f --all-targets --features arch,test-utils -- -D warnings
+            (cd "$RUNNER_TEMP/locked-jolt" && cargo clippy --locked --target "$target" -p jolt-algebra --all-targets --no-default-features --features binary -- -D warnings)
+          done <<'LANES'
+          x86_64-unknown-linux-gnu +avx2,+pclmulqdq
+          x86_64-unknown-linux-gnu +avx2,+pclmulqdq,+vpclmulqdq
+          x86_64-unknown-linux-gnu +avx2,+pclmulqdq,+gfni,+vpclmulqdq
+          x86_64-unknown-linux-gnu +pclmulqdq,+gfni
+          x86_64-unknown-linux-gnu +avx512f,+pclmulqdq
+          x86_64-unknown-linux-gnu +avx512f,+avx512bw,+pclmulqdq,+gfni,+vpclmulqdq
+          aarch64-unknown-linux-gnu +aes
+          aarch64-unknown-linux-gnu +aes,+sha3
+          LANES
+
+  binary-jolt-arch:
+    needs: changes
+    if: needs.changes.outputs.arch_rows != '' && needs.changes.outputs.arch_rows != '[]'
+    name: Test binary-jolt arch (${{ matrix.lane }} ${{ matrix.task }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.arch_rows) }}
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      # mode is native when the runner CPU has every flag, emulated when an x86 lane can run
+      # under Intel SDE instead, and skip otherwise.
+      - name: Check runner CPU features
+        id: cpu
+        shell: bash
+        env:
+          REQUIRED_FLAGS: ${{ matrix.required-flags }}
+          EMULATE: ${{ matrix.emulate }}
+          LANE: ${{ matrix.lane }}
+        run: |
+          if [[ "$LANE" == aarch64-aes-sha3 && "$GITHUB_EVENT_NAME" == pull_request ]] && grep -qw asimd /proc/cpuinfo; then
+            echo "plain_neon=true" >> "$GITHUB_OUTPUT"
+          fi
+          read -r -a required_flags <<< "$REQUIRED_FLAGS"
+          for flag in "${required_flags[@]}"; do
+            if ! grep -qw "$flag" /proc/cpuinfo; then
+              if [ "$EMULATE" = true ]; then
+                echo "::notice::$LANE runs under Intel SDE: runner CPU lacks $flag"
+                echo "$LANE runs under Intel SDE: runner CPU lacks $flag" >> "$GITHUB_STEP_SUMMARY"
+                echo "mode=emulated" >> "$GITHUB_OUTPUT"
+              else
+                echo "::notice::Skipping $LANE tests that need $flag: runner CPU lacks it"
+                echo "Skipping $LANE tests that need $flag: runner CPU lacks it" >> "$GITHUB_STEP_SUMMARY"
+                echo "mode=skip" >> "$GITHUB_OUTPUT"
+              fi
+              exit 0
+            fi
+          done
+          echo "mode=native" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.cpu.outputs.mode != 'skip' || steps.cpu.outputs.plain_neon == 'true'
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        if: steps.cpu.outputs.mode != 'skip' || steps.cpu.outputs.plain_neon == 'true'
+        with:
+          cache: false
+      - name: Install nextest
+        if: steps.cpu.outputs.mode != 'skip' || steps.cpu.outputs.plain_neon == 'true'
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      # Same pinned SDE as field-portability.yml. Ice Lake (-icx) has every x86 flag above.
+      - name: Install Intel Software Development Emulator
+        if: steps.cpu.outputs.mode == 'emulated'
+        run: |
+          curl --fail --location --silent --show-error --output /tmp/intel-sde.tar.xz https://downloadmirror.intel.com/924984/sde-external-10.13.1-2026-07-28-lin.tar.xz
+          echo '94e97d623fec54385686e1e7ba65ebc9941748c05ee451423948334892bf2b50  /tmp/intel-sde.tar.xz' | sha256sum --check
+          sudo mkdir --parents /opt/intel-sde
+          sudo tar --extract --xz --file /tmp/intel-sde.tar.xz --strip-components=1 --directory /opt/intel-sde
+          sudo sysctl --write kernel.yama.ptrace_scope=0
+          echo "CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=/opt/intel-sde/sde64 -icx --" >> "$GITHUB_ENV"
+      - name: Test binary-jolt-pcs
+        if: steps.cpu.outputs.mode != 'skip' && matrix.task != 'golden' && matrix.task != 'pool'
+        env:
+          MODE: ${{ steps.cpu.outputs.mode }}
+          EVENT: ${{ github.event_name }}
+          LANE: ${{ matrix.lane }}
+          TASK: ${{ matrix.task }}
+        run: |
+          filter=$(python3 scripts/ci/arch_test_inventory.py filter --lane "$LANE" --task "$TASK" --mode "$MODE" --event "$EVENT")
+          cargo nextest run --target ${{ matrix.target }} -p binary-jolt-pcs --features arch,test-utils -E "$filter"
+      - name: Test shared proof-of-work search
+        if: steps.cpu.outputs.mode != 'skip' && (matrix.task == 'pool' || matrix.task == 'pcs')
+        env:
+          LANE: ${{ matrix.lane }}
+          TASK: ${{ matrix.task }}
+        run: |
+          filter=$(python3 scripts/ci/arch_test_inventory.py shared-filter --lane "$LANE" --task "$TASK")
+          cargo nextest run --target ${{ matrix.target }} -p binary-jolt-transcript --features arch,test-utils --lib -E "$filter"
+      - name: Prepare binary field test sources
+        if: steps.cpu.outputs.mode != 'skip' && matrix.task == 'pcs'
+        run: scripts/ci/checkout-jolt.sh "$RUNNER_TEMP/locked-jolt"
+      - name: Test binary field kernels
+        if: steps.cpu.outputs.mode != 'skip' && matrix.task == 'pcs'
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked --target ${{ matrix.target }} -p jolt-algebra --no-default-features --features binary -E 'test(/binary/) | binary(/^binary_/)'
+      - name: Test selected Keccak-f backend against scalar
+        if: steps.cpu.outputs.mode != 'skip' && matrix.task == 'pcs'
+        run: cargo nextest run --target ${{ matrix.target }} -p binary-jolt-keccak-f --lib -E 'test(=tests::scalar_and_selected_backend_match_for_identical_states)'
+      - name: Test plain NEON Keccak-f on pull requests
+        if: steps.cpu.outputs.plain_neon == 'true'
+        env:
+          RUSTFLAGS: -D warnings -C target-feature=+neon,-sha3
+        run: cargo nextest run --target ${{ matrix.target }} -p binary-jolt-keccak-f --lib -E 'test(=tests::scalar_and_selected_backend_match_for_identical_states)'
+      # Too slow under emulation; emulated lanes still cover the kernels above.
+      - name: Test binary-jolt proof golden
+        if: steps.cpu.outputs.mode == 'native' && (matrix.task == 'golden' || (matrix.task == 'pcs' && matrix.lane != 'x86_64-avx2' && matrix.lane != 'x86_64-vpclmul' && matrix.lane != 'x86_64-gfni'))
+        run: cargo nextest run --target ${{ matrix.target }} -p binary-jolt-prover --features test-utils --test proof_golden
+
+  # Join gate so the check name "Test modular crates" is stable regardless of
+  # shard count; it also covers binary-jolt, Keccak and architecture checks.
+  test-crates:
+    name: Test modular crates
+    runs-on: ubuntu-latest
+    needs: [changes, test-crates-shard, test-binary-jolt, test-binary-jolt-prover, test-keccak, quick-lints, bitz-spec, test-gf128-guest, test-recursion-corpus, binary-jolt-arch-lint, binary-jolt-arch]
+    # Not always(): a run cancelled by a newer push would otherwise report this
+    # gate as failed beside the newer run. Failed and skipped jobs still reach
+    # the result checks below.
+    if: ${{ !cancelled() }}
+    steps:
+      - name: Check shard results
+        env:
+          RUST_CHANGED: ${{ needs.changes.outputs.rust }}
+          BITZ_CHANGED: ${{ needs.changes.outputs.bitz }}
+          BITZ_RESULT: ${{ needs.bitz-spec.result }}
+          MODULAR_CHANGED: ${{ needs.changes.outputs.modular }}
+          PATHS_RESULT: ${{ needs.changes.result }}
+          SHARD_RESULT: ${{ needs.test-crates-shard.result }}
+          ARCH_ROWS: ${{ needs.changes.outputs.arch_rows }}
+          ARCH_RESULT: ${{ needs.binary-jolt-arch.result }}
+        run: |
+          [ "$PATHS_RESULT" = success ] || exit 1
+          # bitz-spec is skipped only when no BitZ input changed.
+          if [ "$BITZ_CHANGED" = false ] && [ "$BITZ_RESULT" = skipped ]; then
+            :
+          elif [ "$BITZ_RESULT" != success ]; then
+            echo "BitZ reference check result: $BITZ_RESULT"
+            exit 1
+          fi
+          if [ "$ARCH_ROWS" = '[]' ] && [ "$ARCH_RESULT" = skipped ]; then
+            :
+          elif [ -z "$ARCH_ROWS" ] || [ "$ARCH_RESULT" != success ]; then
+            echo "Binary-jolt arch result: $ARCH_RESULT (matrix: $ARCH_ROWS)"
+            exit 1
+          fi
+          if [ "$RUST_CHANGED" = false ]; then exit 0; fi
+          # The shards are skipped only when the pull request touches nothing
+          # the modular-crate jobs build; a skip in any other case is a failure.
+          if [ "$MODULAR_CHANGED" = false ] && [ "$SHARD_RESULT" = skipped ]; then
+            :
+          elif [ "$SHARD_RESULT" != success ]; then
+            echo "Shard result: $SHARD_RESULT"
+            exit 1
+          fi
+          if [ "${{ needs.test-binary-jolt.result }}" != "success" ]; then
+            echo "Binary-jolt result: ${{ needs.test-binary-jolt.result }}"
+            exit 1
+          fi
+          if [ "${{ needs.test-binary-jolt-prover.result }}" != "success" ]; then
+            echo "Binary-jolt prover result: ${{ needs.test-binary-jolt-prover.result }}"
+            exit 1
+          fi
+          if [ "${{ needs.test-keccak.result }}" != "success" ]; then
+            echo "Keccak test result: ${{ needs.test-keccak.result }}"
+            exit 1
+          fi
+          if [ "${{ needs.quick-lints.result }}" != "success" ]; then
+            echo "Quick lints result: ${{ needs.quick-lints.result }}"
+            exit 1
+          fi
+          if [ "${{ needs.test-gf128-guest.result }}" != "success" ]; then
+            echo "GF128 guest contract result: ${{ needs.test-gf128-guest.result }}"
+            exit 1
+          fi
+          if [ "${{ needs.test-recursion-corpus.result }}" != "success" ]; then
+            echo "Pinned recursion corpus result: ${{ needs.test-recursion-corpus.result }}"
+            exit 1
+          fi
+          if [ "${{ needs.binary-jolt-arch-lint.result }}" != "success" ]; then
+            echo "Binary-jolt arch lint result: ${{ needs.binary-jolt-arch-lint.result }}"
+            exit 1
+          fi
+
+  test-tracer:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    name: Test tracer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          components: rust-src
+          cache: false
+      - name: Install nextest
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Run tracer tests
+        run: cargo nextest run --cargo-profile ci -p binary-jolt-tracer --features test-utils --cargo-quiet
+      - name: Prepare upstream tracer and platform sources
+        run: scripts/ci/checkout-jolt.sh "$RUNNER_TEMP/locked-jolt"
+      - name: Build and install jolt CLI
+        working-directory: ${{ runner.temp }}/locked-jolt
+        env:
+          RUSTFLAGS: ""
+        run: cargo install --path . --locked --force --profile ci --target-dir target
+      - name: Run upstream tracer and platform tests
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: cargo nextest run --locked --cargo-profile ci -p tracer -p jolt-platform --cargo-quiet
+
+  fs-obligations:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' && needs.changes.outputs.modular == 'true'
+    name: FS obligations
+    runs-on: ubuntu-24.04
+    env:
+      RUSTFLAGS: -D warnings -C target-feature=+avx2,+pclmulqdq
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v0-rust-ubuntu24
+          shared-key: dev-tests-binary-jolt
+          save-if: false
+      - name: Install nextest
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Prepare the locked upstream workspace
+        run: scripts/ci/checkout-jolt.sh "$RUNNER_TEMP/locked-jolt"
+      - name: Check upstream transcript and verifier-source inventories
+        working-directory: ${{ runner.temp }}/locked-jolt
+        run: >
+          cargo nextest run --locked
+          -p jolt-verifier
+          --test fs_obligations
+          --features fs-audit
+          --cargo-quiet
+      - name: Check downstream Binary Jolt transcript inventories
+        run: >
+          cargo nextest run --locked
+          -p binary-jolt-transcript
+          --test fs_obligations
+          --features fs-audit
+          --cargo-quiet
+      - name: Probe Akita ZK support
+        working-directory: ${{ runner.temp }}/locked-jolt
+        shell: bash
+        run: |
+          set -euo pipefail
+          if cargo check --locked -p jolt-verifier --lib --features akita,fs-audit,zk 2>akita-zk.log; then
+            echo "Akita+ZK now builds; add it to the Fiat-Shamir fixture matrix."
+            exit 1
+          fi
+          grep -q "features are mutually exclusive" akita-zk.log

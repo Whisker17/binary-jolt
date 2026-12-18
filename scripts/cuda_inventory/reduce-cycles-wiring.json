@@ -1,0 +1,12 @@
+{
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "device::schedule::reduce_natives::composite::tests::device_reduce_composite_matches_cpu_recorder"
+    ],
+    [
+      "binary-jolt-cuda",
+      "device::schedule::reduce_natives::tests::device::device_natives_resident_rows_match_host_upload"
+    ]
+  ]
+}

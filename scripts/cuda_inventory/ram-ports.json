@@ -1,0 +1,13 @@
+{
+  "cuda": [
+    ["binary-jolt-cuda", "backend::memory::read::tests::call_only_refuses_missing_and_short_deltas"],
+    ["binary-jolt-cuda", "backend::memory::read::tests::mixed_ports_refuse_missing_and_short_deltas"]
+  ],
+  "bounded-cuda": [
+    ["binary-jolt-cuda", "backend::memory::read::ingress::tests::native_compact_scatter_matches_host_mirror"],
+    ["binary-jolt-cuda", "backend::memory::read::tests::native_straddle_occurrence_prefix"],
+    ["binary-jolt-cuda", "device::schedule::hosted_records::ports::compact::tests::compact_round_skip_and_remap_match_host_and_direct"],
+    ["binary-jolt-cuda", "device::schedule::hosted_records::ports::compact::tests::compact_round_tiles_match_host_and_direct_samples"],
+    ["binary-jolt-cuda", "device::schedule::hosted_records::ports::compact::tests::sender_rejects_bad_field_in_second_warp"]
+  ]
+}

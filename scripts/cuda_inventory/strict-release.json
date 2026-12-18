@@ -1,0 +1,5 @@
+{
+  "cuda": [
+    ["binary-jolt-cuda", "backend::release::tests::strict_release_mask63_cuda_matches_cpu_both_suites"]
+  ]
+}

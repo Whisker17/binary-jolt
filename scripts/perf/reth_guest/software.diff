@@ -1,0 +1,14 @@
+--- a/src/trie.rs
++++ b/src/trie.rs
+@@ -9,10 +9,3 @@
+ pub fn hash(bytes: &[u8]) -> B256 {
+-    #[cfg(target_arch = "riscv64")]
+-    {
+-        jolt_inlines_keccak256::Keccak256::digest(bytes).into()
+-    }
+-    #[cfg(not(target_arch = "riscv64"))]
+-    {
+-        alloy_primitives::keccak256(bytes)
+-    }
++    alloy_primitives::keccak256(bytes)
+ }

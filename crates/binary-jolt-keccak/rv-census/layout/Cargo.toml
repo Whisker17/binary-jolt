@@ -1,0 +1,12 @@
+[package]
+name = "binary-jolt-census-layout"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "../memory.rs"
+
+[dependencies]
+binary-jolt-arith = { path = "../../../binary-jolt-arith", default-features = false }
+binary-jolt-verifier = { path = "../../../binary-jolt-verifier", default-features = false }

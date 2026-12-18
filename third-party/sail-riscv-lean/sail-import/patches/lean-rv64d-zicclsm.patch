@@ -1,0 +1,14 @@
+diff --git a/LeanRV64D/PlatformConfig.lean b/LeanRV64D/PlatformConfig.lean
+index 531a1927c..0eb127cbf 100644
+--- a/LeanRV64D/PlatformConfig.lean
++++ b/LeanRV64D/PlatformConfig.lean
+@@ -198 +198 @@ def plat_enable_dirty_update : Bool := false
+-def plat_enable_misaligned_access : Bool := false
++def plat_enable_misaligned_access : Bool := true
+diff --git a/LeanRV64D/VmemUtils.lean b/LeanRV64D/VmemUtils.lean
+index df659655c..8a89bd27c 100644
+--- a/LeanRV64D/VmemUtils.lean
++++ b/LeanRV64D/VmemUtils.lean
+@@ -196 +196 @@ def sys_misaligned_order_decreasing : Bool := false
+-def sys_misaligned_byte_by_byte : Bool := false
++def sys_misaligned_byte_by_byte : Bool := true

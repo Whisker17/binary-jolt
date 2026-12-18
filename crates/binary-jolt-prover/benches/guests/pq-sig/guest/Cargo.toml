@@ -1,0 +1,35 @@
+[package]
+name = "pq-sig-guest"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+lean_xmss.workspace = true
+lean_sphincs.workspace = true
+
+[target.'cfg(not(target_os = "none"))'.dependencies]
+keccak256.workspace = true
+
+[dev-dependencies]
+claims.workspace = true
+lean_xmss = { workspace = true, features = ["std"] }
+lean_sphincs = { workspace = true, features = ["std"] }
+slh-dsa = { workspace = true, features = ["default"] }
+rand = "0.9"
+
+[[bin]]
+name = "lean-agg"
+path = "src/bin/lean-agg.rs"
+
+[[bin]]
+name = "lean-agg-large"
+path = "src/bin/lean-agg-large.rs"
+
+[[bin]]
+name = "slh-dsa-shake-128s"
+path = "src/bin/slh-dsa-shake-128s.rs"
+
+[[bin]]
+name = "slh-dsa-sha2-128s"
+path = "src/bin/slh-dsa-sha2-128s.rs"

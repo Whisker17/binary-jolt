@@ -1,0 +1,32 @@
+--- a/examples/sha3-chain/guest/src/lib.rs
++++ b/examples/sha3-chain/guest/src/lib.rs
+@@ -1,10 +1,28 @@
+ #![cfg_attr(feature = "guest", no_std)]
+ 
++#[cfg(target_arch = "riscv64")]
++mod keccak;
++
+ #[jolt::provable(heap_size = 32768, max_trace_length = 4194304)]
+ fn sha3_chain(input: [u8; 32], num_iters: u32) -> [u8; 32] {
+     let mut hash = input;
+     for _ in 0..num_iters {
+-        hash = jolt_inlines_keccak256::Keccak256::digest(&hash);
++        hash = digest(&hash);
+     }
+     hash
+ }
++
++#[cfg(target_arch = "riscv64")]
++fn digest(bytes: &[u8; 32]) -> [u8; 32] {
++    use keccak::hash::{keccak256, Intrinsics};
++    let mut hash = [0; 32];
++    for (out, word) in hash.chunks_exact_mut(8).zip(keccak256(&mut Intrinsics, bytes)) {
++        out.copy_from_slice(&word.to_le_bytes());
++    }
++    hash
++}
++
++#[cfg(not(target_arch = "riscv64"))]
++fn digest(bytes: &[u8; 32]) -> [u8; 32] {
++    jolt_inlines_keccak256::Keccak256::digest(bytes)
++}

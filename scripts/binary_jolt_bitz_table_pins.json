@@ -1,0 +1,128 @@
+{
+  "arity": [
+    [
+      18,
+      192,
+      66,
+      138,
+      2275,
+      false
+    ],
+    [
+      22,
+      160,
+      91,
+      176,
+      2686,
+      false
+    ],
+    [
+      26,
+      448,
+      274,
+      532,
+      8153,
+      false
+    ],
+    [
+      30,
+      928,
+      619,
+      1170,
+      17412,
+      true
+    ],
+    [
+      32,
+      1216,
+      774,
+      1511,
+      23289,
+      true
+    ]
+  ],
+  "budgeted_prime_security": {
+    "bounded_L_permutation_coefficient": 12241352,
+    "descriptor_version": 1,
+    "honest_abort_certificate": {
+      "abort_budget": {
+        "denominator": 340282366920938463463374607431768211456,
+        "numerator": 1
+      },
+      "accepted_inequality": "M(z)/z^(N+1)+(44/45)^4096+4096*71/2^256 <= 2^-budget_bits",
+      "budget_bits": 128,
+      "existing_abort_bounds": {
+        "candidate_exhaustion": "(44/45)^4096",
+        "range_exhaustion": "4096*71/2^256"
+      },
+      "maximum_rate_blocks": 2474,
+      "maximum_squeeze_bytes": 316616,
+      "method": "joint Chernoff with exact rational optimization and integer comparisons",
+      "predecessor_minimizer_bracket": [
+        {
+          "denominator": 10000000000,
+          "numerator": 10047600037
+        },
+        {
+          "denominator": 5000000000,
+          "numerator": 5023800019
+        }
+      ],
+      "predecessor_rejection": "M(z_lo)/z_hi^N+(44/45)^4096+4096*71/2^256 > 2^-budget_bits",
+      "rational_tilt_witness": {
+        "denominator": 500000000,
+        "numerator": 502380003
+      },
+      "raw_draw_cap": 19788,
+      "scope": "one honest sampled-prime invocation after its projection nonce passes",
+      "worst_case_parameters": {
+        "attempts_per_uniform_integer": 256,
+        "candidate_cap": 4096,
+        "composite_base_rejection_lower_bound": {
+          "denominator": 4,
+          "numerator": 3
+        },
+        "composites_survive_trial_division": true,
+        "miller_rabin_bases": 70,
+        "prime_density_lower_bound": {
+          "denominator": 45,
+          "numerator": 1
+        },
+        "range_acceptance_lower_bound": {
+          "denominator": 2,
+          "numerator": 1
+        }
+      }
+    },
+    "maximum_rate_blocks": 2474,
+    "maximum_raw_draws": 19788,
+    "maximum_squeeze_bytes": 316616,
+    "policy_identity": "binary-jolt/bitz-integer/default/v1"
+  },
+  "class_maximum": 22,
+  "first_committed_mul": [
+    22,
+    "r8-s1",
+    35894,
+    "r1-s1",
+    44755,
+    131072,
+    27190,
+    36051
+  ],
+  "least_budget": [
+    66093,
+    "bigint",
+    32
+  ],
+  "owner": "scripts/binary_jolt_bitz_tables.py --write",
+  "symbol_cap_2g_mul32": 120223,
+  "target_1g_mul28": 64188,
+  "three_percent_diagnostic": 147456,
+  "word_taper": [
+    "r6-s1",
+    "r4-s1",
+    10820
+  ],
+  "work_cap": 131072
+}

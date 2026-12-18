@@ -1,0 +1,659 @@
+{
+  "schema": "binary-jolt-programs",
+  "entries": [
+    {
+      "id": "maintained-recursion",
+      "group": "maintained-recursion",
+      "source": "crates/binary-jolt-keccak/rv-census/guest/src/main.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-keccak/rv-census/build-guest.sh",
+        "flags": [
+          "maintained"
+        ],
+        "output": "keccak-rv-verifier-guest"
+      },
+      "configuration": "rv64im_xgf128_xkeccak",
+      "memory_policy": "crates/binary-jolt-keccak/rv-census/memory.rs",
+      "routes": [
+        "staged-m"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": [
+        "crates/binary-jolt-keccak/rv-census/guest/maintained-traps.json"
+      ]
+    },
+    {
+      "id": "continuation-node",
+      "group": "continuation-recursion",
+      "source": "crates/binary-jolt-keccak/rv-census/guest/src/aggregator_main.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-keccak/rv-census/build-guest.sh",
+        "flags": [
+          "node"
+        ],
+        "output": "node-rv-verifier-guest"
+      },
+      "configuration": "rv64im_zicclsm_zbc_xgf128_xkeccak_xbigint",
+      "memory_policy": "crates/binary-jolt-keccak/rv-census/memory.rs",
+      "routes": [
+        "staged-m",
+        "xbigint",
+        "advised",
+        "continuation"
+      ],
+      "admission": {
+        "constructor": "node",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": []
+    },
+    {
+      "id": "ethblock-rv64im-zicclsm-xkeccak",
+      "group": "ethereum-block",
+      "source": "crates/binary-jolt-prover/benches/support/continuation/stream.rs",
+      "build": {
+        "kind": "pinned",
+        "path": "crates/binary-jolt-prover/tests/fixtures/real/rv64im-zicclsm-xkeccak-trusted.json"
+      },
+      "configuration": "rv64im_zicclsm_xkeccak",
+      "memory_policy": "crates/binary-jolt-prover/tests/fixtures/real/rv64im-zicclsm-xkeccak-trusted.json",
+      "routes": [
+        "staged-m"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": [
+        "crates/binary-jolt-prover/tests/fixtures/real/rv64im-zicclsm-xkeccak-trusted.json"
+      ]
+    },
+    {
+      "id": "ethblock-rv64im-zicclsm-zbc-xgf128-xkeccak-xbigint-production",
+      "group": "ethereum-block",
+      "source": "crates/binary-jolt-verifier/src/preprocessing.rs",
+      "build": {
+        "kind": "pinned",
+        "path": "crates/binary-jolt-prover/tests/fixtures/real/rv64im-zicclsm-xkeccak-trusted.json"
+      },
+      "configuration": "rv64im_zicclsm_zbc_xgf128_xkeccak_xbigint",
+      "memory_policy": "crates/binary-jolt-prover/tests/fixtures/real/rv64im-zicclsm-xkeccak-trusted.json",
+      "routes": [
+        "xbigint"
+      ],
+      "admission": {
+        "constructor": "production",
+        "mode": "committed"
+      },
+      "certification": "production",
+      "fixtures": [
+        "crates/binary-jolt-prover/tests/fixtures/real/rv64im-zicclsm-xkeccak-trusted.json"
+      ]
+    },
+    {
+      "id": "ecrecover-rv64im",
+      "group": "xbigint-signature",
+      "source": "crates/binary-jolt-prover/benches/guests/ecrecover/src/bin/ecrecover.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/ecrecover/build.sh",
+        "flags": [
+          "guest"
+        ],
+        "output": "ecrecover-rv64im.elf"
+      },
+      "configuration": "rv64im",
+      "memory_policy": "crates/binary-jolt-prover/examples/ecrecover_measure/proof.rs",
+      "routes": [
+        "staged-m"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "public"
+      },
+      "certification": "scoped",
+      "fixtures": []
+    },
+    {
+      "id": "ecrecover-xbigint",
+      "group": "xbigint-signature",
+      "source": "crates/binary-jolt-prover/benches/guests/ecrecover/src/bin/ecrecover.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/ecrecover/build.sh",
+        "flags": [
+          "precompile"
+        ],
+        "output": "ecrecover-xbigint.elf"
+      },
+      "configuration": "rv64im_xbigint",
+      "memory_policy": "crates/binary-jolt-prover/examples/ecrecover_measure/proof.rs",
+      "routes": [
+        "xbigint"
+      ],
+      "admission": {
+        "constructor": "fixture",
+        "mode": "public"
+      },
+      "certification": "scoped",
+      "fixtures": [
+        "crates/binary-jolt-prover/tests/fixtures/real/ecrecover-xbigint.elf"
+      ]
+    },
+    {
+      "id": "ecverify-rv64im",
+      "group": "xbigint-signature",
+      "source": "crates/binary-jolt-prover/benches/guests/ecrecover/src/bin/ecverify.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/ecrecover/build.sh",
+        "flags": [
+          "guest"
+        ],
+        "output": "ecverify-rv64im.elf"
+      },
+      "configuration": "rv64im",
+      "memory_policy": "crates/binary-jolt-prover/examples/ecrecover_measure/proof.rs",
+      "routes": [
+        "staged-m"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "public"
+      },
+      "certification": "scoped",
+      "fixtures": []
+    },
+    {
+      "id": "ecverify-xbigint",
+      "group": "xbigint-signature",
+      "source": "crates/binary-jolt-prover/benches/guests/ecrecover/src/bin/ecverify.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/ecrecover/build.sh",
+        "flags": [
+          "precompile"
+        ],
+        "output": "ecverify-xbigint.elf"
+      },
+      "configuration": "rv64im_xbigint",
+      "memory_policy": "crates/binary-jolt-prover/examples/ecrecover_measure/proof.rs",
+      "routes": [
+        "xbigint"
+      ],
+      "admission": {
+        "constructor": "fixture",
+        "mode": "public"
+      },
+      "certification": "scoped",
+      "fixtures": []
+    },
+    {
+      "id": "m-modmul256",
+      "group": "m-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/mext/runtime.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/mext/build.sh",
+        "flags": [
+          "modmul256",
+          "hardware_m"
+        ],
+        "output": "modmul256/guest-m.elf"
+      },
+      "configuration": "rv64im",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/m/guests.rs",
+      "routes": [
+        "staged-m"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": [
+        "crates/binary-jolt-prover/benches/guests/mext/modmul256/guest-m.elf"
+      ]
+    },
+    {
+      "id": "m-modmul256-control",
+      "group": "m-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/mext/runtime.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/mext/build.sh",
+        "flags": [
+          "modmul256",
+          "software_m"
+        ],
+        "output": "modmul256/guest-i.elf"
+      },
+      "configuration": "rv64i",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/m/guests.rs",
+      "routes": [
+        "native"
+      ],
+      "admission": {
+        "constructor": "none"
+      },
+      "certification": "none",
+      "fixtures": [
+        "crates/binary-jolt-prover/benches/guests/mext/modmul256/guest-i.elf"
+      ]
+    },
+    {
+      "id": "m-matrix-mul",
+      "group": "m-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/mext/runtime.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/mext/build.sh",
+        "flags": [
+          "matrix_mul",
+          "hardware_m"
+        ],
+        "output": "matrix-mul/guest-m.elf"
+      },
+      "configuration": "rv64im",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/m/guests.rs",
+      "routes": [
+        "staged-m"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": [
+        "crates/binary-jolt-prover/benches/guests/mext/matrix-mul/guest-m.elf"
+      ]
+    },
+    {
+      "id": "m-matrix-mul-control",
+      "group": "m-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/mext/runtime.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/mext/build.sh",
+        "flags": [
+          "matrix_mul",
+          "software_m"
+        ],
+        "output": "matrix-mul/guest-i.elf"
+      },
+      "configuration": "rv64i",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/m/guests.rs",
+      "routes": [
+        "native"
+      ],
+      "admission": {
+        "constructor": "none"
+      },
+      "certification": "none",
+      "fixtures": [
+        "crates/binary-jolt-prover/benches/guests/mext/matrix-mul/guest-i.elf"
+      ]
+    },
+    {
+      "id": "m-hash-probe",
+      "group": "m-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/mext/runtime.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/mext/build.sh",
+        "flags": [
+          "hash_probe",
+          "hardware_m"
+        ],
+        "output": "hash-probe/guest-m.elf"
+      },
+      "configuration": "rv64im",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/m/guests.rs",
+      "routes": [
+        "staged-m"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": [
+        "crates/binary-jolt-prover/benches/guests/mext/hash-probe/guest-m.elf"
+      ]
+    },
+    {
+      "id": "m-hash-probe-control",
+      "group": "m-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/mext/runtime.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/mext/build.sh",
+        "flags": [
+          "hash_probe",
+          "software_m"
+        ],
+        "output": "hash-probe/guest-i.elf"
+      },
+      "configuration": "rv64i",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/m/guests.rs",
+      "routes": [
+        "native"
+      ],
+      "admission": {
+        "constructor": "none"
+      },
+      "certification": "none",
+      "fixtures": [
+        "crates/binary-jolt-prover/benches/guests/mext/hash-probe/guest-i.elf"
+      ]
+    },
+    {
+      "id": "m-base-convert",
+      "group": "m-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/mext/runtime.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/mext/build.sh",
+        "flags": [
+          "base_convert",
+          "hardware_m"
+        ],
+        "output": "base-convert/guest-m.elf"
+      },
+      "configuration": "rv64im",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/m/guests.rs",
+      "routes": [
+        "staged-m"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": [
+        "crates/binary-jolt-prover/benches/guests/mext/base-convert/guest-m.elf"
+      ]
+    },
+    {
+      "id": "m-base-convert-control",
+      "group": "m-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/mext/runtime.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/mext/build.sh",
+        "flags": [
+          "base_convert",
+          "software_m"
+        ],
+        "output": "base-convert/guest-i.elf"
+      },
+      "configuration": "rv64i",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/m/guests.rs",
+      "routes": [
+        "native"
+      ],
+      "admission": {
+        "constructor": "none"
+      },
+      "certification": "none",
+      "fixtures": [
+        "crates/binary-jolt-prover/benches/guests/mext/base-convert/guest-i.elf"
+      ]
+    },
+    {
+      "id": "m-sha256-chain",
+      "group": "m-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/mext/runtime.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/mext/build.sh",
+        "flags": [
+          "sha256_chain",
+          "hardware_m"
+        ],
+        "output": "sha256-chain/guest-m.elf"
+      },
+      "configuration": "rv64im",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/m/guests.rs",
+      "routes": [
+        "staged-m"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": [
+        "crates/binary-jolt-prover/benches/guests/mext/sha256-chain/guest-m.elf"
+      ]
+    },
+    {
+      "id": "m-sha256-chain-control",
+      "group": "m-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/mext/runtime.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/mext/build.sh",
+        "flags": [
+          "sha256_chain",
+          "software_m"
+        ],
+        "output": "sha256-chain/guest-i.elf"
+      },
+      "configuration": "rv64i",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/m/guests.rs",
+      "routes": [
+        "native"
+      ],
+      "admission": {
+        "constructor": "none"
+      },
+      "certification": "none",
+      "fixtures": [
+        "crates/binary-jolt-prover/benches/guests/mext/sha256-chain/guest-i.elf"
+      ]
+    },
+    {
+      "id": "input-loop",
+      "group": "toy-benchmark",
+      "source": "crates/binary-jolt-prover/tests/fixtures/real/input-loop.elf",
+      "build": {
+        "kind": "prebuilt",
+        "path": "crates/binary-jolt-prover/tests/fixtures/real/input-loop.elf"
+      },
+      "configuration": "rv64i",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/continuation/stream.rs",
+      "routes": [
+        "native",
+        "continuation"
+      ],
+      "admission": {
+        "constructor": "none"
+      },
+      "certification": "none",
+      "fixtures": [
+        "crates/binary-jolt-prover/tests/fixtures/real/input-loop.elf"
+      ]
+    },
+    {
+      "id": "continuation-advice-fixture",
+      "group": "toy-benchmark",
+      "source": "crates/binary-jolt-prover/examples/keccak_native_verifier_census/continuation/fixture.rs",
+      "build": {
+        "kind": "generator",
+        "path": "crates/binary-jolt-prover/examples/keccak_native_verifier_census/continuation/fixture.rs"
+      },
+      "configuration": "rv64im_zicclsm_xkeccak",
+      "memory_policy": "crates/binary-jolt-prover/examples/keccak_native_verifier_census/continuation/fixture.rs",
+      "routes": [
+        "staged-m",
+        "advised",
+        "continuation"
+      ],
+      "admission": {
+        "constructor": "continuation-advice-benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": []
+    },
+    {
+      "id": "continuation-fibonacci",
+      "group": "toy-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/continuations/src/bin/fibonacci.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/continuations/build.sh",
+        "flags": [
+          "guest"
+        ],
+        "output": "fibonacci.elf"
+      },
+      "configuration": "rv64im_zicclsm",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/continuation/cpu.rs",
+      "routes": [
+        "staged-m",
+        "continuation"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": []
+    },
+    {
+      "id": "continuation-btreemap",
+      "group": "toy-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/continuations/src/bin/btreemap.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/continuations/build.sh",
+        "flags": [
+          "guest"
+        ],
+        "output": "btreemap.elf"
+      },
+      "configuration": "rv64im_zicclsm",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/continuation/cpu.rs",
+      "routes": [
+        "staged-m",
+        "continuation"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": []
+    },
+    {
+      "id": "continuation-software-sha2-chain",
+      "group": "toy-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/continuations/src/bin/software-sha2-chain.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/continuations/build.sh",
+        "flags": [
+          "guest"
+        ],
+        "output": "software-sha2-chain.elf"
+      },
+      "configuration": "rv64im_zicclsm",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/continuation/cpu.rs",
+      "routes": [
+        "staged-m",
+        "continuation"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": []
+    },
+    {
+      "id": "continuation-software-secp256k1-ecdsa-verify",
+      "group": "toy-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/continuations/src/bin/software-secp256k1-ecdsa-verify.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/continuations/build.sh",
+        "flags": [
+          "guest"
+        ],
+        "output": "software-secp256k1-ecdsa-verify.elf"
+      },
+      "configuration": "rv64im_zicclsm",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/continuation/cpu.rs",
+      "routes": [
+        "staged-m",
+        "continuation"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": []
+    },
+    {
+      "id": "continuation-software-merkle-tree",
+      "group": "toy-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/continuations/src/bin/software-merkle-tree.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/continuations/build.sh",
+        "flags": [
+          "guest"
+        ],
+        "output": "software-merkle-tree.elf"
+      },
+      "configuration": "rv64im_zicclsm",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/continuation/cpu.rs",
+      "routes": [
+        "staged-m",
+        "continuation"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": []
+    },
+    {
+      "id": "continuation-portable-large-alloc",
+      "group": "toy-benchmark",
+      "source": "crates/binary-jolt-prover/benches/guests/continuations/src/bin/portable-large-alloc.rs",
+      "build": {
+        "kind": "script",
+        "path": "crates/binary-jolt-prover/benches/guests/continuations/build.sh",
+        "flags": [
+          "guest"
+        ],
+        "output": "portable-large-alloc.elf"
+      },
+      "configuration": "rv64im_zicclsm",
+      "memory_policy": "crates/binary-jolt-prover/benches/support/continuation/cpu.rs",
+      "routes": [
+        "staged-m",
+        "continuation"
+      ],
+      "admission": {
+        "constructor": "benchmark",
+        "mode": "committed"
+      },
+      "certification": "scoped",
+      "fixtures": []
+    }
+  ]
+}

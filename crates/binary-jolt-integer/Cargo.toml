@@ -1,0 +1,39 @@
+[package]
+name = "binary-jolt-integer"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Runtime prime-field arithmetic and primality primitives for BitZ integer proofs"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+# Counts ProofPrime multiplications per thread, for the verifier operation-count
+# test of spec section 12.1.
+mul-count = []
+
+[dependencies]
+allocative.workspace = true
+jolt-field = { workspace = true }
+jolt-transcript = { workspace = true }
+num-traits.workspace = true
+rand_core.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(not(target_os = "zkvm"))'.dependencies]
+rayon.workspace = true
+
+[dev-dependencies]
+binary-jolt-transcript = { workspace = true, features = ["sumcheck"] }
+jolt-poly.workspace = true
+jolt-sumcheck = { workspace = true, features = ["prover"] }
+jolt-transcript = { workspace = true, features = [
+  "prover-entropy",
+  "transcript-keccak",
+] }
+num-bigint = { workspace = true, features = ["std"] }
+proptest = "1.11.0"
+rand = { workspace = true, features = ["std"] }
+rand_chacha.workspace = true

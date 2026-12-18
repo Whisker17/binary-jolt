@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Binary Jolt epoch fixture exceptions",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "epoch", "package", "binary", "test", "features", "artifact", "invalidated_by", "reason", "owner"
+    ],
+    "properties": {
+      "epoch": {"type": "integer", "minimum": 1},
+      "package": {"type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]*$"},
+      "binary": {"type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]*$"},
+      "test": {"type": "string", "pattern": "^(?:r#)?[A-Za-z_][A-Za-z0-9_]*(?:::(?:r#)?[A-Za-z_][A-Za-z0-9_]*)*$"},
+      "features": {
+        "type": "string",
+        "description": "Comma-separated Cargo features for one test invocation. The empty string means no extra features.",
+        "pattern": "^(?:[A-Za-z0-9_][A-Za-z0-9_/+.-]*(?:,[A-Za-z0-9_][A-Za-z0-9_/+.-]*)*)?$"
+      },
+      "artifact": {"type": "string", "pattern": "^[^\\u0000-\\u0020\\u007f][^\\u0000-\\u001f\\u007f]*$"},
+      "invalidated_by": {"type": ["integer", "string"], "minimum": 1, "pattern": "^(?:#[1-9][0-9]*|[a-fA-F0-9]{7,40})$"},
+      "reason": {"type": "string", "pattern": "^[^\\u0000-\\u0020\\u007f][^\\u0000-\\u001f\\u007f]*$"},
+      "owner": {"type": "string", "pattern": "^[^\\u0000-\\u0020\\u007f][^\\u0000-\\u001f\\u007f]*$"},
+      "allow_empty_selection": {
+        "type": "boolean",
+        "description": "Every row covering a wholly deferred selection must explicitly set this to true."
+      }
+    }
+  }
+}

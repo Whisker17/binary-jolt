@@ -1,0 +1,14 @@
+--- a/src/trie.rs
++++ b/src/trie.rs
+@@ -9,5 +9,10 @@
++#[cfg(target_arch = "riscv64")]
++mod keccak;
++
+ pub fn hash(bytes: &[u8]) -> B256 {
+     #[cfg(target_arch = "riscv64")]
+     {
+-        jolt_inlines_keccak256::Keccak256::digest(bytes).into()
++        use keccak::hash::{Intrinsics, keccak256};
++        let words = keccak256(&mut Intrinsics, bytes);
++        B256::from_slice(words.map(u64::to_le_bytes).as_flattened())
+     }
