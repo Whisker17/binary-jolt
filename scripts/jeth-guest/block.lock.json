@@ -1,0 +1,7 @@
+{
+  "jeth_sha": "a316c311e13080f49a4a379cd9cd19e69d19b93f",
+  "layout_sha256": "46dac0ecefd48628b5614345e7e3f1944341e83b8cd60505b6a452d7b57c18ce",
+  "elf_sha256": "c040eb49567e0d4d4f444303e1dd8b97b343e75d1e1fd92f4001962701e04298",
+  "recipe": "jeth/scripts/build-jeth-guest.sh --layout (v1)",
+  "checkout_sha256": "c6b615bd0cf6196e4ae8fae725c597c89ebb40acd8be0a51019359645843d348"
+}

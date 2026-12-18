@@ -1,0 +1,98 @@
+{
+  "family": "compressed sum-check",
+  "fixtures": {
+    "after": {
+      "absorb_pos": 0,
+      "lanes": [
+        "de792f74db1a3f78",
+        "dbc66f0a3004de39",
+        "f2fd37dfbdc50858",
+        "095990fd82584500",
+        "3efc5cb3d2c5ce82",
+        "6f7b57006ab642f5",
+        "d88215b712799226",
+        "1a41f9c5196e8eec",
+        "d4583ed43af1f799",
+        "f18ef6f144b61c3f",
+        "f6c8b2b7b0d14b65",
+        "6064bc861d46112d",
+        "0a686d86caef0291",
+        "98b4581687657e24",
+        "1c5245c4948da2e2",
+        "5872513dd42d43d7",
+        "66d167a6a8356647",
+        "4c9349e0b7db1107",
+        "f910410ec1b0dea8",
+        "03c0acbd8510f003",
+        "eca241441a42fe99",
+        "803bd0b29aac746c",
+        "73d305a14c9d4357",
+        "3f535f1b439467e0",
+        "3f7734982137efb1"
+      ],
+      "squeeze_pos": 24
+    },
+    "before": {
+      "absorb_pos": 40,
+      "lanes": [
+        "26a6cd56a7a7c26d",
+        "e67e415f17956b1f",
+        "138ddd35c7133f4c",
+        "99dabb0e00f7e715",
+        "0123456789abcdef",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000",
+        "0000000000000000"
+      ],
+      "squeeze_pos": 128
+    },
+    "bits": 2,
+    "challenges": [
+      "a98f6e9613f6b294ffc753448532f82b",
+      "f2fd37dfbdc50858dbc66f0a3004de39"
+    ],
+    "claim": "0123456789abcdef0011223344556677",
+    "degree": 3,
+    "final_claim": "df13d307d3b0c3fcf26d8110757259ac",
+    "nonces": [
+      6,
+      13
+    ],
+    "rounds": [
+      [
+        "00000000000000000000000000000003",
+        "00000000000000000000000000000008",
+        "0000000000000000000000000000000d"
+      ],
+      [
+        "00000000000000000000000000000014",
+        "00000000000000000000000000000019",
+        "0000000000000000000000000000001e"
+      ]
+    ],
+    "seed": 81985529216486895,
+    "source": "BinaryJoltTranscript::from_session of Session::snapshot_commit with instance Word(seed); append_scheduled_round, ProverTranscript::public_grind and FieldTranscript::challenge on the prover side; SumcheckVerifier::verify_compressed_scheduled_borrowed (upstream/crates/jolt-sumcheck/src/verifier.rs) with a uniform degree and scheduled-width encoding",
+    "swapped_nonces": "reject"
+  },
+  "generator": "bjq-fixtures 0.1.0 (BinaryJoltQed/scripts/fixtures); regenerate, do not edit",
+  "provenance": {
+    "values_sha256": "11505dd436fe47054c1e3d93c31d8d47207299159b71a54feb5f59fffd3f86f9"
+  }
+}

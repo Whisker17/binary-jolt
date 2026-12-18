@@ -1,0 +1,116 @@
+[package]
+name = "keccak-rv-verifier-guest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+build = "build.rs"
+default-run = "keccak-rv-verifier-guest"
+
+# Build this verifier-only graph independently of the host prover's features.
+[workspace]
+
+[lib]
+path = "../lib.rs"
+
+[features]
+default = ["profiling"]
+host = [
+  "dep:serde",
+  "dep:serde_json",
+  "dep:binary-jolt-isa",
+  "dep:binary-jolt-trace",
+]
+profiling = [
+  "census-bin",
+  "binary-jolt-verifier/keccak-precompile",
+  "dep:binary-jolt-trace",
+  "dep:binary-jolt-isa",
+  "dep:getrandom",
+]
+maintained = [
+  "census-bin",
+  "binary-jolt-verifier/keccak-precompile",
+  "binary-jolt-verifier/xgf128",
+]
+census-bin = []
+ledger = ["census-bin"]
+compact = ["census-bin"]
+test-utils = ["host-test-utils", "maintained", "ledger"]
+host-test-utils = ["binary-jolt-verifier/test-utils"]
+
+node = [
+  "binary-jolt-verifier/keccak-precompile",
+  "binary-jolt-verifier/xgf128",
+  "dep:sha3",
+]
+node-experimental = ["node"]
+node-row-profile = ["node", "binary-jolt-verifier/node-row-profile"]
+
+[[bin]]
+name = "keccak-rv-verifier-guest"
+path = "src/main.rs"
+required-features = ["census-bin"]
+
+[[bin]]
+name = "node-rv-verifier-guest"
+path = "src/aggregator_main.rs"
+required-features = ["node"]
+
+[package.metadata.cargo-machete]
+# The guest includes parent-directory modules such as outer_profile.rs via #[path].
+ignored = [
+  "binary-jolt-arith",
+  "binary-jolt-isa",
+  "binary-jolt-trace",
+  "common",
+  "jolt-field",
+  "sha3",
+]
+
+[dependencies]
+binary-jolt-census-layout = { path = "../layout" }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1.0.150", optional = true }
+binary-jolt-isa = { path = "../../../binary-jolt-isa", optional = true }
+binary-jolt-transcript = { path = "../../../binary-jolt-transcript", default-features = false }
+getrandom = { version = "=0.4.3", optional = true }
+binary-jolt-keccak = { path = "../..", default-features = false }
+binary-jolt-arith = { path = "../../../binary-jolt-arith", default-features = false }
+binary-jolt-verifier = { path = "../../../binary-jolt-verifier", default-features = false }
+binary-jolt-trace = { path = "../../../binary-jolt-trace", default-features = false, optional = true }
+common = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "std",
+] }
+jolt-field = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "binary",
+] }
+jolt-transcript = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "binary",
+] }
+sha3 = { version = "=0.12.0", optional = true }
+
+[dev-dependencies]
+binary-jolt-verifier = { path = "../../../binary-jolt-verifier", default-features = false, features = [
+  "test-utils",
+] }
+
+[build-dependencies]
+binary-jolt-census-layout = { path = "../layout" }
+binary-jolt-keccak = { path = "../..", default-features = false }
+binary-jolt-verifier = { path = "../../../binary-jolt-verifier", default-features = false }
+common = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "std",
+] }
+jolt-field = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "binary",
+] }
+jolt-transcript = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "binary",
+] }
+sha3 = { version = "=0.12.0", optional = true }
+
+[profile.release]
+panic = "abort"
+opt-level = 3
+lto = true
+codegen-units = 1

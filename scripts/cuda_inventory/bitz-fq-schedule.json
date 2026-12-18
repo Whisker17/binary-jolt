@@ -1,0 +1,5 @@
+{
+  "bounded-cuda": [
+    ["binary-jolt-cuda", "device::schedule::fq::tests::device::native_m_bitz_fq_schedule_matches_cpu"]
+  ]
+}

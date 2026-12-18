@@ -1,0 +1,5 @@
+{
+  "bounded-cuda": [
+    ["binary-jolt-cuda", "device::schedule::hosted_records::tests::device::native_zbc_hosted_records_match_the_cpu_recorder"]
+  ]
+}

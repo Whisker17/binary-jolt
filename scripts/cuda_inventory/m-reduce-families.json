@@ -1,0 +1,8 @@
+{
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "backend::records::tests::device_record_checks_match_cpu_bytes"
+    ]
+  ]
+}

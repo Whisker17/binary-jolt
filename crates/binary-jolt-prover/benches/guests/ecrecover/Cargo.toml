@@ -1,0 +1,33 @@
+[package]
+name = "ecrecover-guest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+path = "lib.rs"
+
+[features]
+guest = ["dep:keccak"]
+precompile = ["guest", "binary-jolt-secp256k1/xbigint"]
+# Host-side signatures and expected outputs of the recovery guest.
+host = ["dep:k256", "dep:sha3"]
+
+[dependencies]
+binary-jolt-secp256k1 = { path = "../../../../binary-jolt-secp256k1" }
+keccak = { workspace = true, optional = true }
+k256 = { version = "=0.13.4", default-features = false, features = [
+  "ecdsa",
+], optional = true }
+sha3 = { workspace = true, optional = true }
+
+[[bin]]
+name = "ecrecover"
+required-features = ["guest"]
+
+[[bin]]
+name = "ecverify"
+required-features = ["guest"]

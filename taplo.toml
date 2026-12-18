@@ -1,0 +1,7 @@
+# Vendor integrity scripts check these manifests. Regeneration stages copies under target.
+exclude = [
+  "third_party/**",
+  "third-party/**",
+  "target/scratch/binary-jolt-*/source/third_party/**",
+  "target/scratch/binary-jolt-*/source/third-party/**",
+]

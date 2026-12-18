@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "sites": [
+    {
+      "function": "<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <rayon_core::registry::Registry>::new<rayon_core::registry::DefaultSpawn>::{closure#1}> as core::iter::traits::iterator::Iterator>::unzip::<crossbeam_deque::deque::Worker<rayon_core::job::JobRef>, crossbeam_deque::deque::Stealer<rayon_core::job::JobRef>, alloc::vec::Vec<crossbeam_deque::deque::Worker<rayon_core::job::JobRef>>, alloc::vec::Vec<crossbeam_deque::deque::Stealer<rayon_core::job::JobRef>>>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<rayon_core::registry::Registry>::new::<rayon_core::registry::DefaultSpawn>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<std::sys::thread_local::no_threads::LazyStorage<crossbeam_epoch::collector::LocalHandle>>::initialize::<crossbeam_epoch::default::HANDLE::__rust_std_internal_init_fn>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "__rustc::__rust_start_panic",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "gf128_contract_guest::runtime::finish",
+      "word": "0x00100073",
+      "count": 1
+    },
+    {
+      "function": "gf128_contract_guest::runtime::finish",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "guest_main",
+      "word": "0xc0001073",
+      "count": 7
+    },
+    {
+      "function": "std::alloc::rust_oom::{closure#0}",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "std::panicking::panic_with_hook",
+      "word": "0xc0001073",
+      "count": 1
+    }
+  ]
+}

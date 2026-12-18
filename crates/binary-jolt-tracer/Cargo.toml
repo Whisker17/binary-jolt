@@ -1,0 +1,37 @@
+[package]
+name = "binary-jolt-tracer"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Source tracing and native transpilation for Binary Jolt"
+
+[lints]
+workspace = true
+
+[features]
+trace-timing = []
+transpile-experimental = ["dep:blake3", "dep:jolt-field"]
+test-utils = ["tracer/test-utils"]
+
+[dependencies]
+binary-jolt-isa = { workspace = true, features = ["image"] }
+binary-jolt-arith.workspace = true
+blake3 = { workspace = true, optional = true }
+common = { workspace = true, features = ["std"] }
+jolt-field = { workspace = true, features = ["binary"], optional = true }
+jolt-program = { workspace = true, features = ["image"] }
+jolt-riscv.workspace = true
+num-bigint.workspace = true
+rayon.workspace = true
+thiserror.workspace = true
+tracer = { workspace = true, features = ["std"] }
+tracing.workspace = true
+
+[dev-dependencies]
+binary-jolt-isa = { workspace = true, features = ["test-utils"] }
+binary-jolt-trace = { workspace = true, features = ["emulator"] }
+binary-jolt-tracer = { path = ".", features = ["transpile-experimental"] }
+blake3.workspace = true
+keccak.workspace = true
+rand = { workspace = true, features = ["std", "std_rng"] }
+tracer = { workspace = true, features = ["std", "test-utils"] }

@@ -1,0 +1,81 @@
+[package]
+name = "binary-jolt-transcript"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Keccak lane transcript for Binary Jolt"
+
+[package.metadata.cargo-machete]
+# The tests enable std dispatch for the shared grinding search spans in jolt-transcript.
+ignored = ["tracing"]
+
+[lints]
+workspace = true
+
+[features]
+default = ["transcript-keccak"]
+transcript-keccak = ["jolt-transcript/transcript-keccak"]
+prover-grinding = ["jolt-transcript/prover-grinding"]
+sumcheck = ["dep:jolt-field", "dep:jolt-sumcheck"]
+schedule = [
+  "sumcheck",
+  "dep:jolt-poly",
+  "jolt-sumcheck/prover",
+  "jolt-transcript/binary",
+  "lane-cursor",
+  "prover-grinding",
+]
+test-utils = ["jolt-transcript/test-utils", "lane-cursor"]
+# Field codecs used by replay tests.
+test-codecs = ["jolt-transcript/binary", "jolt-transcript/bn254", "lane-cursor"]
+lane-cursor = ["spongefish/yolocrypto"]
+keccak-precompile = ["dep:jolt-platform", "jolt-transcript/keccak-precompile"]
+arch = ["prover-grinding", "parallel", "dep:binary-jolt-keccak-f"]
+parallel = ["jolt-transcript/parallel"]
+fs-audit = []
+
+[dependencies]
+bytemuck.workspace = true
+binary-jolt-keccak-f = { path = "../binary-jolt-keccak-f", optional = true }
+jolt-field = { workspace = true, features = ["binary"], optional = true }
+jolt-platform = { workspace = true, optional = true }
+jolt-poly = { workspace = true, optional = true }
+jolt-sumcheck = { workspace = true, optional = true }
+jolt-transcript.workspace = true
+keccak.workspace = true
+spongefish.workspace = true
+
+[dev-dependencies]
+binary-jolt-transcript = { path = ".", features = ["sumcheck", "test-utils"] }
+binary-jolt-keccak = { path = "../binary-jolt-keccak", features = ["prover"] }
+binary-jolt-keccak-gkr = { path = "../binary-jolt-keccak-gkr" }
+binary-jolt-verifier.workspace = true
+jolt-claims.workspace = true
+jolt-field = { workspace = true, features = ["solinas"] }
+jolt-poly.workspace = true
+jolt-sumcheck = { workspace = true, features = ["prover"] }
+jolt-transcript = { workspace = true, features = [
+  "default",
+  "prover-coins",
+  "test-utils",
+] }
+jolt-verifier.workspace = true
+proptest.workspace = true
+quote.workspace = true
+rayon.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, features = ["std"] }
+syn = { workspace = true, features = ["visit"] }
+tracing = { workspace = true, features = ["std"] }
+
+[[test]]
+name = "external_sponge"
+required-features = ["test-codecs"]
+
+[[test]]
+name = "fs_obligations"
+required-features = ["fs-audit"]
+
+[[test]]
+name = "pow_tests"
+required-features = ["prover-grinding"]

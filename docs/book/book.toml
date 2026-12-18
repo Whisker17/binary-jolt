@@ -1,0 +1,10 @@
+[book]
+title = "Binary Jolt"
+language = "en"
+src = "src"
+
+[build]
+create-missing = false
+
+[output.html]
+mathjax-support = true

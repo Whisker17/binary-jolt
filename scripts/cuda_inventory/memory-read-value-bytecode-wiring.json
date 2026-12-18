@@ -1,0 +1,18 @@
+{
+  "cuda": [
+    [
+      "binary-jolt-cuda",
+      "backend::memory::image::tests::warm_memory_image_large"
+    ],
+    [
+      "binary-jolt-cuda",
+      "backend::memory::tests::native_memory_batches_match_cpu_bytes"
+    ]
+  ],
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "device::schedule::bytecode::tests::device::device_runs_match_the_cpu_pair_sums"
+    ]
+  ]
+}

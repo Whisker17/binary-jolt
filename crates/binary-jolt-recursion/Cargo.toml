@@ -1,0 +1,79 @@
+[package]
+name = "binary-jolt-recursion"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "In-process Binary Jolt continuation recursion"
+
+[lints]
+workspace = true
+
+[features]
+cuda-plan = ["dep:binary-jolt-cuda"]
+cuda = ["cuda-plan", "binary-jolt-cuda/cuda"]
+nvtx = ["binary-jolt-prover/nvtx"]
+scoped-eth = ["binary-jolt-verifier/observe-openings"]
+node-row-profile = ["scoped-eth", "binary-jolt-verifier/node-row-profile"]
+test-utils = [
+  "binary-jolt-cuda?/test-utils",
+  "binary-jolt-prover/test-utils",
+  "binary-jolt-prover/profiling",
+  "keccak-rv-verifier-guest/host-test-utils",
+]
+
+[[example]]
+name = "prove_block"
+required-features = ["test-utils"]
+
+[[example]]
+name = "prove_program"
+required-features = ["test-utils"]
+
+[[example]]
+name = "rv64im_block_stress"
+required-features = ["test-utils"]
+
+[[bin]]
+name = "binary-jolt-eth"
+
+[dependencies]
+binary-jolt-cuda = { path = "../binary-jolt-cuda", optional = true }
+keccak-rv-verifier-guest = { path = "../binary-jolt-keccak/rv-census/guest", default-features = false, features = [
+  "host",
+] }
+binary-jolt-isa = { workspace = true, features = ["image"] }
+binary-jolt-arith.workspace = true
+binary-jolt-kernels = { path = "../binary-jolt-kernels" }
+binary-jolt-prover.workspace = true
+binary-jolt-trace = { workspace = true, features = ["emulator"] }
+binary-jolt-verifier.workspace = true
+clap.workspace = true
+common.workspace = true
+hex.workspace = true
+jolt-field = { workspace = true, features = ["binary"] }
+jolt-program = { workspace = true, features = ["image"] }
+jolt-riscv.workspace = true
+object.workspace = true
+postcard = { workspace = true, features = ["use-std"] }
+rayon.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["std"] }
+sha2.workspace = true
+tempfile = "=3.27.0"
+tracing.workspace = true
+binary-jolt-tracer.workspace = true
+
+[target.'cfg(all(unix, any(target_arch = "aarch64", target_arch = "x86_64")))'.dependencies]
+binary-jolt-tracer = { workspace = true, features = ["transpile-experimental"] }
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+sha3.workspace = true
+binary-jolt-arith-test-support = { path = "../binary-jolt-arith/tests/suite/common" }
+keccak-rv-verifier-guest = { path = "../binary-jolt-keccak/rv-census/guest", default-features = false, features = [
+  "host-test-utils",
+] }
+binary-jolt-prover = { workspace = true, features = ["test-utils"] }
+tracer = { workspace = true, features = ["std", "test-utils"] }

@@ -1,0 +1,51 @@
+{
+  "advice": "absent",
+  "baseline_revision": "71ca6bcece9eef26ed890a35dbf2b76781b8923f",
+  "certificates": [
+    {
+      "bytes": 1296,
+      "sha3_256": "64fafadd8d4927bb6f5b6238a81ef9593e9e1b5b85e9ec03f8da21530b158198"
+    },
+    {
+      "bytes": 1296,
+      "sha3_256": "f60af55734b6d67c8b0113571443393168bd2a90f6aa1e661ff939b01eaad8fe"
+    }
+  ],
+  "configuration": "rv64im",
+  "log_T": 5,
+  "program_mode": "committed",
+  "proofs": [
+    {
+      "bytes": 43472,
+      "sha3_256": "39ce842f6a9c42f5df6426c13635023866a9646bf0880f65e8eaae05624dc7f6"
+    },
+    {
+      "bytes": 41104,
+      "sha3_256": "f4ea28653426179036f11fd904eed770e77ce55a1dd059f1c669f48b18ec0cf6"
+    },
+    {
+      "bytes": 37736,
+      "sha3_256": "78c02502341bf2f7bc4d3aab3a8c5e362e5aaddf9eb483c8fe501a26fee31278"
+    }
+  ],
+  "roles": [
+    "First",
+    "Middle",
+    "Last"
+  ],
+  "seals": [
+    {
+      "bytes": 32,
+      "sha3_256": "4dc213ae8134758ce591e2cc4b7f1ceea1e1ee0f083620ee9d0284cca959abd8"
+    },
+    {
+      "bytes": 32,
+      "sha3_256": "ced5f5c0debba40c848b1151f3a70021f44417591e8ab2fcd32e62e88d8a264b"
+    },
+    {
+      "bytes": 32,
+      "sha3_256": "63dcd645fe77b25fbaf9f515d539fb3eb410879b3d2af11233c5d94c94e02de6"
+    }
+  ],
+  "terminal_protocol": "bytecode-halt/v2"
+}

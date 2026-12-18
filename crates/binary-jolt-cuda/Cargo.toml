@@ -1,0 +1,107 @@
+[package]
+name = "binary-jolt-cuda"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "CUDA residency for the binary-field prover"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# Links the CUDA runtime on Linux. Needs a CUDA toolkit of at least 13.3; see `build.rs`.
+cuda = ["binary-jolt-cuda-test-probes/cuda-probe", "binary-jolt-keccak/prover"]
+# Host models and fixtures for device schedules, BitZ, Keccak and the stage audit.
+test-utils = [
+  "binary-jolt-keccak/prover",
+  "binary-jolt-kernels/test-utils",
+  "binary-jolt-prover/test-utils",
+  "binary-jolt-pcs/test-utils",
+  "binary-jolt-transcript/test-utils",
+]
+
+[dependencies]
+binary-jolt-isa = { workspace = true, features = ["image"] }
+binary-jolt-tracer = { workspace = true, features = ["transpile-experimental"] }
+jolt-transcript = { workspace = true, features = ["prover-grinding"] }
+jolt-program = { workspace = true, features = ["image"] }
+binary-jolt-arith.workspace = true
+binary-jolt-integer.workspace = true
+binary-jolt-kernels = { path = "../binary-jolt-kernels" }
+binary-jolt-keccak = { path = "../binary-jolt-keccak", default-features = false }
+binary-jolt-pcs.workspace = true
+binary-jolt-prover = { path = "../binary-jolt-prover", default-features = false }
+binary-jolt-transcript = { workspace = true, features = [
+  "prover-grinding",
+  "schedule",
+  "transcript-keccak",
+] }
+binary-jolt-verifier.workspace = true
+jolt-field = { workspace = true, features = ["binary"] }
+jolt-poly.workspace = true
+jolt-sumcheck.workspace = true
+libc.workspace = true
+rayon.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+keccak.workspace = true
+binary-jolt-cuda = { path = ".", features = ["test-utils"] }
+binary-jolt-prover = { path = "../binary-jolt-prover", default-features = false, features = [
+  "test-programs",
+] }
+binary-jolt-cuda-test-probes = { path = "tests/probes" }
+binary-jolt-keccak-gkr = { path = "../binary-jolt-keccak-gkr", features = [
+  "prover",
+] }
+proptest.workspace = true
+rand_chacha.workspace = true
+serde_json = { workspace = true, features = ["std"] }
+sha2.workspace = true
+spongefish.workspace = true
+binary-jolt-arith = { workspace = true, features = ["test-utils"] }
+binary-jolt-pcs = { workspace = true, features = ["test-utils"] }
+binary-jolt-verifier.workspace = true
+binary-jolt-kernels = { path = "../binary-jolt-kernels", features = [
+  "test-utils",
+] }
+binary-jolt-trace = { workspace = true, features = ["emulator"] }
+common.workspace = true
+jolt-program = { workspace = true, features = ["image"] }
+jolt-riscv.workspace = true
+jolt-transcript = { workspace = true, features = ["transcript-keccak"] }
+tracer = { workspace = true, features = ["std", "test-utils"] }
+tracing-subscriber.workspace = true
+
+[package.metadata.cargo-machete]
+# tests/nvcc_cache.rs includes build/nvcc_cache.rs by `#[path]`, which uses
+# sha2; machete does not follow the include.
+ignored = ["sha2"]
+
+[[example]]
+name = "gpu_stage_audit"
+path = "examples/gpu_stage_audit/main.rs"
+required-features = ["test-utils"]
+test = true
+
+[[example]]
+name = "outer_split_bench"
+required-features = ["test-utils"]
+
+[build-dependencies]
+binary-jolt-isa = { workspace = true, features = ["image"] }
+jolt-riscv.workspace = true
+sha2.workspace = true
+binary-jolt-arith.workspace = true
+binary-jolt-verifier.workspace = true
+
+[[test]]
+name = "conformance"
+path = "tests/conformance/main.rs"
+required-features = ["cuda"]
+
+[[test]]
+name = "bench"
+required-features = ["cuda"]

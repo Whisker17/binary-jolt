@@ -1,0 +1,9 @@
+#[cfg(not(target_os = "zkvm"))]
+pub mod dump;
+pub mod grind_audit;
+#[cfg(not(target_os = "zkvm"))]
+pub mod merkle_roots;
+#[cfg(not(target_os = "zkvm"))]
+pub mod rejection;
+pub mod snapshot_inventory;
+pub mod transcript_inventory;

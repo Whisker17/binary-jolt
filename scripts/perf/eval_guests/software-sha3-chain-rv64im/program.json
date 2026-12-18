@@ -1,0 +1,15 @@
+{
+  "j4h": {
+    "args": "sha3_chain([5; 32], N)",
+    "entry": "software-sha3-chain-rv64im",
+    "source": "jolt examples at 708e6a05, binary-jolt scripts/perf/eval_guests"
+  },
+  "mem_conf": {
+    "heap_size": 32768,
+    "max_input_size": 4096,
+    "max_output_size": 4096,
+    "max_trusted_advice_size": 4096,
+    "max_untrusted_advice_size": 4096,
+    "stack_size": 4096
+  }
+}

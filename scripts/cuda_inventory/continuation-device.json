@@ -1,0 +1,42 @@
+{
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "backend::continuation::tests::device_resident_snapshot_and_certificate_sanitizer"
+    ],
+    [
+      "binary-jolt-cuda",
+      "backend::continuation::advice::tests::device_resident_advice_matches_cpu"
+    ]
+  ],
+  "cuda": [
+    [
+      "binary-jolt-cuda",
+      "backend::continuation::advice::tests::device_resident_affine_advice_matches_cpu"
+    ],
+    [
+      "binary-jolt-cuda",
+      "backend::continuation::tests::device_resident_snapshot_and_certificate_johnson"
+    ],
+    [
+      "binary-jolt-cuda",
+      "backend::continuation::tests::device_resident_snapshot_stream_rv64i_unsampled_matches_cpu"
+    ],
+    [
+      "binary-jolt-cuda",
+      "backend::continuation::tests::device_resident_snapshot_stream_rv64i_sampled_matches_cpu"
+    ],
+    [
+      "binary-jolt-cuda",
+      "backend::continuation::tests::device_resident_snapshot_stream_rv64im_sampled_matches_cpu"
+    ],
+    [
+      "binary-jolt-cuda",
+      "backend::continuation::tests::device_resident_snapshot_stream_advised_matches_cpu"
+    ],
+    [
+      "binary-jolt-cuda",
+      "backend::continuation::tests::device_resident_snapshot_stream_heterogeneous_rv64im"
+    ]
+  ]
+}

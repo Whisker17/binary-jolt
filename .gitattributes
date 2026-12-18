@@ -1,0 +1,6 @@
+crates/jolt-akita/src/schedules/jolt_fp128_*.rs linguist-generated=true
+scripts/binary_jolt_johnson_schedules.json linguist-generated=true
+crates/binary-jolt-verifier/src/whir/committed_johnson.rs linguist-generated=true
+crates/binary-jolt-verifier/src/whir/snapshot_johnson.rs linguist-generated=true
+crates/binary-jolt-verifier/src/whir/static_johnson.rs linguist-generated=true
+crates/binary-jolt-verifier/src/whir/trace_johnson.rs linguist-generated=true

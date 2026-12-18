@@ -1,0 +1,30 @@
+name: Owned file sizes
+
+on:
+  push:
+    branches: [feat/binary-jolt]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.run_id }}
+
+jobs:
+  file-sizes:
+    name: Owned file sizes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Report pushed file sizes
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          if git merge-base -- "$BASE" HEAD >/dev/null 2>&1; then
+            python3 -B scripts/check_file_sizes.py --base "$BASE" --report
+          else
+            python3 -B scripts/check_file_sizes.py --report --all
+          fi

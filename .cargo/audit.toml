@@ -1,0 +1,16 @@
+# cargo-audit configuration, read by .github/workflows/cargo-audit.yml.
+
+[advisories]
+ignore = [
+  # crypto-bigint 0.5.5: operations meant to be constant-time can branch on secret
+  # data (timing side channel). No 0.5.x fix exists; the fix is 0.7.6, which
+  # elliptic-curve 0.13 cannot use. It reaches this workspace only through
+  # elliptic-curve 0.13: in normal builds only via k256/alloy/reth in the
+  # examples/sig-recovery host and guest, which recover public keys from public
+  # transaction signatures (no secret operands); otherwise as a p256 0.13
+  # dev-dependency of jolt-inlines-p256, jolt-inlines-fixtures and
+  # examples/p256-ecdsa-verify, used as a test reference with fixed test keys.
+  # No prover, verifier or SDK crate depends on it. Drop this entry once
+  # p256/k256/alloy move to crypto-bigint >= 0.7.6.
+  "RUSTSEC-2026-0387",
+]

@@ -1,0 +1,71 @@
+[package]
+name = "binary-jolt-keccak-gkr"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+authors = ["Jolt Contributors"]
+repository = "https://github.com/a16z/binary-jolt"
+homepage = "https://github.com/a16z/binary-jolt"
+publish = false
+description = "Packed Keccak GKR reduction over the Binary Jolt field"
+
+[features]
+default = []
+xgf128 = ["jolt-field/xgf128"]
+prover = [
+  "dep:binary-jolt-keccak-f",
+  "dep:binary-jolt-transcript",
+  "dep:jolt-transcript",
+  "dep:rayon",
+  "dep:tracing",
+]
+test-utils = ["dep:binary-jolt-keccak-f"]
+
+[dependencies]
+binary-jolt-keccak-f = { path = "../binary-jolt-keccak-f", optional = true }
+binary-jolt-transcript = { workspace = true, optional = true, features = [
+  "schedule",
+] }
+jolt-transcript = { workspace = true, optional = true, features = [
+  "binary",
+  "prover-grinding",
+] }
+jolt-field = { workspace = true, features = ["binary"] }
+rayon = { workspace = true, optional = true }
+tracing = { version = "0.1", optional = true }
+
+[lints.rust]
+unused_imports = "allow"
+unsafe_code = "deny"
+
+[lints.clippy]
+double_must_use = "allow"
+undocumented_unsafe_blocks = "deny"
+
+pedantic = { level = "warn", priority = -1 }
+# Match the workspace policy; public fallible APIs document errors explicitly.
+missing_panics_doc = "allow"
+# Packed polynomial limbs and table indices intentionally narrow after masking.
+cast_possible_truncation = "allow"
+
+[dev-dependencies]
+sha2.workspace = true
+keccak.workspace = true
+jolt-transcript = { workspace = true, features = [
+  "prover-entropy",
+  "test-utils",
+  "transcript-keccak",
+] }
+# Keep the default CI kernel and golden tests while normal builds remain verifier-only.
+binary-jolt-keccak-gkr = { path = ".", default-features = false, features = [
+  "prover",
+] }
+
+[package.metadata.cargo-machete]
+# This self dev-dependency activates test features; no Rust import is needed.
+ignored = ["binary-jolt-keccak-gkr"]
+
+[[test]]
+name = "consumer"
+required-features = ["prover", "test-utils"]

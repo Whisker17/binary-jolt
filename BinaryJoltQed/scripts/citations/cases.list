@@ -1,0 +1,132 @@
+# Cases of `check_citations.py --self-test`. The lines before the first case give the synthetic
+# Rust files with their line counts (`rust PATH LINES`), the Rust files of the fixture checkout
+# (`fixture PATH LINES`, without the `bjq-fixtures/` prefix) and the whole-file citations allowed
+# under --require-lines (`allow CITING-FILE RUST-PATH`), and the items of the synthetic files
+# (`item RUST-PATH QUALIFIED-NAME KIND FIRST LAST`). Each case starts with
+# `== label | citing file | expectation` and runs on its own, with --require-lines and with the
+# fixture checkout present unless its label says "no fixture checkout". The expectation is
+# `pass N` (no failure and N resolved citations), `external`, or a phrase that one failure must
+# contain.
+rust crates/a/src/decode.rs 1089
+rust crates/a/src/rv64i-arch-check.rs 10
+rust crates/a/src/stages/verify.rs 50
+rust crates/b/src/stages/verify.rs 50
+rust crates/a/src/field.v2.rs 20
+fixture generator/src/main.rs 400
+upstream common/src/protected_words.rs 120
+upstream crates/u/src/stages/verify.rs 80
+allow Allowed.lean crates/a/src/decode.rs
+item crates/a/src/decode.rs lower fn 10 40
+item crates/a/src/decode.rs check fn 42 50
+item crates/a/src/decode.rs Codec struct 52 60
+item crates/a/src/decode.rs Codec::new fn 62 70
+item crates/a/src/decode.rs Codec::check fn 72 80
+item crates/a/src/decode.rs Table::new fn 82 90
+item crates/a/src/decode.rs Kind enum 92 99
+item crates/a/src/decode.rs Kind::Store variant 95 95
+item crates/a/src/decode.rs tests mod 1000 1089
+item crates/a/src/decode.rs tests::helper fn 1002 1010
+item crates/a/src/stages/verify.rs run fn 1 50
+item crates/b/src/stages/verify.rs run fn 1 50
+item common/src/protected_words.rs ProtectedWords::new fn 21 39
+== upstream path and historic alias | Case.lean | pass 2
+/-- See `upstream/common/src/protected_words.rs::ProtectedWords::new` and
+`common/src/protected_words.rs::ProtectedWords::new`. -/
+== missing upstream file | Case.md | no such Rust file
+The spongefish notation does not exempt `upstream/common/src/missing.rs:1`.
+== a missing bare file name with lines | Case.lean | no such Rust file
+/-- See `zzzz_typo_missing.rs:123`. -/
+== the last line of a file | Case.lean | pass 1
+/-- See `crates/a/src/decode.rs:1089`. -/
+== one line past the end of a file | Case.lean | outside
+/-- See `crates/a/src/decode.rs:1090`. -/
+== a malformed range | Case.lean | malformed line list
+/-- See `crates/a/src/decode.rs:225-typo`. -/
+== a hyphenated file name | Case.lean | outside
+/-- See `crates/a/src/rv64i-arch-check.rs:900000`. -/
+== a word that contains spongefish | Case.md | no such Rust file
+The notspongefish layer reads `src/narg_missing.rs:3`.
+== a path after the word spongefish | Case.md | external
+The spongefish verifier reads `src/narg_missing.rs:3`.
+== an anchor in an earlier docstring | Case.lean | does not settle
+/-- See `crates/a/src/stages/verify.rs:1`. -/
+def x := 0
+/-- See `stages/verify.rs:2`. -/
+== an anchor in the same docstring | Case.lean | pass 2
+/-- See `crates/a/src/stages/verify.rs:1` and `stages/verify.rs:2`. -/
+== an anchor in an earlier paragraph | Case.md | does not settle
+See `crates/a/src/stages/verify.rs:1`.
+
+See `stages/verify.rs:2`.
+== a citation without lines | Case.lean | no lines
+/-- See `crates/a/src/stages/verify.rs`. -/
+== an allowed citation without lines | Allowed.lean | pass 1
+/-- See `crates/a/src/decode.rs`. -/
+== lines of the file cited before | Case.lean | pass 2
+/-- See `crates/a/src/decode.rs:3`, with the check at `:1000-1089`. -/
+== lines with no file before them | Case.lean | no file cited before it
+/-- The check is at `:3-4`. -/
+== lines of the file cited before, past its end | Case.lean | outside
+/-- See `crates/a/src/stages/verify.rs:3` and `:51`. -/
+== a generator site past the end of its file | case.rs | outside
+        sites: &[("crates/a/src/decode.rs", "1090")],
+== a generator site | case.rs | pass 1
+        sites: &[("crates/a/src/decode.rs", "1-3,1089")],
+== a range with nothing after its dash | Case.lean | malformed line list
+-- See crates/a/src/decode.rs:225-
+== a range with a word after its dash | Case.lean | malformed line list
+/-- See `crates/a/src/decode.rs:225- typo`. -/
+== a line list with a second colon | Case.lean | malformed line list
+/-- See `crates/a/src/decode.rs:225:9999`. -/
+== a line list with a negative entry | Case.lean | malformed line list
+/-- See `crates/a/src/decode.rs:225, -9999`. -/
+== a word in place of lines | Allowed.lean | malformed line list
+/-- See `crates/a/src/decode.rs:typo`. -/
+== a malformed line list of the file cited before | Case.lean | malformed line list
+/-- See `crates/a/src/decode.rs:3` and `:226-typo`. -/
+== a malformed generator site | case.rs | malformed line list
+        sites: &[("crates/a/src/decode.rs", "225-typo")],
+== a dotted file name | Case.lean | outside
+/-- See `crates/a/src/field.v2.rs:9999`. -/
+== a repository path after the word spongefish | Case.md | no such Rust file
+Spongefish is nearby. Rust checks it in `crates/a/src/typo.rs:999`.
+== a missing file of the fixture checkout | Case.lean | no such Rust file
+/-- See `bjq-fixtures/generator/src/missing.rs:3`. -/
+== lines past the end of a file of the fixture checkout | Case.lean | outside
+/-- See `bjq-fixtures/generator/src/main.rs:401`. -/
+== a file of the fixture checkout | Case.lean | pass 1
+/-- See `bjq-fixtures/generator/src/main.rs:352-353`. -/
+== a fixture path with no fixture checkout | Case.lean | external
+/-- See `bjq-fixtures/generator/src/missing.rs:3`. -/
+== lines after an external citation | Case.md | external
+See `crates/a/src/decode.rs:3`. The spongefish code is in `src/narg.rs:5`, at `:1200`.
+== an item | Case.lean | pass 1
+/-- See `crates/a/src/decode.rs::lower`. -/
+== a method qualified by its type | Case.lean | pass 1
+/-- See `crates/a/src/decode.rs::Codec::new`. -/
+== an enum variant | Case.md | pass 1
+See `crates/a/src/decode.rs::Kind::Store`.
+== a missing item | Case.lean | no item lowr
+/-- See `crates/a/src/decode.rs::lowr`. -/
+== a method name that two types define | Case.lean | is ambiguous
+/-- See `crates/a/src/decode.rs::new`. -/
+== a name that is exactly one item and the suffix of another | Case.lean | pass 1
+/-- See `crates/a/src/decode.rs::check`. -/
+== an item of an inline module, by its own name | Case.lean | pass 1
+/-- See `crates/a/src/decode.rs::helper`. -/
+== a short path with an item, settled by an anchor | Case.lean | pass 2
+/-- See `crates/b/src/stages/verify.rs:3` and `stages/verify.rs::run`. -/
+== a short path with an item, not settled | Case.lean | does not settle
+/-- See `stages/verify.rs::run`. -/
+== an item path with nothing after its separator | Case.lean | malformed item path
+/-- See `crates/a/src/decode.rs::`. -/
+== an item followed by lines | Case.lean | malformed item path
+/-- See `crates/a/src/decode.rs::lower:3`. -/
+== an item in a generator string | case.rs | pass 1
+        "the lowering (`crates/a/src/decode.rs::lower`)",
+== upstream directory anchor disambiguates same basename | Case.lean | pass 1
+/-- See `upstream/crates/u/src/stages/` and `verify.rs:75`. -/
+== short upstream directory anchor disambiguates against local basename | Case.lean | pass 1
+/-- See `upstream/stages/` and `verify.rs:75`. -/
+== upstream directory anchor rejects local-only directory | Case.lean | does not settle
+/-- See `upstream/crates/a/src/stages/` and `verify.rs:3`. -/

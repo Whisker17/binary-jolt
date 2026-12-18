@@ -1,0 +1,10 @@
+{
+  "bounded-cuda": [
+    ["binary-jolt-cuda", "device::expand::tests::zicclsm_raw_delays_need_no_patches"],
+    ["binary-jolt-cuda", "device::whir::snapshot::columns::native::tests::device_kernels_packed_bits_columns_match_defining_sums"],
+    ["binary-jolt-cuda", "device::whir::kernels::grind_tests::device_grind_nonce_races_and_endpoints"],
+    ["binary-jolt-cuda", "device::whir::kernels::grind_tests::device_whir_grind_preserves_permutation_suffix"],
+    ["binary-jolt-cuda", "prime_word::carry_tests::native_prime_carry_limits"],
+    ["binary-jolt-cuda", "backend::bitz::partials::tests::native_resident_recursive_partials_and_tensor_weights"]
+  ]
+}

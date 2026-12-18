@@ -1,0 +1,274 @@
+name: BinaryJoltQed
+
+on:
+  schedule:
+    - cron: "31 6 * * *"
+  workflow_dispatch:
+  # Every PR checks drift and indexes. PRs into the default branch and the epoch stack
+  # also build Lean when they change a build input.
+  push:
+    branches: [feat/binary-jolt]
+  pull_request:
+    branches: [quang/qed, feat/binary-jolt, epoch/4]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: binary-jolt-qed-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  # A newer PR head supersedes a running check. A push to feat/binary-jolt is not cancelled, so
+  # its Lean build finishes and saves the cache.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # A PR into epoch/4 or a push to feat/binary-jolt runs the Lean build only when it changes an
+  # input of that build: QED, the vendored Sail model, the Lean generator, the session vectors the
+  # Lean tests embed, or this workflow. A Rust change that breaks the route check surfaces in the
+  # daily run. `--no-renames` checks a move out of a watched path as a deletion, and an error
+  # fails the job.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      lean: ${{ steps.diff.outputs.lean }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          REF: ${{ github.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$EVENT" == pull_request && "$BASE_REF" == epoch/4 ]]; then
+            range="$PR_BASE_SHA...$PR_HEAD_SHA"
+          elif [[ "$EVENT" == push && "$REF" == refs/heads/feat/binary-jolt &&
+                  -n "$PUSH_BEFORE" && ! "$PUSH_BEFORE" =~ ^0+$ ]]; then
+            range="$PUSH_BEFORE..$GITHUB_SHA"
+          elif [[ "$EVENT" == pull_request && "$BASE_REF" == feat/binary-jolt ]]; then
+            range="$PR_BASE_SHA...$PR_HEAD_SHA"
+          else
+            echo lean=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          status=0
+          # No Lean module reads Markdown, so a documentation-only change skips the build.
+          git diff --quiet --no-renames "$range" -- \
+            BinaryJoltQed third-party/sail-riscv-lean crates/binary-jolt-lean-gen \
+            crates/binary-jolt-verifier/tests/vectors/session_vectors.json \
+            .github/workflows/binary-jolt-qed.yml ':(exclude)*.md' || status=$?
+          case "$status" in
+            0) echo lean=false >> "$GITHUB_OUTPUT" ;;
+            1) echo lean=true >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::git diff exited with status $status"; exit 1 ;;
+          esac
+  generated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache: false
+      - name: Install nextest
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Check the generated Lean files are current
+        run: cargo nextest run --locked -p binary-jolt-lean-gen --cargo-quiet
+      - name: Check the generated Lean indexes
+        run: python3 BinaryJoltQed/scripts/gen_index.py --check
+      - name: Check Rust citations
+        env:
+          RATCHET: ${{ github.event_name == 'pull_request' && (github.base_ref == 'feat/binary-jolt' || github.base_ref == 'epoch/4') }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          cargo fetch --locked --manifest-path BinaryJoltQed/scripts/citations/items/Cargo.toml
+          python3 BinaryJoltQed/scripts/citations/check_citations.py --self-test
+          python3 -B -m unittest scripts.tests.test_citation_ratchet -v
+          if [[ "$RATCHET" == "true" ]]; then
+            if [[ -z "$PR_BASE_SHA" || -z "$PR_HEAD_SHA" ]]; then
+              echo "ERROR: pull_request into $GITHUB_BASE_REF is missing github.event.pull_request.{base,head}.sha" >&2
+              exit 1
+            fi
+            python3 BinaryJoltQed/scripts/citations/ratchet.py --base "$PR_BASE_SHA" --pr-head "$PR_HEAD_SHA"
+          else
+            python3 BinaryJoltQed/scripts/citations/check_citations.py --require-lines
+          fi
+      - name: Check the Lean file sizes and folder layout
+        run: |
+          python3 -B -m unittest scripts.tests.test_check_lean_layout
+          python3 -B scripts/check_lean_layout.py
+  # The JSON fixtures the Lean tests read are current: the in-repo generator rebuilds them from
+  # this checkout's crates and compares each fixture's values and `values_sha256` digest without
+  # hashing unrelated source trees under `crates/`.
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          # A job of its own, so the Lean build's disk use does not add to it: the generator's
+          # release target directory takes under 1 GB. No Rust cache, as in the lean job; the
+          # generator builds cold.
+          cache: false
+      - name: Install nextest
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Run fixture generator unit tests
+        run: |
+          python3 -B -m unittest scripts.tests.test_fixture_wrapper -v
+          cargo nextest run --locked --manifest-path BinaryJoltQed/scripts/fixtures/generator/Cargo.toml --cargo-quiet
+      - name: Compare the fixtures with the in-repo generator
+        run: BinaryJoltQed/scripts/fixtures/fixtures.sh --check
+  # Every proof checks, and the generated vectors agree with the Lean semantics.
+  lean:
+    needs: scope
+    if: needs.scope.outputs.lean == 'true'
+    runs-on: ubuntu-latest
+    # A build without a saved cache compiles about 1,400 modules, about 850 of them in QED, and
+    # has run past 60 minutes. The route check then builds the Rust generator.
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      # Deletes the superseded saved Lean builds after a run on feat/binary-jolt.
+      actions: write
+    steps:
+      # The Lean build and the route check's Rust build together need more disk than the runner
+      # has free: the route check failed with "No space left on device". The route check calls
+      # `lake`, so the Lean build output must stay. Remove preinstalled SDKs this job never uses.
+      - name: Free runner disk
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          df -h /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        with:
+          lake-package-directory: BinaryJoltQed
+          build: false
+          use-github-cache: false
+          # Mirror and Hart import Mathlib directly.
+          use-mathlib-cache: true
+      # A build without a cache takes over an hour. Restoring the build of the last run on
+      # feat/binary-jolt, the default branch, whose caches every branch and PR can read, lets Lake
+      # rebuild only the modules whose inputs changed. The cache holds the builds of this package,
+      # the dependencies Lake builds from source, and the RISC-V Sail model. Mathlib and its
+      # dependencies come from their own cache, and the whole `.lake` (7 GB) would evict the
+      # repository's Rust caches. The restore runs after lean-action has cloned the packages, so
+      # each package's build lands in an existing checkout.
+      - id: lean-cache
+        name: Name the Lean build cache
+        env:
+          INPUTS: ${{ hashFiles('BinaryJoltQed/lean-toolchain', 'BinaryJoltQed/lake-manifest.json') }}
+        run: echo "prefix=qed-lean-v2-$INPUTS-" >> "$GITHUB_OUTPUT"
+      - name: Restore the Lean build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            BinaryJoltQed/.lake/build
+            BinaryJoltQed/.lake/packages/ArkLib/.lake/build
+            BinaryJoltQed/.lake/packages/VCVio/.lake/build
+            BinaryJoltQed/.lake/packages/CompPoly/.lake/build
+            BinaryJoltQed/.lake/packages/PolyFun/.lake/build
+            BinaryJoltQed/.lake/packages/Sail/.lake/build
+            BinaryJoltQed/.lake/packages/cslib/.lake/build
+            BinaryJoltQed/.lake/packages/QuantumFoundations/.lake/build
+            third-party/sail-riscv-lean/.lake/build
+          key: ${{ steps.lean-cache.outputs.prefix }}${{ github.sha }}
+          restore-keys: ${{ steps.lean-cache.outputs.prefix }}
+      # ArkLib's libraries load `ArkLibLintPlugin:shared` as a plugin. When one `lake build` compiles
+      # ArkLib from source, Lake can schedule that shared library twice, and the two links write the
+      # same file at once, which has failed CI runs. Building the plugin alone first
+      # leaves it up to date for both requests.
+      - name: Build ArkLib's lint plugin
+        working-directory: BinaryJoltQed
+        run: lake build @ArkLib/ArkLibLintPlugin:shared
+      - name: Build
+        working-directory: BinaryJoltQed
+        run: lake build
+      - name: Run compiled Lean fixture checks
+        working-directory: BinaryJoltQed
+        run: |
+          tests=(test-fixtures test-route-fixtures verify-fixtures whir-schedule-cases whir-arith-cases whir-bridge-cases whir-tree-cases whir-wire-cases)
+          lake build "${tests[@]}"
+          for target in "${tests[@]}"; do
+            ".lake/build/bin/$target"
+          done
+      - name: Check the Sail model against its pinned inputs
+        run: third-party/sail-riscv-lean/scripts/check-sail-model.sh --inputs-only
+      - name: Check the proof axiom boundary
+        working-directory: BinaryJoltQed
+        run: lake lean CheckAxioms.lean
+      # Saved before the Rust build fills the disk. Only runs on feat/binary-jolt save (pushes,
+      # the daily schedule and manual runs), and the older entries are deleted, so one saved build
+      # stays in the cache.
+      - name: Save the Lean build
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feat/binary-jolt'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            BinaryJoltQed/.lake/build
+            BinaryJoltQed/.lake/packages/ArkLib/.lake/build
+            BinaryJoltQed/.lake/packages/VCVio/.lake/build
+            BinaryJoltQed/.lake/packages/CompPoly/.lake/build
+            BinaryJoltQed/.lake/packages/PolyFun/.lake/build
+            BinaryJoltQed/.lake/packages/Sail/.lake/build
+            BinaryJoltQed/.lake/packages/cslib/.lake/build
+            BinaryJoltQed/.lake/packages/QuantumFoundations/.lake/build
+            third-party/sail-riscv-lean/.lake/build
+          key: ${{ steps.lean-cache.outputs.prefix }}${{ github.sha }}
+      - name: Delete the superseded Lean builds
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feat/binary-jolt'
+        # Cleanup is housekeeping: an API error here must not fail the push or skip the
+        # route comparison below.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KEEP: ${{ steps.lean-cache.outputs.prefix }}${{ github.sha }}
+        run: |
+          # The save step succeeds even when its upload fails, and a rerun of an older commit
+          # must not evict a newer build: prune only when this commit is the tip and its
+          # build is listed.
+          tip=$(gh api "repos/$GH_REPO/git/ref/heads/feat/binary-jolt" --jq .object.sha)
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "feat/binary-jolt is now at $tip; keeping every Lean build"
+            exit 0
+          fi
+          caches=$(gh cache list --ref refs/heads/feat/binary-jolt --key qed-lean- --limit 100 --json id,key)
+          if ! jq -e --arg keep "$KEEP" 'any(.[]; .key == $keep)' <<<"$caches" >/dev/null; then
+            echo "::warning::The Lean build $KEEP was not saved; keeping the previous builds"
+            exit 0
+          fi
+          jq -r --arg keep "$KEEP" '.[] | select(.key != $keep) | .id' <<<"$caches" |
+            while read -r id; do gh cache delete "$id"; done
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          # The Lean build fills the runner's disk, and saving the Rust cache afterwards
+          # fails with "No space left on device". A cold build of the generator takes
+          # about two minutes.
+          cache: false
+      - name: Compare the Lean route tensors with Rust entry by entry
+        run: cargo run --locked -q -p binary-jolt-lean-gen -- check-routes
+
+  # scripts/release/manifest.toml requires an exact match for these two lines of the old
+  # trigger policy during export. The previous policy selected Lean on the daily schedule, a
+  # manual run and pushes to quang/qed or epoch/4, and on pushes to feat/binary-jolt and PRs into
+  # epoch/4 only when they change an input of the build. PRs into feat/binary-jolt skip it.

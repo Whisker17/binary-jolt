@@ -1,0 +1,44 @@
+[package]
+name = "binary-jolt-pcs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Binary-field RV64I bit-table commitment prover algorithms"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+arch = ["dep:binary-jolt-keccak-f", "binary-jolt-transcript/arch"]
+test-utils = [
+  "binary-jolt-verifier/test-utils",
+  "binary-jolt-transcript/test-utils",
+]
+
+[dependencies]
+binary-jolt-keccak-f = { path = "../binary-jolt-keccak-f", optional = true }
+sha3.workspace = true
+jolt-field = { workspace = true, features = ["binary"] }
+binary-jolt-verifier = { workspace = true, features = ["prover"] }
+binary-jolt-transcript = { workspace = true, features = [
+  "parallel",
+  "prover-grinding",
+  "schedule",
+  "transcript-keccak",
+] }
+jolt-transcript = { workspace = true, features = [
+  "transcript-keccak",
+  "parallel",
+] }
+rayon.workspace = true
+thiserror.workspace = true
+tracing = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+binary-jolt-arith.workspace = true
+binary-jolt-transcript = { workspace = true, features = ["test-utils"] }
+binary-jolt-kernels = { path = "../binary-jolt-kernels", features = [
+  "test-utils",
+] }
+binary-jolt-verifier = { workspace = true, features = ["test-utils"] }

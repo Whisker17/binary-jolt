@@ -1,0 +1,53 @@
+[package]
+name = "gf128-guest-contract"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[features]
+default = ["prover"]
+# Enables the accumulator workload (mode 9).
+prover = []
+xgf128 = []
+
+[lib]
+path = "workload.rs"
+
+[[test]]
+name = "guest"
+path = "host/guest.rs"
+
+[dependencies]
+binary-jolt-verifier = { path = "../../../../crates/binary-jolt-verifier", default-features = false }
+binary-jolt-integer = { path = "../../../../crates/binary-jolt-integer", default-features = false }
+jolt-transcript = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "binary",
+  "transcript-keccak",
+] }
+binary-jolt-keccak-gkr = { path = "../../../../crates/binary-jolt-keccak-gkr", default-features = false }
+jolt-algebra = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "binary",
+] }
+
+[dev-dependencies]
+binary-jolt-isa = { path = "../../../../crates/binary-jolt-isa" }
+rayon = "1.12"
+sha2 = "0.10"
+serde_json = "1"
+binary-jolt-arith = { path = "../../../../crates/binary-jolt-arith" }
+binary-jolt-trace = { path = "../../../../crates/binary-jolt-trace", features = [
+  "emulator",
+] }
+binary-jolt-tracer = { path = "../../../../crates/binary-jolt-tracer" }
+common = { git = "https://github.com/a16z/jolt", branch = "extension-points", features = [
+  "std",
+] }
+jolt-program = { git = "https://github.com/a16z/jolt", branch = "extension-points", features = [
+  "image",
+] }
+object = { version = "0.41.0", default-features = false, features = [
+  "read",
+  "elf",
+] }

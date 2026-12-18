@@ -1,0 +1,38 @@
+[package]
+name = "binary-jolt-keccak"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Caller-owned transcript wrapper for the Binary Jolt Keccak GKR reduction"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+test-utils = [
+  "binary-jolt-keccak-gkr/test-utils",
+  "jolt-transcript/prover-grinding",
+]
+xgf128 = ["binary-jolt-keccak-gkr/xgf128", "jolt-field/xgf128"]
+prover = [
+  "binary-jolt-keccak-gkr/prover",
+  "dep:binary-jolt-transcript",
+  "binary-jolt-transcript/schedule",
+  "jolt-transcript/prover-grinding",
+]
+
+[dependencies]
+binary-jolt-transcript = { workspace = true, optional = true }
+binary-jolt-keccak-gkr = { path = "../binary-jolt-keccak-gkr" }
+jolt-transcript = { workspace = true, features = ["binary"] }
+jolt-field = { workspace = true, features = ["binary"] }
+
+[dev-dependencies]
+binary-jolt-transcript = { workspace = true, features = ["test-utils"] }
+jolt-transcript = { workspace = true, features = [
+  "binary",
+  "test-utils",
+  "prover-entropy",
+] }
+sha2.workspace = true

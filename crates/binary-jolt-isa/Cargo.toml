@@ -1,0 +1,27 @@
+[package]
+name = "binary-jolt-isa"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Binary Jolt instruction profiles, source decoding and ELF admission"
+
+[lints]
+workspace = true
+
+[features]
+default = ["image", "serialization"]
+image = ["dep:common", "dep:jolt-program", "dep:object", "jolt-program/image"]
+serialization = ["dep:serde"]
+test-utils = []
+
+[dependencies]
+common = { workspace = true, default-features = false, optional = true }
+jolt-program = { workspace = true, optional = true }
+jolt-riscv.workspace = true
+binary-jolt-xbigint.workspace = true
+object = { workspace = true, optional = true }
+serde = { workspace = true, optional = true, features = ["derive"] }
+
+[dev-dependencies]
+hex.workspace = true
+sha2.workspace = true

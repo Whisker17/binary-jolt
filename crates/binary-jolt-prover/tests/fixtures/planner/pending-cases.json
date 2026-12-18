@@ -1,0 +1,27 @@
+{
+  "pending": [
+    {
+      "case": "mixed-log20-log22-log24-interleaved-fixed-comparison",
+      "requires": [
+        "seven quiet interleaved rounds per fitting size under provisional admission"
+      ]
+    },
+    {
+      "case": "production-readiness",
+      "requires": [
+        "complete uniform phase/hash and operation ledgers",
+        "preparse B_max/V_max",
+        "all-declaration and nonoptimal-plan certificate",
+        "Zicclsm A_other static-payload reconciliation"
+      ]
+    },
+    {
+      "case": "mixed-with-keccak-K6",
+      "requires": [
+        "K6 descriptor and adapter",
+        "software Keccak twin",
+        "complete composed certificate"
+      ]
+    }
+  ]
+}

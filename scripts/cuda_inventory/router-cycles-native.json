@@ -1,0 +1,12 @@
+{
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "device::schedule::router_cycles::tests::device::device_receipt_matches_the_cpu"
+    ],
+    [
+      "binary-jolt-cuda",
+      "device::schedule::router_cycles::tests::device::device_run_refuses_an_inconsistent_singular_claim"
+    ]
+  ]
+}

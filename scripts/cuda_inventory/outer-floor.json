@@ -1,0 +1,5 @@
+{
+  "bounded-cuda": [
+    ["binary-jolt-cuda", "backend::outer::tests::resident_outer_matches_cpu_bytes"]
+  ]
+}
