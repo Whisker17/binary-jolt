@@ -1,0 +1,15 @@
+[
+  ["MUL", 64, 256, 64, 128, false, false, 1],
+  ["MULH", 64, 256, 64, 128, false, false, 1],
+  ["MULHSU", 64, 256, 64, 128, false, false, 1],
+  ["MULHU", 64, 256, 64, 128, false, false, 1],
+  ["MULW", 32, 128, 32, 64, false, false, 1],
+  ["DIVU", 64, 257, 64, 128, true, false, 2],
+  ["REMU", 64, 257, 64, 128, true, false, 2],
+  ["DIVUW", 32, 129, 32, 64, true, false, 2],
+  ["REMUW", 32, 129, 32, 64, true, false, 2],
+  ["DIV", 64, 258, 64, 127, true, false, 4],
+  ["DIVW", 32, 130, 32, 63, true, false, 4],
+  ["REM", 64, 320, 64, 128, false, true, 4],
+  ["REMW", 32, 160, 32, 64, false, true, 4]
+]

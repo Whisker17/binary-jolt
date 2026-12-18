@@ -1,0 +1,15 @@
+{
+  "j4h": {
+    "args": "btreemap(N)",
+    "entry": "btreemap-rv64im",
+    "source": "jolt examples at 708e6a05, binary-jolt scripts/perf/eval_guests"
+  },
+  "mem_conf": {
+    "heap_size": 10000000,
+    "max_input_size": 4096,
+    "max_output_size": 4096,
+    "max_trusted_advice_size": 4096,
+    "max_untrusted_advice_size": 4096,
+    "stack_size": 10000
+  }
+}

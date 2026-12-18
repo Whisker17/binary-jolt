@@ -1,0 +1,6 @@
+{
+  "bounded-cuda": [
+    ["binary-jolt-cuda", "bitz::compact::folded::tests::native_folded_bigint_zerocheck_matches_cpu"],
+    ["binary-jolt-cuda", "bitz::query::folded::tests::native_folded_bigint_query_matches_cpu"]
+  ]
+}

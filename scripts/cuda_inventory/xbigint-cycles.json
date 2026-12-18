@@ -1,0 +1,22 @@
+{
+  "cuda": [
+    [
+      "binary-jolt-cuda",
+      "device::schedule::bigint::cycles::tests::device::device_parity_log_t_2_to_7_and_superblock_crossings"
+    ],
+    [
+      "binary-jolt-cuda",
+      "device::schedule::bigint::cycles::tests::device::device_large_multi_block_superblock_matches_cpu"
+    ]
+  ],
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "device::schedule::bigint::cycles::tests::device::device_parity_boundary_empty_flavours_and_capacities"
+    ],
+    [
+      "binary-jolt-cuda",
+      "device::schedule::bigint::cycles::tests::device::device_fault_latch_rejects_bad_headers_and_oob_row_clamps_to_zero"
+    ]
+  ]
+}

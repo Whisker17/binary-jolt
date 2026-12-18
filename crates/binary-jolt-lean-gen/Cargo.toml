@@ -1,0 +1,23 @@
+[package]
+name = "binary-jolt-lean-gen"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Generates the BinaryJoltQed Lean data from the RV64I binary-field tables"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+binary-jolt-arith = { workspace = true }
+binary-jolt-isa = { workspace = true, features = ["image"] }
+binary-jolt-verifier = { workspace = true }
+common = { workspace = true }
+jolt-claims = { workspace = true }
+jolt-program = { workspace = true }
+jolt-verifier = { workspace = true }
+jolt-riscv = { workspace = true }
+jolt-field = { workspace = true, features = ["binary"] }
+rand = { workspace = true, features = ["std"] }
+rand_chacha.workspace = true

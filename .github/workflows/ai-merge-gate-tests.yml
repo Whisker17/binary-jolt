@@ -1,0 +1,30 @@
+# Unit tests for the AI merge gate script. The gate and its tests stay out of the public release,
+# so they run here rather than in the release's lint jobs.
+name: AI merge gate tests
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The classifier agent's tests start ripgrep, which the runner image lacks.
+      - name: Install ripgrep
+        run: |
+          curl -fsSL https://github.com/BurntSushi/ripgrep/releases/download/15.1.0/ripgrep-15.1.0-x86_64-unknown-linux-musl.tar.gz -o "$RUNNER_TEMP/ripgrep.tar.gz"
+          echo "1c9297be4a084eea7ecaedf93eb03d058d6faae29bbc57ecdaf5063921491599  $RUNNER_TEMP/ripgrep.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/ripgrep-bin"
+          tar -xzf "$RUNNER_TEMP/ripgrep.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/ripgrep-bin" ripgrep-15.1.0-x86_64-unknown-linux-musl/rg
+          echo "$RUNNER_TEMP/ripgrep-bin" >> "$GITHUB_PATH"
+      - name: Test the AI merge gate
+        run: python3 -m unittest scripts.tests.test_ai_merge_gate -v

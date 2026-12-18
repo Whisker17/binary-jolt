@@ -1,0 +1,3 @@
+# These files must match upstream plus any recorded carrier changes.
+# Maintainers may add a path after reviewing its upstream equality check.
+crates/jolt-program/src/image/elf.rs

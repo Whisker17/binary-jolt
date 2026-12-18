@@ -1,0 +1,43 @@
+{
+  "modular": {
+    "skip": [],
+    "keep": []
+  },
+  "census": {
+    "skip": [
+      "crates/binary-jolt-arith/tests/suite/common",
+      "crates/binary-jolt-bench-prod",
+      "crates/binary-jolt-cuda",
+      "crates/binary-jolt-cuda/tests/probes",
+      "crates/binary-jolt-integer",
+      "crates/binary-jolt-keccak",
+      "crates/binary-jolt-keccak-f",
+      "crates/binary-jolt-keccak-gkr",
+      "crates/binary-jolt-keccak/rv-census/layout",
+      "crates/binary-jolt-kernels",
+      "crates/binary-jolt-lean-gen",
+      "crates/binary-jolt-pcs",
+      "crates/binary-jolt-planner",
+      "crates/binary-jolt-prover",
+      "crates/binary-jolt-prover/benches/guests/continuations",
+      "crates/binary-jolt-prover/benches/guests/ecrecover",
+      "crates/binary-jolt-prover/tests/fixtures/standard/software-sha2-chain",
+      "crates/binary-jolt-prover/tests/fixtures/standard/software-sha3-chain",
+      "crates/binary-jolt-recursion",
+      "crates/binary-jolt-secp256k1",
+      "crates/binary-jolt-trace",
+      "crates/binary-jolt-transcript",
+      "crates/binary-jolt-verifier"
+    ],
+    "keep": []
+  },
+  "arch": {
+    "skip": [],
+    "keep": [
+      "crates/binary-jolt-keccak-f",
+      "crates/binary-jolt-keccak-gkr",
+      "crates/binary-jolt-pcs",
+      "crates/binary-jolt-transcript"
+    ]
+  }
+}

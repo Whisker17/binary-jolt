@@ -1,0 +1,20 @@
+name = "LeanRV64D"
+defaultTargets = ["LeanRV64D"]
+# The options below are jolt-qed's (lakefile.toml at 063f99a9bee4), so the model builds
+# exactly as it does there. `autoImplicit` keeps its default: the generated code relies on
+# it, for example `k_width` in `access_within` (LeanRV64D/VmemUtils.lean).
+moreLeanArgs = ["--tstack=400000"]
+
+[leanOptions]
+pp.unicode.fun = true
+
+# The runtime the model was generated for ([runtime] in sail-import/PROVENANCE.toml).
+[[require]]
+name = "Sail"
+git = "https://github.com/rems-project/lean-sail"
+rev = "v8"
+
+[[lean_lib]]
+name = "LeanRV64D"
+leanOptions.weak.linter.style.nameCheck = false
+moreLeancArgs = ["-fbracket-depth=500"]

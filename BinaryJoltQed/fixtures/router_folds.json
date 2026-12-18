@@ -1,0 +1,68 @@
+{
+  "family": "router folds",
+  "fixtures": {
+    "records": [
+      {
+        "folds": ["786d1667faa75d0e1ca0500e5ab94a30", "00000000000000000000000000000000", "00000000000000000000000000000000", "60e63102b351931ef18a1a8f15adb5f2", "4ea63c87cf533fda599cb12f92b5476f"],
+        "log_T": 6,
+        "program": "counting_loop",
+        "r_1": ["39671f307535e160d0c98a243c3c48b9", "4d5b969a17c30ee58a54a95b2a518d3f", "b3ca1a4d4032fae3f9a95e936af19b89", "1885a9b603861a4fcac63ac0319af9e3", "178b1a6849283bc5d46d000d5d585f06", "1630910d33ad7861a6c83ecd7f4fdd17"],
+        "x": [
+          "e74ccf7ff99646dbe34365c19f1f7ab2", "50a09e3c9f8f4bab5bad2c7e17f2c745", "ad76e37785c0e6f3242a5a1f54825688", "09af3cc549bad69ea9dba1c44b8f5b4e", "8eff68df276411e33067514fad86ab88", "d4a37715d869f11e8ab0d62fdb438a79", "6d4346ded69844cf540c427d1a33c2c3", "501aba246b109c73f1d4f02b2cb4e91b",
+          "70e368557ab8d7a8abdee3ae104f87fe", "71c8aab3f0f0dc92f120c470c0414660", "2c0f9844d619202c905598fb01d5ec56", "3816af0c2f0ee28afcdb7d94995e6d3b", "463f0a4cc4c62c665105fa562d4e4c4f", "a67af955daa9d9e36716a846530c80bf", "343b94970427c5e01bcd85999160bdad", "28c9e49e6f4b5a64124ed9bb0dee391a",
+          "8c9f469312631a2ca72e559c17f068f7"
+        ]
+      },
+      {
+        "folds": ["c457e4f02be02daa9b420151b52e7914", "00000000000000000000000000000000", "e23e9b1df0fd912fda7616cc1aa0beec", "00000000000000000000000000000000", "00000000000000000000000000000000"],
+        "log_T": 6,
+        "program": "byte_copy",
+        "r_1": ["64645e92367b61dcba9aba7662668760", "172192766d30da80a84fb23ffda72f92", "ad7012748925bac1cbdb77c73f31a561", "f017a2e77f6136963c6f4d7c0d1ce3b6", "f555f71b12fc8cff483fe5f9d29ed856", "ad43ec7fde251c50d54ce8887538d849"],
+        "x": [
+          "2a37779e375d24440124af695530a0af", "c34a4fdbb55d1be69420d4c62b2feb1e", "2d7f96003d3cffbb8e97e8d858ae95cd", "435fb93744d93624673247f455414238", "a4246442626a340edfb0bea9f29af6be", "ac15d8cce22e4fd7a82e9463c1705a80", "850d53df0762148cc79d6be44b09fc9a", "2c81b4e2af8c3b0995d6683a2de6f22c",
+          "0e5b8daa5c08074c9f386c65cefcfd59", "0d00ebbceb0d93540af0a10a1ce6342c", "d893a2106128b0545b34e50376d77c63", "63acabb42b9b2659a2c79c893356b48d", "b89048b1262696f1c9c10967a41fd3b8", "37d8197ac9d45ea5c753d3ea44d68cf3", "d85ee1dab868b806c506b0665d2da19e", "0e5c65bd55da8762d7db798aa6963955",
+          "d6ef0ad00503a9dd4243185464320c10"
+        ]
+      },
+      {
+        "folds": ["91a158e25bbf2229b323d366d6686f3e", "00000000000000000000000000000000", "00000000000000000000000000000000", "00000000000000000000000000000000", "00000000000000000000000000000000"],
+        "log_T": 6,
+        "program": "calls_returns",
+        "r_1": ["9b4d2dab566f788fda0a0007669ad98e", "ee462c68b6cac86c9c62bee3eb361b37", "576c5242d568664dfba04d72e65551c1", "aad47611ab2de691c149a6a6cea9a003", "d56996a15febd32fc0c04efaf5eb637d", "3a88c7ce5072c6650404d0cddf37215d"],
+        "x": [
+          "680ae68883b3be9d866edd939ef4dcde", "de4d18258237a8c64f83f0f70b1c9bcb", "761d546b3127111fad4a40d76c56736a", "bf9b12051f3657211b804a1aae8e0e27", "6cc19821b154f2248a7a86dac6b6eeaf", "b43c9ce00dab628abdb333c8699343f1", "048e1f21eecbf027e623d5fb92fe1d95", "2991a36032cc85fbc99f599f76e2a81c",
+          "5ff96c565a3fff85f76103e57d0152e1", "6f33e6b9fd2d62553e2a667a74d89707", "914a4cf884f15e80155ba7a4678cd1b0", "e0a3e7a40d47e3779fbdb17b329a7509", "bfab0e43be43f85b02754f27497a8134", "b4343cf58109b9c8ece75d72be6f6176", "6d1fe79cdbe3f0cfcdb24149394c15ba", "b0778bdf0a486453bd8734d2e5a90619",
+          "f991f477d45ff6ef4731d60673c5e9c5"
+        ]
+      },
+      {
+        "folds": ["10d3d2f8ff051d2f03da1c1bd4ec26f5", "c3a72be483c4118e7dc5483968d64a2b", "00000000000000000000000000000000", "00000000000000000000000000000000", "00000000000000000000000000000000"],
+        "log_T": 6,
+        "program": "shift_xor",
+        "r_1": ["fae16afbf1c631016550a958a12b1ef9", "056c8af64476280c6adaa62d3ca620a5", "1a784ad2d4f4384b7ecce2f32bcafdb9", "47d641c2951b82341c4138e51f4d68ce", "7f80d741a18c63173c77ce5f3fdde13a", "47cf62105b7aa5e3187cd18460e22fda"],
+        "x": [
+          "23ff7e84a59e30426ae81e22a6dca1ed", "2d9ae0830dc205337406b78177504678", "1c05589bc98d2b2003308012022f2e87", "90ceaea066715951cc0f65763887a910", "88d637a9c83777cacdd10a6c68f34939", "9cd5e669d000a5a4ac3a7c224c98404e", "cc4cba382cb1731f6d86e7fdecd3c045", "b18c4a1e6398ba50ff96ef3aa0f0c6b5",
+          "408d70ed4901d020add8d60c5c8681ae", "f7675fa12fcfda6472a4ee627a492770", "6102f3d2395f38694db22825678f6a64", "b8c6b66aeb898b26d8d65222019f720e", "4ddaf139bd89282a37c19afb4c38ee5e", "a62ba037d552eb4eef7636bf9d751dc3", "119d258e1dfa83081b70a1b4215a7467", "3bbb1fd20315dc1301f57d3498d1dd59",
+          "25944544481dc3c6b5a4a4e1785a0975"
+        ]
+      },
+      {
+        "folds": ["a9c7faccfdda7cae66de07c795c77101", "00000000000000000000000000000000", "00000000000000000000000000000000", "4304bebe48f6c4d7ea13948db2a9963d", "1b95ffcfe9d623ef5f837f5e79c1ca55"],
+        "log_T": 6,
+        "program": "branch_ladder",
+        "r_1": ["19e587ab941f1138dc9a97ba0b65ff52", "0a49f31d748feb2965d647786b868b5b", "8637829fcaae7593e278984a86e735a9", "4de050397e0ea051d74260187ba9980b", "afc8ef65e9835f3d84c2a07f27c490ac", "00bfedb56bc588fd59b88f7aa49f31f4"],
+        "x": [
+          "4fa71174afdb0cb9ec2c172d34ce7314", "2a6cf7e507280b4b3064cc2995d387ea", "b94f980998bfa487704417adb6466d6b", "37e2433cdcc9c8ae3da8ba767cfd60e2", "130d8623f0873c39a9cae3603a4b1d29", "6a9e206dc07af021dae2c8ac33ed3b86", "1f5e761627a511978123caaf80788794", "9a5ce5936ac8b7c079e1108421d8c574",
+          "33831b476b39c5d7291d3afcd1b34323", "306cec3f790302d04a5f7d187360703b", "9c7c274b2ba4576fb85d3a6d4dd7fb8d", "0440705d4625c2a5729de708f661c514", "2de2fb0126a4154b9123d831dd91f856", "b05d7e75b6a11d29dd306cf9c6958d03", "fb3b6978ac5c0048c93ee064d5f565a3", "6b6b398a5d1ad90a2f9bde3e808fb9bb",
+          "bb07a8f72c68be32593212c9f916158e"
+        ]
+      }
+    ],
+    "routers": ["Variant", "Shift", "Memory", "Compare", "Branch"],
+    "source": "per record, the witness of support::program_fixture_in(program, 6, ProgramMode::Public), the program's run at log_T 6 in runs/<program>.json; r_1 (log_T coordinates) and then x (SHORT_VARIABLES = 17 coordinates) are F128::from_raw of StdRng::seed_from_u64(ROUTER_FOLD_SEED + record index) draws, in that order; folds[i] is routers::fold(support::narrow(witness).reader(), router, r_1), the fold of the prover's dense test oracle (binary-jolt-prover's routers.rs), for the routers in the ROUTERS order of public/routes.rs (Variant, Shift, Memory, Compare, Branch), a table in the router's source variables then its selector variables, low variable first, evaluated at restriction_for(router, x, Configuration::RV64I) as sum_k table[k] * equality_table(restriction)[k]; the field elements are F128::to_raw in hexadecimal"
+  },
+  "generator": "bjq-fixtures 0.1.0 (BinaryJoltQed/scripts/fixtures); regenerate, do not edit",
+  "provenance": {
+    "values_sha256": "32fad072aa543f3a3f649567f963a6bb897b4ead3b46ded9f778e3dae9f70429"
+  }
+}

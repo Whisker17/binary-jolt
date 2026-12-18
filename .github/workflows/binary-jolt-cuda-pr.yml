@@ -1,0 +1,151 @@
+name: BinaryJoltCuda
+
+on:
+  pull_request:
+    # Push a new commit after retargeting to start checks for the new base.
+    types: [opened, synchronize, reopened]
+    branches: [feat/binary-jolt, 'epoch/**']
+  push:
+    branches: [feat/binary-jolt]
+
+permissions:
+  contents: read
+
+env:
+  RUSTFLAGS: -D warnings -C target-feature=+avx2,+pclmulqdq
+
+concurrency:
+  group: binary-jolt-cuda-pr-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.paths.outputs.code }}
+      cuda: ${{ steps.paths.outputs.cuda }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -B scripts/ci/binary_jolt_changes.py paths >> "$GITHUB_OUTPUT"
+
+  toolkit:
+    needs: changes
+    if: needs.changes.outputs.cuda == 'true'
+    name: CUDA toolkit and parity
+    runs-on: ubuntu-24.04
+    env:
+      CUDA_HOME: /usr/local/cuda-13.4
+      BINARY_JOLT_CUDA_ARCHS: sm_120
+      BINARY_JOLT_NVCC_CACHE: ${{ github.workspace }}/.cache/binary-jolt-nvcc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the CUDA 13.4 compiler and runtime
+        id: toolkit
+        run: |
+          set -euo pipefail
+          keyring=cuda-keyring_1.1-1_all.deb
+          curl -fsSLO --retry 4 --retry-all-errors --connect-timeout 15 --max-time 60 "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/$keyring"
+          echo "d2a6b11c096396d868758b86dab1823b25e14d70333f1dfa74da5ddaf6a06dba  $keyring" | sha256sum -c -
+          sudo dpkg -i "$keyring"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cuda-nvcc-13-4 cuda-cudart-dev-13-4
+          "$CUDA_HOME/bin/nvcc" --version | sha256sum | awk '{print "version=" $1}' >> "$GITHUB_OUTPUT"
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache: false
+      # Sole saver of the binary-jolt-cuda cache. binary-jolt-cuda.yml's lint job restores it.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: binary-jolt-cuda
+          save-if: ${{ github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - name: Restore nvcc objects
+        id: nvcc-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.BINARY_JOLT_NVCC_CACHE }}
+          key: nvcc-pr-sm120-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolkit.outputs.version }}-${{ hashFiles('crates/binary-jolt-cuda/cuda/**', 'crates/binary-jolt-cuda/build.rs', 'crates/binary-jolt-cuda/build/**', 'crates/binary-jolt-arith/src/**', 'crates/binary-jolt-isa/src/**', 'crates/binary-jolt-xbigint/src/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/binary-jolt-cuda/Cargo.toml', 'crates/binary-jolt-arith/Cargo.toml', 'crates/binary-jolt-isa/Cargo.toml', 'crates/binary-jolt-xbigint/Cargo.toml') }}
+          restore-keys: |
+            nvcc-pr-sm120-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolkit.outputs.version }}-
+            nvcc-pr-sm120-${{ runner.os }}-${{ runner.arch }}-cuda13.4-
+      # Clippy also lints path dependencies, so this covers the prover without test-utils.
+      - name: Lint the CUDA crate and prover without test-utils
+        run: cargo clippy --locked -p binary-jolt-cuda --lib -- -D warnings
+      - name: Build production CUDA (nvcc)
+        run: cargo build --locked -p binary-jolt-cuda --lib --features cuda
+      - name: Clippy production CUDA
+        # --all-targets enables test-utils through the crate's dev-dependency on itself. The build
+        # above rejects rustc warnings in the library without test-utils.
+        run: cargo clippy --locked -p binary-jolt-cuda --all-targets --features cuda -- -D warnings
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      # The runner has the CUDA runtime and no driver. The test's device holds no CUDA resources,
+      # and its drop ignores the no-driver status, so the linked CudaBackend proof runs here.
+      # The test takes milliseconds, so the dev profile keeps the compile short.
+      - name: Test CudaBackend whole-proof parity in the CUDA-linked build
+        run: cargo nextest run --locked --cargo-profile dev -p binary-jolt-cuda --lib --features cuda,test-utils --no-tests=fail -E 'test(=backend::proof_tests::cuda_backend_proof_bytes_match_the_cpu_backend)'
+      - name: Save nvcc objects
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.nvcc-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.BINARY_JOLT_NVCC_CACHE }}
+          key: ${{ steps.nvcc-cache.outputs.cache-primary-key }}
+
+  prover:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    name: Prover library tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache: false
+      # The wire suite in rust-binary-jolt-pr.yml saves this cache on feat/binary-jolt pushes.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          prefix-key: v0-rust-ubuntu24
+          shared-key: proof-suites
+          save-if: false
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Test the prover library
+        run: cargo nextest run --locked -p binary-jolt-prover --lib --features test-utils
+
+  cuda-gate:
+    name: Binary Jolt ${{ (github.base_ref || github.ref_name) == 'feat/binary-jolt' && 'feat' || 'epoch' }} fast CUDA
+    runs-on: ubuntu-24.04
+    needs: [changes, toolkit, prover]
+    if: always()
+    permissions:
+      contents: read
+      # Deletes the superseded CUDA caches after a push.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check fast CUDA jobs
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: python3 -B scripts/ci/binary_jolt_changes.py check --cuda toolkit
+      - name: Delete the superseded CUDA caches
+        if: always() && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        # Cleanup is housekeeping: an API error here must not fail the push.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/ci/prune_caches.sh v0-rust-binary-jolt-cuda- nvcc-pr-sm120-

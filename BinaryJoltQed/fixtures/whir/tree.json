@@ -1,0 +1,776 @@
+{
+  "family": "WHIR tree",
+  "fixtures": {
+    "cases": [
+      {
+        "id": "d3",
+        "input": {
+          "count": null,
+          "d": 3,
+          "draws": []
+        },
+        "op": "positions",
+        "rust": {
+          "value": [0, 1, 2, 3, 4, 5, 6, 7]
+        }
+      },
+      {
+        "id": "d32",
+        "input": {
+          "count": 5,
+          "d": 32,
+          "draws": ["c00000460000000380000001ffffffff", "0000000dffffffff8000000180000000"]
+        },
+        "op": "positions",
+        "rust": {
+          "value": [3, 2147483648, 2147483649, 3221225542, 4294967295]
+        }
+      },
+      {
+        "id": "d7",
+        "input": {
+          "count": 6,
+          "d": 7,
+          "draws": ["c00000460000000380000001ffffffff", "0000000dffffffff8000000180000000"]
+        },
+        "op": "positions",
+        "rust": {
+          "value": [0, 1, 3, 70, 127]
+        }
+      },
+      {
+        "id": "d4",
+        "input": {
+          "count": 7,
+          "d": 4,
+          "draws": ["c00000460000000380000001ffffffff", "0000000dffffffff8000000180000000"]
+        },
+        "op": "positions",
+        "rust": {
+          "value": [0, 1, 3, 6, 15]
+        }
+      },
+      {
+        "id": "d8",
+        "input": {
+          "count": 8,
+          "d": 8,
+          "draws": ["c00000460000000380000001ffffffff", "0000000dffffffff8000000180000000"]
+        },
+        "op": "positions",
+        "rust": {
+          "value": [0, 1, 3, 13, 70, 255]
+        }
+      },
+      {
+        "id": "1_16",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e",
+          "length": 16,
+          "offset": 7,
+          "suite": 1
+        },
+        "op": "hash",
+        "rust": {
+          "value": "1fc3a88e543a35dd810c1de70e722de89ddbf6da6a6638d3333ae8f2488e11ab"
+        }
+      },
+      {
+        "id": "1_64",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe",
+          "length": 64,
+          "offset": 7,
+          "suite": 1
+        },
+        "op": "hash",
+        "rust": {
+          "value": "5e396a978cf6a88c040cf596238fb7301058d138a1fb103f05760ac999df54b2"
+        }
+      },
+      {
+        "id": "1_135",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3",
+          "length": 135,
+          "offset": 7,
+          "suite": 1
+        },
+        "op": "hash",
+        "rust": {
+          "value": "77241a523d58bbcf4fd0a2d2977bed341202c2a7e48739d35515dd52efafbe03"
+        }
+      },
+      {
+        "id": "1_136",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3d6",
+          "length": 136,
+          "offset": 7,
+          "suite": 1
+        },
+        "op": "hash",
+        "rust": {
+          "value": "a79ddbe5182475c6e07547a4eab1d82e787d53107914c9943fac203c73f98616"
+        }
+      },
+      {
+        "id": "1_137",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3d6d9",
+          "length": 137,
+          "offset": 7,
+          "suite": 1
+        },
+        "op": "hash",
+        "rust": {
+          "value": "dab06faf243de93fdecb315e8509a8933ac027aa1b46019ca9442bbd089ec675"
+        }
+      },
+      {
+        "id": "1_512",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3d6d9dcdfe2e5e8ebeef1f4f7fafd000306090c0f1215181b1e2124272a2d303336393c3f4245484b4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2d5d8dbdee1e4e7eaedf0f3f6f9fcff0205080b0e1114171a1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3d6d9dcdfe2e5e8ebeef1f4f7fafd000306090c0f1215181b1e2124272a2d303336393c3f4245484b4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2d5d8dbdee1e4e7eaedf0f3f6f9fcff0205080b0e1114171a1d202326292c2f3235383b3e",
+          "length": 512,
+          "offset": 7,
+          "suite": 1
+        },
+        "op": "hash",
+        "rust": {
+          "value": "a008ee00f9c40809f3b2bfd617e2fa7c003739686d77329c836cc90062773ad3"
+        }
+      },
+      {
+        "id": "1_one",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [5],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": ["efb3e450456ec381be945356bfc5aefd387a2784983f29a0599584e7814eea26", "df9ebdcf664d7a1649f18ea1e81d384bd02be56d2f7af61d9d5d4b45789e6f83", "3aecb1f7ee964c5acf1517f4f2224d4304e28441b0688c090fb061e8364d5ff9"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "value": null
+        }
+      },
+      {
+        "id": "1_adjacent",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "a9acafb2b5b8bbbec1c4c7cacdd0d3d6d9dcdfe2e5e8ebeef1f4f7fafd000306",
+          "level": 2,
+          "positions": [2, 3],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": ["0ba3caf76b0114b70f678897025c47183d29375be6ac556e21b837697e7dfc1e", "f274a2b82b693c34d26a5ac6b62c007e383064b37756b6e5768cacef0b4433f0"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "value": null
+        }
+      },
+      {
+        "id": "1_all",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3d6d9dcdfe2e5e8ebeef1f4f7fafd000306090c0f1215181b1e2124272a2d303336393c3f4245484b4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6",
+          "level": 2,
+          "positions": [0, 1, 2, 3, 4, 5, 6, 7],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": [],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "value": null
+        }
+      },
+      {
+        "id": "1_scattered",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "494c4f5255585b5e6164676a6d707376d9dcdfe2e5e8ebeef1f4f7fafd000306393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [0, 3, 5],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": ["2b54cd6cb0ca8161b2001532aa8eb26ddced90aefe61b3478122233b8f51cf41", "707ee5394958dcf31276f5fcb9cf0db199b3fbf5643ea1bad17831a4cbf19f2d", "efb3e450456ec381be945356bfc5aefd387a2784983f29a0599584e7814eea26", "df9ebdcf664d7a1649f18ea1e81d384bd02be56d2f7af61d9d5d4b45789e6f83"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "value": null
+        }
+      },
+      {
+        "id": "1_empty",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "",
+          "level": 2,
+          "positions": [],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": [],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      },
+      {
+        "id": "1_repeated",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "a9acafb2b5b8bbbec1c4c7cacdd0d3d6a9acafb2b5b8bbbec1c4c7cacdd0d3d6",
+          "level": 2,
+          "positions": [2, 2],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": ["3c080f152e39b4c6f32e3faa9e0aac2a3d8dae875ecac6c8e70926b2df172759", "3c080f152e39b4c6f32e3faa9e0aac2a3d8dae875ecac6c8e70926b2df172759", "0ba3caf76b0114b70f678897025c47183d29375be6ac556e21b837697e7dfc1e", "0ba3caf76b0114b70f678897025c47183d29375be6ac556e21b837697e7dfc1e", "f274a2b82b693c34d26a5ac6b62c007e383064b37756b6e5768cacef0b4433f0", "f274a2b82b693c34d26a5ac6b62c007e383064b37756b6e5768cacef0b4433f0"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      },
+      {
+        "id": "1_unordered",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "d9dcdfe2e5e8ebeef1f4f7fafd000306a9acafb2b5b8bbbec1c4c7cacdd0d3d6",
+          "level": 2,
+          "positions": [3, 2],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": ["0ba3caf76b0114b70f678897025c47183d29375be6ac556e21b837697e7dfc1e", "f274a2b82b693c34d26a5ac6b62c007e383064b37756b6e5768cacef0b4433f0"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      },
+      {
+        "id": "1_outside",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "393c3f4245484b4e5154575a5d606366393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [5, 13],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": ["efb3e450456ec381be945356bfc5aefd387a2784983f29a0599584e7814eea26", "efb3e450456ec381be945356bfc5aefd387a2784983f29a0599584e7814eea26", "df9ebdcf664d7a1649f18ea1e81d384bd02be56d2f7af61d9d5d4b45789e6f83", "df9ebdcf664d7a1649f18ea1e81d384bd02be56d2f7af61d9d5d4b45789e6f83", "3aecb1f7ee964c5acf1517f4f2224d4304e28441b0688c090fb061e8364d5ff9", "3aecb1f7ee964c5acf1517f4f2224d4304e28441b0688c090fb061e8364d5ff9"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      },
+      {
+        "id": "1_width",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 32,
+          "leaves": "393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [5],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": ["efb3e450456ec381be945356bfc5aefd387a2784983f29a0599584e7814eea26", "df9ebdcf664d7a1649f18ea1e81d384bd02be56d2f7af61d9d5d4b45789e6f83", "3aecb1f7ee964c5acf1517f4f2224d4304e28441b0688c090fb061e8364d5ff9"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "actual": 16,
+          "error": "Shape",
+          "expected": 32,
+          "part": "Leaves"
+        }
+      },
+      {
+        "id": "1_count",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "393c3f4245484b4e5154575a5d606366393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [5],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": ["efb3e450456ec381be945356bfc5aefd387a2784983f29a0599584e7814eea26", "df9ebdcf664d7a1649f18ea1e81d384bd02be56d2f7af61d9d5d4b45789e6f83", "3aecb1f7ee964c5acf1517f4f2224d4304e28441b0688c090fb061e8364d5ff9"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "actual": 2,
+          "error": "CountMismatch",
+          "expected": 1,
+          "level": 2,
+          "part": "Leaves"
+        }
+      },
+      {
+        "id": "1_missing",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [5],
+          "root": "9ea01810a6c28521df922755d6c1c066d16e128abb09b24157040e2a543bd815",
+          "siblings": ["efb3e450456ec381be945356bfc5aefd387a2784983f29a0599584e7814eea26", "df9ebdcf664d7a1649f18ea1e81d384bd02be56d2f7af61d9d5d4b45789e6f83"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "actual": 2,
+          "error": "CountMismatch",
+          "expected": 3,
+          "level": 2,
+          "part": "Digests"
+        }
+      },
+      {
+        "id": "1_extra",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "494c4f5255585b5e6164676a6d707376d9dcdfe2e5e8ebeef1f4f7fafd000306393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [0, 3, 5],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": ["2b54cd6cb0ca8161b2001532aa8eb26ddced90aefe61b3478122233b8f51cf41", "707ee5394958dcf31276f5fcb9cf0db199b3fbf5643ea1bad17831a4cbf19f2d", "efb3e450456ec381be945356bfc5aefd387a2784983f29a0599584e7814eea26", "df9ebdcf664d7a1649f18ea1e81d384bd02be56d2f7af61d9d5d4b45789e6f83", "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "actual": 5,
+          "error": "CountMismatch",
+          "expected": 4,
+          "level": 2,
+          "part": "Digests"
+        }
+      },
+      {
+        "id": "1_altered",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "494c4f5255585b5e6164676a6d707376d9dcdfe2e5e8ebeef1f4f7fafd000306393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [0, 3, 5],
+          "root": "8335bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": ["2a54cd6cb0ca8161b2001532aa8eb26ddced90aefe61b3478122233b8f51cf41", "707ee5394958dcf31276f5fcb9cf0db199b3fbf5643ea1bad17831a4cbf19f2d", "efb3e450456ec381be945356bfc5aefd387a2784983f29a0599584e7814eea26", "df9ebdcf664d7a1649f18ea1e81d384bd02be56d2f7af61d9d5d4b45789e6f83"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      },
+      {
+        "id": "1_root",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "494c4f5255585b5e6164676a6d707376d9dcdfe2e5e8ebeef1f4f7fafd000306393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [0, 3, 5],
+          "root": "8235bbe4514f0cd48f43c0500a1d630d3bffe73ce99a5c9638b0ec2a10c54f3b",
+          "siblings": ["2b54cd6cb0ca8161b2001532aa8eb26ddced90aefe61b3478122233b8f51cf41", "707ee5394958dcf31276f5fcb9cf0db199b3fbf5643ea1bad17831a4cbf19f2d", "efb3e450456ec381be945356bfc5aefd387a2784983f29a0599584e7814eea26", "df9ebdcf664d7a1649f18ea1e81d384bd02be56d2f7af61d9d5d4b45789e6f83"],
+          "suite": 1,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      },
+      {
+        "id": "2_16",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e",
+          "length": 16,
+          "offset": 7,
+          "suite": 2
+        },
+        "op": "hash",
+        "rust": {
+          "value": "70f1c204cf48130574e48c1769dc4c51cb1eaa6215c6ec1756f5077d845e3f65"
+        }
+      },
+      {
+        "id": "2_64",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe",
+          "length": 64,
+          "offset": 7,
+          "suite": 2
+        },
+        "op": "hash",
+        "rust": {
+          "value": "e23f3e41e64f67653d368c8a8187fc7feb5baa7593474c964d6b4fd1c558eebc"
+        }
+      },
+      {
+        "id": "2_135",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3",
+          "length": 135,
+          "offset": 7,
+          "suite": 2
+        },
+        "op": "hash",
+        "rust": {
+          "value": "32c4db860975b17f8650b7479ad510876e0d40899ca8d783d7fcbacd7d24f62b"
+        }
+      },
+      {
+        "id": "2_136",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3d6",
+          "length": 136,
+          "offset": 7,
+          "suite": 2
+        },
+        "op": "hash",
+        "rust": {
+          "value": "aa447c032ada0fd7ff5f94123c61c0e37773365a73b693065678f61bd970a096"
+        }
+      },
+      {
+        "id": "2_137",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3d6d9",
+          "length": 137,
+          "offset": 7,
+          "suite": 2
+        },
+        "op": "hash",
+        "rust": {
+          "value": "393a2e1b220333ee320c54b798c8a9fdba9ca9ed73d6a65540018424ba35885e"
+        }
+      },
+      {
+        "id": "2_512",
+        "input": {
+          "bytes": "1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3d6d9dcdfe2e5e8ebeef1f4f7fafd000306090c0f1215181b1e2124272a2d303336393c3f4245484b4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2d5d8dbdee1e4e7eaedf0f3f6f9fcff0205080b0e1114171a1d202326292c2f3235383b3e4144474a4d505356595c5f6265686b6e7174777a7d808386898c8f9295989b9ea1a4a7aaadb0b3b6b9bcbfc2c5c8cbced1d4d7dadde0e3e6e9eceff2f5f8fbfe0104070a0d101316191c1f2225282b2e3134373a3d404346494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3d6d9dcdfe2e5e8ebeef1f4f7fafd000306090c0f1215181b1e2124272a2d303336393c3f4245484b4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6c9cccfd2d5d8dbdee1e4e7eaedf0f3f6f9fcff0205080b0e1114171a1d202326292c2f3235383b3e",
+          "length": 512,
+          "offset": 7,
+          "suite": 2
+        },
+        "op": "hash",
+        "rust": {
+          "value": "3101fb6858ddb0f26d1f724c5da6970979c00e14c713b4ba1e698007cceeecbd"
+        }
+      },
+      {
+        "id": "2_one",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [5],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": ["919cf3e879f7641ba64c238c61c306a18fdf21646444c831772a59ad46bf7089", "ff93c94b9f1df467cddd22f818043d1ee3839c89d06d5035e1d239062015e686", "8e01c52f8d9492ef2d174655f2f6e222c79f058508169989c1115030019b07ad"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "value": null
+        }
+      },
+      {
+        "id": "2_adjacent",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "a9acafb2b5b8bbbec1c4c7cacdd0d3d6d9dcdfe2e5e8ebeef1f4f7fafd000306",
+          "level": 2,
+          "positions": [2, 3],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": ["aeffc37456d0d4f5a7372a8c4ae8b0abf649a28039ddad1c4e2a44c53a16d586", "30fd9535df630db38972a4538d34b074a9f8bf5c3119a61da68810fc573c6346"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "value": null
+        }
+      },
+      {
+        "id": "2_all",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "494c4f5255585b5e6164676a6d707376797c7f8285888b8e9194979a9da0a3a6a9acafb2b5b8bbbec1c4c7cacdd0d3d6d9dcdfe2e5e8ebeef1f4f7fafd000306090c0f1215181b1e2124272a2d303336393c3f4245484b4e5154575a5d606366696c6f7275787b7e8184878a8d909396999c9fa2a5a8abaeb1b4b7babdc0c3c6",
+          "level": 2,
+          "positions": [0, 1, 2, 3, 4, 5, 6, 7],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": [],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "value": null
+        }
+      },
+      {
+        "id": "2_scattered",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "494c4f5255585b5e6164676a6d707376d9dcdfe2e5e8ebeef1f4f7fafd000306393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [0, 3, 5],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": ["36d93561187726ae3a50453cf4d756f9e3032e44806f78b770562d62a657bb2d", "9ccf12dd373c27eb8cf0f1b98e4792e00ef6b16ac872853367107f01414f77a8", "919cf3e879f7641ba64c238c61c306a18fdf21646444c831772a59ad46bf7089", "ff93c94b9f1df467cddd22f818043d1ee3839c89d06d5035e1d239062015e686"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "value": null
+        }
+      },
+      {
+        "id": "2_empty",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "",
+          "level": 2,
+          "positions": [],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": [],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      },
+      {
+        "id": "2_repeated",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "a9acafb2b5b8bbbec1c4c7cacdd0d3d6a9acafb2b5b8bbbec1c4c7cacdd0d3d6",
+          "level": 2,
+          "positions": [2, 2],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": ["2267847580bf52cea3acab2b1299ae53f4e86873e67f5400d93c2d8751b741a9", "2267847580bf52cea3acab2b1299ae53f4e86873e67f5400d93c2d8751b741a9", "aeffc37456d0d4f5a7372a8c4ae8b0abf649a28039ddad1c4e2a44c53a16d586", "aeffc37456d0d4f5a7372a8c4ae8b0abf649a28039ddad1c4e2a44c53a16d586", "30fd9535df630db38972a4538d34b074a9f8bf5c3119a61da68810fc573c6346", "30fd9535df630db38972a4538d34b074a9f8bf5c3119a61da68810fc573c6346"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      },
+      {
+        "id": "2_unordered",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "d9dcdfe2e5e8ebeef1f4f7fafd000306a9acafb2b5b8bbbec1c4c7cacdd0d3d6",
+          "level": 2,
+          "positions": [3, 2],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": ["aeffc37456d0d4f5a7372a8c4ae8b0abf649a28039ddad1c4e2a44c53a16d586", "30fd9535df630db38972a4538d34b074a9f8bf5c3119a61da68810fc573c6346"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      },
+      {
+        "id": "2_outside",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "393c3f4245484b4e5154575a5d606366393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [5, 13],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": ["919cf3e879f7641ba64c238c61c306a18fdf21646444c831772a59ad46bf7089", "919cf3e879f7641ba64c238c61c306a18fdf21646444c831772a59ad46bf7089", "ff93c94b9f1df467cddd22f818043d1ee3839c89d06d5035e1d239062015e686", "ff93c94b9f1df467cddd22f818043d1ee3839c89d06d5035e1d239062015e686", "8e01c52f8d9492ef2d174655f2f6e222c79f058508169989c1115030019b07ad", "8e01c52f8d9492ef2d174655f2f6e222c79f058508169989c1115030019b07ad"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      },
+      {
+        "id": "2_width",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 32,
+          "leaves": "393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [5],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": ["919cf3e879f7641ba64c238c61c306a18fdf21646444c831772a59ad46bf7089", "ff93c94b9f1df467cddd22f818043d1ee3839c89d06d5035e1d239062015e686", "8e01c52f8d9492ef2d174655f2f6e222c79f058508169989c1115030019b07ad"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "actual": 16,
+          "error": "Shape",
+          "expected": 32,
+          "part": "Leaves"
+        }
+      },
+      {
+        "id": "2_count",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "393c3f4245484b4e5154575a5d606366393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [5],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": ["919cf3e879f7641ba64c238c61c306a18fdf21646444c831772a59ad46bf7089", "ff93c94b9f1df467cddd22f818043d1ee3839c89d06d5035e1d239062015e686", "8e01c52f8d9492ef2d174655f2f6e222c79f058508169989c1115030019b07ad"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "actual": 2,
+          "error": "CountMismatch",
+          "expected": 1,
+          "level": 2,
+          "part": "Leaves"
+        }
+      },
+      {
+        "id": "2_missing",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [5],
+          "root": "8556f6e47696908fae45c8a39033f9d330c03af09cc6ef79acdc6758710b0c39",
+          "siblings": ["919cf3e879f7641ba64c238c61c306a18fdf21646444c831772a59ad46bf7089", "ff93c94b9f1df467cddd22f818043d1ee3839c89d06d5035e1d239062015e686"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "actual": 2,
+          "error": "CountMismatch",
+          "expected": 3,
+          "level": 2,
+          "part": "Digests"
+        }
+      },
+      {
+        "id": "2_extra",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "494c4f5255585b5e6164676a6d707376d9dcdfe2e5e8ebeef1f4f7fafd000306393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [0, 3, 5],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": ["36d93561187726ae3a50453cf4d756f9e3032e44806f78b770562d62a657bb2d", "9ccf12dd373c27eb8cf0f1b98e4792e00ef6b16ac872853367107f01414f77a8", "919cf3e879f7641ba64c238c61c306a18fdf21646444c831772a59ad46bf7089", "ff93c94b9f1df467cddd22f818043d1ee3839c89d06d5035e1d239062015e686", "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "actual": 5,
+          "error": "CountMismatch",
+          "expected": 4,
+          "level": 2,
+          "part": "Digests"
+        }
+      },
+      {
+        "id": "2_altered",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "494c4f5255585b5e6164676a6d707376d9dcdfe2e5e8ebeef1f4f7fafd000306393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [0, 3, 5],
+          "root": "f800009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": ["37d93561187726ae3a50453cf4d756f9e3032e44806f78b770562d62a657bb2d", "9ccf12dd373c27eb8cf0f1b98e4792e00ef6b16ac872853367107f01414f77a8", "919cf3e879f7641ba64c238c61c306a18fdf21646444c831772a59ad46bf7089", "ff93c94b9f1df467cddd22f818043d1ee3839c89d06d5035e1d239062015e686"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      },
+      {
+        "id": "2_root",
+        "input": {
+          "depth": 3,
+          "leaf_bytes": 16,
+          "leaves": "494c4f5255585b5e6164676a6d707376d9dcdfe2e5e8ebeef1f4f7fafd000306393c3f4245484b4e5154575a5d606366",
+          "level": 2,
+          "positions": [0, 3, 5],
+          "root": "f900009dadf5db20e94d71e7b8dde8a2641ac3670802591930656310ed25bfe2",
+          "siblings": ["36d93561187726ae3a50453cf4d756f9e3032e44806f78b770562d62a657bb2d", "9ccf12dd373c27eb8cf0f1b98e4792e00ef6b16ac872853367107f01414f77a8", "919cf3e879f7641ba64c238c61c306a18fdf21646444c831772a59ad46bf7089", "ff93c94b9f1df467cddd22f818043d1ee3839c89d06d5035e1d239062015e686"],
+          "suite": 2,
+          "width": 16
+        },
+        "op": "multiproof",
+        "rust": {
+          "error": "MerkleAuthentication",
+          "level": 2
+        }
+      }
+    ],
+    "epoch": 1,
+    "schema": 1,
+    "seed": 1464355154
+  },
+  "generator": "bjq-fixtures 0.1.0 (BinaryJoltQed/scripts/fixtures); regenerate, do not edit",
+  "provenance": {
+    "values_sha256": "96a9077a1a0c8ec527bbc497407cef131dd6102d8b145c6ce389cd7676f86612"
+  }
+}

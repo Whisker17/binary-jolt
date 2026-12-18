@@ -1,0 +1,26 @@
+--- a/examples/sha3-chain/guest/Cargo.toml
++++ b/examples/sha3-chain/guest/Cargo.toml
+@@ -10,6 +10,7 @@
+ [dependencies]
+ jolt = { package = "jolt-sdk", path = "../../../jolt-sdk" }
+ jolt-inlines-keccak256.workspace = true
++sha3 = { version = "=0.12.0", default-features = false }
+ 
+ [lib]
+ test = false
+--- a/examples/sha3-chain/guest/src/lib.rs
++++ b/examples/sha3-chain/guest/src/lib.rs
+@@ -1,10 +1,12 @@
+ #![cfg_attr(feature = "guest", no_std)]
+ 
++use sha3::{Digest, Keccak256};
++
+ #[jolt::provable(heap_size = 32768, max_trace_length = 4194304)]
+ fn sha3_chain(input: [u8; 32], num_iters: u32) -> [u8; 32] {
+     let mut hash = input;
+     for _ in 0..num_iters {
+-        hash = jolt_inlines_keccak256::Keccak256::digest(&hash);
++        hash = Keccak256::digest(hash).into();
+     }
+     hash
+ }

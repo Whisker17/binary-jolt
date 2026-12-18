@@ -1,0 +1,131 @@
+name: Binary Jolt ledger
+
+on:
+  schedule:
+    - cron: "53 6 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/binary-jolt-ledger.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - "scripts/binary_jolt_johnson_schedules.json"
+      - "crates/binary-jolt-planner/Cargo.toml"
+      - "crates/binary-jolt-planner/src/**"
+      - "!crates/binary-jolt-planner/src/bin/**"
+      - "!crates/binary-jolt-planner/src/catalogue/**"
+      - "crates/binary-jolt-planner/src/bin/gen_whir_schedules.rs"
+      - "crates/binary-jolt-arith/Cargo.toml"
+      - "crates/binary-jolt-arith/src/**"
+      - "!crates/binary-jolt-arith/src/**/tests.rs"
+      - "!crates/binary-jolt-arith/src/**/tests/**"
+      - "!crates/binary-jolt-arith/src/cycle_tests.rs"
+      - "!crates/binary-jolt-arith/src/cycle_tests/**"
+      - "crates/binary-jolt-keccak/src/nonce.rs"
+      - "crates/binary-jolt-verifier/src/grinding.rs"
+      - "crates/binary-jolt-verifier/src/grinding/**"
+      - "crates/binary-jolt-verifier/src/whir/**"
+      - "!crates/binary-jolt-verifier/src/whir/**/tests.rs"
+      - "!crates/binary-jolt-verifier/src/whir/test_utils.rs"
+
+permissions:
+  contents: read
+
+jobs:
+  ledger:
+    if: github.event_name != 'pull_request'
+    name: Check binary Jolt grinding ledger
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the grinding cost model and committed-program counts
+        run: |
+          python3 -B scripts/binary_jolt_grinding_ledger.py --check
+          python3 -B scripts/binary_jolt_configuration_counts.py
+          python3 -B scripts/binary_jolt_misaligned_capture.py --check
+          python3 -B scripts/binary_jolt_misaligned_options.py --check
+          python3 -B scripts/binary_jolt_transcript_counts.py --check
+  # Certifies the Johnson opening tables and bounds, anchored against independent paper
+  # witnesses so the certificate does not only check itself.
+  johnson-tables:
+    name: Certify Johnson manifest, tables, committed openings and families
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+        with:
+          cache: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: binary-jolt-planner
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Run planner paper-anchor, composition-fixture and family unit tests
+        run: >-
+          cargo nextest run --locked --release -p binary-jolt-planner --lib --no-tests=fail
+          -E 'test(/^bounds::tests::/) | test(=report::tests::one_set_composes_alone) | test(/^families::tests::/)'
+      - name: Certify the Johnson manifest, tables, committed openings, composition and families
+        run: cargo run --locked --release -p binary-jolt-planner --bin gen_whir_schedules -- --check --join --compose --families
+  # The policy regenerates every phase row; it runs apart from the fast checks.
+  transcript-policy:
+    if: github.event_name != 'pull_request'
+    name: Check binary Jolt transcript policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Regenerate the transcript policy and compare digests
+        run: python3 -B scripts/binary_jolt_transcript_policy.py --check
+  # Expensive regeneration modules run in dedicated shards.
+  script-tests:
+    if: github.event_name != 'pull_request'
+    name: Test binary Jolt scripts (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [approved-design, committed-program-levels, rest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install nextest
+        if: matrix.shard == 'rest'
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        with:
+          tool: nextest
+      - name: Run the script unit tests
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          heavy="test_binary_jolt_approved_design test_binary_jolt_committed_program_levels"
+          case "$SHARD" in
+            approved-design) modules=test_binary_jolt_approved_design ;;
+            committed-program-levels) modules=test_binary_jolt_committed_program_levels ;;
+            rest)
+              modules=""
+              for f in scripts/tests/test_*.py; do
+                m=$(basename "$f" .py)
+                case "$m" in test_ai_merge_gate|test_benchmark_*|test_e2e_*) continue ;; esac
+                case " $heavy " in *" $m "*) ;; *) modules="$modules $m" ;; esac
+              done
+              ;;
+          esac
+          read -r -a test_modules <<< "$modules"
+          PYTHONPATH=scripts/tests python3 -B -m unittest "${test_modules[@]}"

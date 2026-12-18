@@ -1,0 +1,12 @@
+[package]
+name = "binary-jolt-xbigint"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "The Xbigint flavour catalogue: prime slots, operations, ports and instruction words"
+repository = "https://github.com/a16z/jolt"
+keywords = ["SNARK", "zkvm", "risc-v"]
+categories = ["cryptography", "no-std"]
+
+[lints]
+workspace = true

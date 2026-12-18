@@ -1,0 +1,18 @@
+[package]
+name = "bjq-citation-items"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Prints the named items of Rust files with their line spans, for check_citations.py."
+
+[workspace]
+
+[dependencies]
+proc-macro2 = { version = "1.0.79", default-features = false, features = [
+  "span-locations",
+] }
+syn = { version = "3", default-features = false, features = [
+  "full",
+  "parsing",
+  "printing",
+] }

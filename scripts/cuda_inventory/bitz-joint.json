@@ -1,0 +1,5 @@
+{
+  "cuda": [
+    ["binary-jolt-cuda", "backend::bitz::tree::tick_tests::resident_tests::persistent_command_image_survives_intervening_scratch_writes_on_warm_replay"]
+  ]
+}

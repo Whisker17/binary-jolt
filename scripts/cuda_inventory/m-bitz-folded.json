@@ -1,0 +1,18 @@
+{
+  "bounded-cuda": [
+    ["binary-jolt-cuda", "bitz::aux_reduce::folded::tests::folded_auxiliary_reduction_matches_cpu"],
+    ["binary-jolt-cuda", "bitz::tree::folded::tests::folded_leaf_stripes_match_cpu_with_separate_second_bank"],
+    ["binary-jolt-cuda", "device::whir::tests::auxiliary::device_concurrent_folded_auxiliary_and_trace_match_cpu"]
+  ],
+  "bounded-cuda-memcheck-racecheck-initcheck": [
+    ["binary-jolt-cuda", "backend::bitz::tests::device_m_bitz_session_matches_cpu_public_sanitizer"],
+    ["binary-jolt-cuda", "backend::bitz::tests::device_m_bitz_session_matches_cpu_committed_sanitizer"]
+  ],
+  "cuda": [
+    ["binary-jolt-cuda", "backend::bitz::tests::device_m_bitz_session_matches_cpu_public"],
+    ["binary-jolt-cuda", "backend::bitz::tests::device_m_bitz_session_matches_cpu_committed"]
+  ],
+  "bounded-cuda-synccheck": [
+    ["binary-jolt-cuda", "backend::bitz::tests::device_m_bitz_session_synccheck"]
+  ]
+}

@@ -1,0 +1,21 @@
+name: Set up quick lints
+description: Install the tools for Quick lints
+runs:
+  using: composite
+  steps:
+    - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
+      with:
+        components: rustfmt
+        cache: false
+    - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
+      with:
+        tool: taplo-cli,cargo-machete,nextest
+        fallback: none
+    - name: Install ripgrep
+      shell: bash
+      run: |
+        curl -fsSL https://github.com/BurntSushi/ripgrep/releases/download/15.1.0/ripgrep-15.1.0-x86_64-unknown-linux-musl.tar.gz -o "$RUNNER_TEMP/ripgrep.tar.gz"
+        echo "1c9297be4a084eea7ecaedf93eb03d058d6faae29bbc57ecdaf5063921491599  $RUNNER_TEMP/ripgrep.tar.gz" | sha256sum -c -
+        mkdir "$RUNNER_TEMP/ripgrep-bin"
+        tar -xzf "$RUNNER_TEMP/ripgrep.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/ripgrep-bin" ripgrep-15.1.0-x86_64-unknown-linux-musl/rg
+        echo "$RUNNER_TEMP/ripgrep-bin" >> "$GITHUB_PATH"

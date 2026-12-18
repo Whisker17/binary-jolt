@@ -1,0 +1,38 @@
+# Exports the public release tree, runs the release checks in it and scans the shipped files for
+# internal residue. The job only reports: it emits warnings and never fails the pull request.
+name: Release check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-check:
+    name: Release check (warnings only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # The commit-hash rule looks words up in the repository's history.
+          persist-credentials: false
+      - name: Check the exported tree
+        shell: bash # Adds pipefail, so a failure before `tee` counts.
+        run: |
+          if ! python3 -B scripts/release/release.py check | tee release-check.txt; then
+            echo "::warning title=Release check::A release check fails in the exported tree."
+          fi
+          { echo '### Release check'; echo '```'; cat release-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Scan for internal residue
+        shell: bash
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -B scripts/release/release.py residue | tee residue.txt
+          if grep -qE '^[a-z-]+: [1-9]' residue.txt; then
+            echo "::warning title=Release residue::Shipped files still contain internal residue."
+          fi
+          { echo '### Release residue'; echo '```'; cat residue.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,132 @@
+{
+  "counts": {
+    "MUL": 131072,
+    "MULHU": 26214,
+    "DIVU": 26214,
+    "DIV": 26214,
+    "REM": 26214,
+    "MULW": 26214,
+    "secp256k1_mul": 2621,
+    "secp256k1_inv": 2621,
+    "secp256k1_scalar_mul": 2621,
+    "secp256k1_scalar_inv": 2621,
+    "p256_mul": 2621,
+    "p256_inv": 2621,
+    "p256_scalar_mul": 2621,
+    "p256_scalar_inv": 2621,
+    "bn254_mul": 2621,
+    "bn254_inv": 2621
+  },
+  "log_t": 22,
+  "log_n": 27,
+  "defect": 513,
+  "levels": [
+    {
+      "n": 27,
+      "r": 12,
+      "C": 32768
+    },
+    {
+      "n": 22,
+      "r": 9,
+      "C": 8192
+    },
+    {
+      "n": 20,
+      "r": 9,
+      "C": 2048
+    },
+    {
+      "n": 18,
+      "r": 9,
+      "C": 512
+    },
+    {
+      "n": 16,
+      "r": 9,
+      "C": 128
+    },
+    {
+      "n": 14,
+      "r": 9,
+      "C": 32
+    }
+  ],
+  "r_max": 12,
+  "prime": {
+    "branch": "sampled",
+    "eighths": 2,
+    "low": "20769187434139310514121985316880384",
+    "high": "83076749736557242056487941267521536",
+    "projection_bits": 21
+  },
+  "aux": {
+    "tables": [
+      {
+        "offset": 0,
+        "log_bits": 22
+      },
+      {
+        "offset": 4194304,
+        "log_bits": 20
+      },
+      {
+        "offset": 5242880,
+        "log_bits": 18
+      },
+      {
+        "offset": 5505024,
+        "log_bits": 16
+      },
+      {
+        "offset": 5570560,
+        "log_bits": 14
+      }
+    ],
+    "capacity_log": 23,
+    "live_bits": 5586944,
+    "rate_log": 4
+  },
+  "fq_sites": {
+    "joint": {
+      "coefficient": 20,
+      "count": 1,
+      "low_bits": 19,
+      "high_minus_one_bits": 17
+    },
+    "outer": {
+      "coefficient": 2,
+      "count": 19,
+      "low_bits": 15,
+      "high_minus_one_bits": 14
+    },
+    "lambda": {
+      "coefficient": 1,
+      "count": 1,
+      "low_bits": 14,
+      "high_minus_one_bits": 13
+    },
+    "inner": {
+      "coefficient": 2,
+      "count": 27,
+      "low_bits": 15,
+      "high_minus_one_bits": 14
+    }
+  },
+  "late": {
+    "placement": "joint_late",
+    "rounds": 27,
+    "elements": 105,
+    "comparison": [
+      15,
+      6
+    ],
+    "decoder": [
+      15,
+      6
+    ]
+  },
+  "exponent_h_values": 616,
+  "fq_multiplications": 1784,
+  "work": 130804
+}

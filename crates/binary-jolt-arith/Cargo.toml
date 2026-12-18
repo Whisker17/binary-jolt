@@ -1,0 +1,30 @@
+[package]
+name = "binary-jolt-arith"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Bit-level constraint system for RV64I over the binary field"
+
+[lints]
+workspace = true
+
+[features]
+allocative = ["dep:allocative"]
+test-utils = []
+
+[dependencies]
+allocative = { workspace = true, optional = true }
+binary-jolt-isa = { workspace = true, features = ["serialization"] }
+jolt-field = { workspace = true, features = ["binary"] }
+jolt-riscv = { workspace = true }
+num-bigint = { workspace = true }
+thiserror.workspace = true
+
+[dev-dependencies]
+binary-jolt-isa = { workspace = true, features = ["image"] }
+jolt-program = { workspace = true, features = ["image"] }
+rand = { workspace = true, features = ["std"] }
+rand_chacha.workspace = true
+serde_json = { workspace = true, features = ["std"] }
+proptest = { workspace = true }
+tracer = { workspace = true, features = ["std"] }

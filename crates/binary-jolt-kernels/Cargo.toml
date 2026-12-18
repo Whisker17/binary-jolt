@@ -1,0 +1,58 @@
+[package]
+name = "binary-jolt-kernels"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "Packed-bit sum-check kernels over a binary field"
+autotests = false
+
+[lints]
+workspace = true
+
+[features]
+binary-mul-count = ["jolt-field/binary-mul-count"]
+default = []
+trace-timing = []
+allocative = [
+  "dep:allocative",
+  "binary-jolt-arith/allocative",
+  "jolt-field/allocative",
+]
+test-utils = [
+  "dep:rand_chacha",
+  "binary-jolt-transcript/test-utils",
+  "binary-jolt-transcript/transcript-keccak",
+]
+
+[dependencies]
+allocative = { workspace = true, optional = true }
+jolt-field = { workspace = true, features = ["binary"] }
+jolt-poly.workspace = true
+binary-jolt-arith.workspace = true
+jolt-sumcheck.workspace = true
+jolt-transcript.workspace = true
+jolt-kernels.workspace = true
+jolt-kernel-algorithms = { workspace = true, features = ["parallel"] }
+jolt-utils = { workspace = true }
+rayon.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+rand_chacha = { workspace = true, optional = true }
+binary-jolt-transcript = { workspace = true, features = ["sumcheck"] }
+
+[dev-dependencies]
+binary-jolt-arith = { workspace = true, features = ["test-utils"] }
+jolt-program = { workspace = true, features = ["image"] }
+jolt-riscv.workspace = true
+jolt-transcript = { workspace = true, features = [
+  "binary",
+  "transcript-keccak",
+  "prover-entropy",
+] }
+tracing = { workspace = true, features = ["std"] }
+tracing-subscriber.workspace = true
+
+[[test]]
+name = "kernels"
+path = "tests/main.rs"
+required-features = ["test-utils"]

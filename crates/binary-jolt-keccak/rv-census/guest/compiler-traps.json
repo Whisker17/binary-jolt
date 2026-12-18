@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "rust_toolchain": "1.95",
+  "target": "rv64im-census",
+  "guest_source_revision": "67fddb6ce36e1c00754a06e2a29d72938f4b36a8",
+  "elf_sha256": "2fc29f0fac78c69550e5b3b805a73eb10a1406302f4472733701a208b1fb8d9c",
+  "omitted_word": "0xc0001073",
+  "scope": "Frozen complete/native census guest; compiler UNIMP traps from abort and unreachable paths. Reaching any omitted slot fails source execution.",
+  "sites": [
+    {
+      "address": 2147708920,
+      "symbol": "binary_jolt_verifier::stages::memory::read::verify::verify_hosting_with::<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<jolt_transcript::lane::LaneKeccak>, binary_jolt_verifier::stages::hosted::JoinedHosts<alloc::vec::Vec<binary_jolt_verifier::stages::family::core::tree::TreeMember>, alloc::vec::Vec<binary_jolt_verifier::stages::link::keccak::record::KeccakRecordMember>>, binary_jolt_verifier::grinding::vector::VectorVerifier, binary_jolt_verifier::verifier::verify_inner<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<jolt_transcript::lane::LaneKeccak>, binary_jolt_verifier::grinding::vector::VectorVerifier>::{closure#13}>"
+    },
+    {
+      "address": 2147760720,
+      "symbol": "binary_jolt_verifier::stages::memory::bytecode::verify::finish::<binary_jolt_verifier::whir::verify::WhirBits>"
+    },
+    {
+      "address": 2147779228,
+      "symbol": "binary_jolt_verifier::stages::reduce::cycles::verify::verify_hosting::<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<jolt_transcript::lane::LaneKeccak>, binary_jolt_verifier::verifier::verify_inner<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<jolt_transcript::lane::LaneKeccak>, binary_jolt_verifier::grinding::vector::VectorVerifier>::{closure#24}>"
+    },
+    {
+      "address": 2147788824,
+      "symbol": "binary_jolt_verifier::stages::router::slots::verify::from_upstream::<binary_jolt_verifier::whir::verify::WhirBits>"
+    },
+    {
+      "address": 2147805116,
+      "symbol": "binary_jolt_verifier::stages::router::cycles::verify::from_upstream::<binary_jolt_verifier::whir::verify::WhirBits>"
+    },
+    {
+      "address": 2147854880,
+      "symbol": "core::slice::sort::stable::quicksort::quicksort::<binary_jolt_verifier::ids::OpeningId, <binary_jolt_verifier::ids::OpeningId as core::cmp::PartialOrd>::lt>"
+    },
+    {
+      "address": 2147856952,
+      "symbol": "core::slice::sort::unstable::quicksort::quicksort::<binary_jolt_verifier::ids::OpeningId, <binary_jolt_verifier::ids::OpeningId as core::cmp::PartialOrd>::lt>"
+    },
+    {
+      "address": 2148116468,
+      "symbol": "<rayon_core::job::StackJob<rayon_core::latch::SpinLatch, <rayon_core::registry::Registry>::in_worker_cross<rayon_core::join::join_context<rayon::iter::plumbing::bridge_producer_consumer::helper<rayon::iter::zip::ZipProducer<rayon::slice::chunks::ChunksProducer<[u64; 4]>, rayon::slice::chunks::ChunksProducer<jolt_field::binary::f128::F128>>, rayon::iter::map::MapConsumer<rayon::iter::reduce::ReduceConsumer<binary_jolt_verifier::public::bytecode::packed_columns<jolt_field::binary::f128::F128>::{closure#1}, binary_jolt_verifier::public::bytecode::packed_columns<jolt_field::binary::f128::F128>::{closure#4}>, binary_jolt_verifier::public::bytecode::packed_columns<jolt_field::binary::f128::F128>::{closure#3}>>::{closure#0}, rayon::iter::plumbing::bridge_producer_consumer::helper<rayon::iter::zip::ZipProducer<rayon::slice::chunks::ChunksProducer<[u64; 4]>, rayon::slice::chunks::ChunksProducer<jolt_field::binary::f128::F128>>, rayon::iter::map::MapConsumer<rayon::iter::reduce::ReduceConsumer<binary_jolt_verifier::public::bytecode::packed_columns<jolt_field::binary::f128::F128>::{closure#1}, binary_jolt_verifier::public::bytecode::packed_columns<jolt_field::binary::f128::F128>::{closure#4}>, binary_jolt_verifier::public::bytecode::packed_columns<jolt_field::binary::f128::F128>::{closure#3}>>::{closure#1}, [jolt_field::binary::f128::F128; 256], [jolt_field::binary::f128::F128; 256]>::{closure#0}, ([jolt_field::binary::f128::F128; 256], [jolt_field::binary::f128::F128; 256])>::{closure#0}, ([jolt_field::binary::f128::F128; 256], [jolt_field::binary::f128::F128; 256])> as rayon_core::job::Job>::execute"
+    },
+    {
+      "address": 2148117320,
+      "symbol": "<rayon_core::job::StackJob<rayon_core::latch::SpinLatch, rayon_core::join::join_context::call_b<[jolt_field::binary::f128::F128; 256], rayon::iter::plumbing::bridge_producer_consumer::helper<rayon::iter::zip::ZipProducer<rayon::slice::chunks::ChunksProducer<[u64; 4]>, rayon::slice::chunks::ChunksProducer<jolt_field::binary::f128::F128>>, rayon::iter::map::MapConsumer<rayon::iter::reduce::ReduceConsumer<binary_jolt_verifier::public::bytecode::packed_columns<jolt_field::binary::f128::F128>::{closure#1}, binary_jolt_verifier::public::bytecode::packed_columns<jolt_field::binary::f128::F128>::{closure#4}>, binary_jolt_verifier::public::bytecode::packed_columns<jolt_field::binary::f128::F128>::{closure#3}>>::{closure#1}>::{closure#0}, [jolt_field::binary::f128::F128; 256]> as rayon_core::job::Job>::execute"
+    },
+    {
+      "address": 2148351780,
+      "symbol": "core::slice::sort::stable::quicksort::quicksort::<(binary_jolt_arith::family::owner::View, usize), <[(binary_jolt_arith::family::owner::View, usize)]>::sort_by_key<core::cmp::Reverse<usize>, <binary_jolt_arith::family::owner::Owner>::new::{closure#4}>::{closure#0}>"
+    },
+    {
+      "address": 2148358540,
+      "symbol": "core::slice::sort::stable::quicksort::quicksort::<usize, <[usize]>::sort_by_key<core::cmp::Reverse<core::option::Option<u32>>, <binary_jolt_arith::family::segments::Placement>::new::{closure#1}>::{closure#0}>"
+    },
+    {
+      "address": 2148364992,
+      "symbol": "core::slice::sort::stable::quicksort::quicksort::<u32, <[u32]>::sort_by_key<core::cmp::Reverse<u32>, <binary_jolt_arith::family::owner::Baseline>::aux::{closure#1}>::{closure#0}>"
+    },
+    {
+      "address": 2148371672,
+      "symbol": "core::slice::sort::unstable::quicksort::quicksort::<(usize, binary_jolt_arith::bytecode::BytecodeRow), <[(usize, binary_jolt_arith::bytecode::BytecodeRow)]>::sort_unstable_by_key<(u64, usize), <binary_jolt_arith::bytecode::Bytecode>::place::{closure#0}>::{closure#0}>"
+    },
+    {
+      "address": 2148375240,
+      "symbol": "core::slice::sort::unstable::quicksort::quicksort::<(usize, u8), <[(usize, u8)]>::sort_unstable_by_key<usize, <binary_jolt_arith::bytecode::Bytecode>::place::{closure#5}>::{closure#0}>"
+    },
+    {
+      "address": 2148380016,
+      "symbol": "core::slice::sort::unstable::quicksort::quicksort::<(u64, alloc::vec::Vec<binary_jolt_arith::bytecode::BytecodeRow>), <[(u64, alloc::vec::Vec<binary_jolt_arith::bytecode::BytecodeRow>)]>::sort_unstable_by_key<u64, <binary_jolt_arith::bytecode::Bytecode>::place::{closure#3}>::{closure#0}>"
+    },
+    {
+      "address": 2148496104,
+      "symbol": "core::slice::sort::stable::quicksort::quicksort::<(u16, alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>), <[(u16, alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>)]>::sort_by_key<u16, <binary_jolt_verifier::stages::family::claims::FamilyClaims>::ordered::{closure#0}>::{closure#0}>"
+    },
+    {
+      "address": 2148501108,
+      "symbol": "core::slice::sort::stable::quicksort::quicksort::<usize, <usize as core::cmp::PartialOrd>::lt>"
+    },
+    {
+      "address": 2148505696,
+      "symbol": "core::slice::sort::unstable::quicksort::quicksort::<binary_jolt_verifier::public::routes::RouteEntry, <binary_jolt_verifier::public::routes::RouteEntry as core::cmp::PartialOrd>::lt>"
+    },
+    {
+      "address": 2148509700,
+      "symbol": "core::slice::sort::unstable::quicksort::quicksort::<(usize, usize), <(usize, usize) as core::cmp::PartialOrd>::lt>"
+    },
+    {
+      "address": 2148550368,
+      "symbol": "<binary_jolt_verifier::stages::link::binary::descriptor::keccak::KeccakRecordShape>::checks"
+    },
+    {
+      "address": 2148973188,
+      "symbol": "<crossbeam_epoch::collector::Collector>::register"
+    },
+    {
+      "address": 2148980272,
+      "symbol": "core::slice::sort::unstable::quicksort::quicksort::<usize, <usize as core::cmp::PartialOrd>::lt>"
+    },
+    {
+      "address": 2148983576,
+      "symbol": "core::slice::sort::unstable::quicksort::quicksort::<(u64, u64), <[(u64, u64)]>::sort_unstable_by_key<u64, jolt_program::image::elf::merge_ranges::{closure#0}>::{closure#0}>"
+    },
+    {
+      "address": 2149008812,
+      "symbol": "<&jolt_claims::protocols::jolt::ids::JoltCommittedPolynomial as core::fmt::Debug>::fmt"
+    },
+    {
+      "address": 2149034444,
+      "symbol": "__rustc::__rust_start_panic"
+    },
+    {
+      "address": 2149052180,
+      "symbol": "<rayon_core::registry::Registry>::new::<rayon_core::registry::DefaultSpawn>"
+    },
+    {
+      "address": 2149053500,
+      "symbol": "<core::iter::adapters::map::Map<core::ops::range::Range<usize>, <rayon_core::registry::Registry>::new<rayon_core::registry::DefaultSpawn>::{closure#1}> as core::iter::traits::iterator::Iterator>::unzip::<crossbeam_deque::deque::Worker<rayon_core::job::JobRef>, crossbeam_deque::deque::Stealer<rayon_core::job::JobRef>, alloc::vec::Vec<crossbeam_deque::deque::Worker<rayon_core::job::JobRef>>, alloc::vec::Vec<crossbeam_deque::deque::Stealer<rayon_core::job::JobRef>>>"
+    },
+    {
+      "address": 2149059272,
+      "symbol": "std::panicking::panic_with_hook"
+    },
+    {
+      "address": 2149062456,
+      "symbol": "std::alloc::rust_oom::{closure#0}"
+    }
+  ]
+}

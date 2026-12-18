@@ -1,0 +1,510 @@
+{
+  "version": 2,
+  "sites": [
+    {
+      "function": "<alloc::sync::Arc<binary_jolt_verifier::bitz::prepared::ArithmeticShape>>::clone_from_ref_in",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<alloc::vec::Vec<binary_jolt_verifier::bitz::bridge::weights::OmegaTensor> as core::clone::Clone>::clone",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<alloc::vec::Vec<binary_jolt_verifier::bitz::bridge::weights::OmegaTensor>>::extend_trusted::<core::iter::adapters::map::Map<core::slice::iter::Iter<binary_jolt_verifier::bitz::bridge::weights::OmegaTensor>, <binary_jolt_verifier::bitz::bridge::weights::Omega>::add_scaled::{closure#0}>>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_keccak::schedule::EventSchedule>::nonce_bits",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::bitz::bridge::weights::Omega>::add_on_tiles",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::bitz::bridge::weights::OmegaTensor>::packed_word_window",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::bitz::bridge::weights::OmegaTensor>::scalar_window",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::bitz::prepared::PreparedInteger>::bind_bigint_counts",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::error::BinaryJoltVerifierError as core::fmt::Display>::fmt",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::grinding::vector::stream::StreamPhases>::with::<&[u64], spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>, binary_jolt_verifier::bitz::bridge::straddle::ValuePoint, binary_jolt_verifier::verifier::commitments::stream::read_body<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>>::{closure#10}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::key::ProgramKey<binary_jolt_verifier::whir::verify::WhirBits>>::new_under",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::preprocessing::VerifierPreprocessing<binary_jolt_verifier::whir::verify::WhirBits>>::with_program",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::proof::execution_header::stream::Header<binary_jolt_verifier::proof::execution_header::stream::Pending>>::admit::<binary_jolt_verifier::whir::verify::WhirBits>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::link::keccak::Routing>::finish::<spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::link::keccak::ram::RamGatherPoint>::weight",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::link::pointer::AuxRead>::make_dense",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::link::pointer::MirrorCertificate>::new_with_tables",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::link::pointer::scalar::ScalarPlan>::bind",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::link::pointer::shifted::PointerFactorPlan>::bind_with_tables",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::memory::bytecode::verify::Inputs>::finish_stream::<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::memory::read::MemoryReadBatchSumchecks<jolt_algebra::binary::f128::F128>>::new_with_output::<alloc::sync::Arc<jolt_program::preprocess::public_io::PublicIoMemory>>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::memory::read::verify::RamProtection>::output",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::memory::value::val_evaluation::RamValEvaluation<jolt_algebra::binary::f128::F128>>::with_port_plan",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::cycles::family::SharedTable>::padded",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::cycles::family::Window as core::clone::Clone>::clone",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::cycles::family::claims::PlannedClaims>::bind",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::cycles::family::pieces::RecordPieces>::append",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::cycles::family::pieces::RecordPieces>::append_fused",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::cycles::family::pieces::RecordPieces>::new",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::ports::batch::carrier::FamilyCheck as binary_jolt_verifier::stages::hosted::HostedMember>::expected_final_claim",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::ports::batch::geometry::PortFamilies as core::default::Default>::default",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::ports::batch::geometry::PortFamilies>::with_links_cached",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::ports::builder::Builder>::finish",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::ports::family::PointerSegments>::block_weights_with",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::ports::family::PortFamily>::endpoint_values_for_verifier",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::reduce::ports::family::PortFamily>::word_reads",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::stages::router::cycles::RouterCyclesBatchSumchecks<jolt_algebra::binary::f128::F128>>::new",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::statement::CheckedInputs<binary_jolt_verifier::whir::verify::WhirBits>>::of_exact_shape::<<binary_jolt_verifier::statement::CheckedInputs<binary_jolt_verifier::whir::verify::WhirBits>>::of_integer_header_with_registration::{closure#1}, <binary_jolt_verifier::statement::CheckedInputs<binary_jolt_verifier::whir::verify::WhirBits>>::of_integer_header_with_registration::{closure#2}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::statement::CheckedInputs<binary_jolt_verifier::whir::verify::WhirBits>>::of_image_integer_header",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::statement::CheckedInputs<binary_jolt_verifier::whir::verify::WhirBits>>::of_integer_header_with_registration::{closure#2}",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::statement::CheckedInputs<binary_jolt_verifier::whir::verify::WhirBits>>::prepare_bigint_shape",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::statement::FamilyDescriptor as core::clone::Clone>::clone",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::statement::bigint::shapes::ShapePlan>::attach::<binary_jolt_verifier::whir::verify::WhirBits>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::statement::bigint::shapes::ShapePlan>::compile::<binary_jolt_verifier::whir::verify::WhirBits>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<binary_jolt_verifier::statement::bigint::shapes::ShapePlan>::instantiate::<binary_jolt_verifier::whir::verify::WhirBits>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<binary_jolt_verifier::bitz::leaves::AdviceEndpoint>, binary_jolt_verifier::bitz::bigint::reads::advice_claims_with_plan::{closure#0}>, binary_jolt_verifier::bitz::bigint::reads::advice_claims_with_plan::{closure#1}> as core::iter::traits::iterator::Iterator>::try_fold::<(), <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::iter::adapters::filter_map::FilterMap<core::slice::iter::Iter<binary_jolt_verifier::bitz::leaves::AdviceEndpoint>, binary_jolt_verifier::bitz::bigint::reads::advice_claims_with_plan::{closure#0}>, binary_jolt_verifier::bitz::bigint::reads::advice_claims_with_plan::{closure#1}>, core::result::Result<core::convert::Infallible, binary_jolt_verifier::bitz::leaves::LeavesError>> as core::iter::traits::iterator::Iterator>::try_fold<(), core::iter::traits::iterator::Iterator::try_for_each::call<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim, core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>, core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>::Break>::{closure#0}, core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>>::{closure#0}, core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>>>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<alloc::vec::into_iter::IntoIter<binary_jolt_verifier::stages::reduce::ports::endpoint::EndpointField>, alloc::vec::into_iter::IntoIter<jolt_algebra::binary::f128::F128>>, binary_jolt_verifier::stages::reduce::ports::batch::claims::tensor_claims_with::{closure#2}> as core::iter::traits::iterator::Iterator>::try_fold::<(), <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<alloc::vec::into_iter::IntoIter<binary_jolt_verifier::stages::reduce::ports::endpoint::EndpointField>, alloc::vec::into_iter::IntoIter<jolt_algebra::binary::f128::F128>>, binary_jolt_verifier::stages::reduce::ports::batch::claims::tensor_claims_with::{closure#2}>, core::result::Result<core::convert::Infallible, binary_jolt_verifier::stages::reduce::ports::family::PortError>> as core::iter::traits::iterator::Iterator>::try_fold<(), core::iter::traits::iterator::Iterator::try_for_each::call<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim, core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>, core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>::Break>::{closure#0}, core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>>::{closure#0}, core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>>>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<core::iter::adapters::map::Map<core::iter::sources::successors::Successors<usize, binary_jolt_verifier::bitz::bridge::certificate::aligned_blocks::{closure#1}>, binary_jolt_verifier::bitz::bridge::certificate::aligned_blocks::{closure#2}> as core::iter::traits::iterator::Iterator>::try_fold::<(), core::iter::adapters::map::map_try_fold<(usize, u32), (usize, &binary_jolt_arith::family::pointer::packed::RecordSpan, jolt_algebra::binary::f128::F128, (usize, u32)), (), core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorRead>>, <binary_jolt_verifier::bitz::bridge::certificate::PointerCertificate>::linear_claims<core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<core::iter::adapters::chain::Chain<core::slice::iter::Iter<binary_jolt_verifier::stages::link::pointer::AuxRead>, core::slice::iter::Iter<binary_jolt_verifier::stages::link::pointer::AuxRead>>, core::slice::iter::Iter<jolt_algebra::binary::f128::F128>>, <binary_jolt_verifier::bitz::bridge::certificate::PointerCertificate>::claims::{closure#0}>>::{closure#3}::{closure#0}::{closure#0}, &mut core::iter::adapters::map::map_try_fold<(usize, &binary_jolt_arith::family::pointer::packed::RecordSpan, jolt_algebra::binary::f128::F128, (usize, u32)), core::result::Result<binary_jolt_verifier::stages::reduce::cycles::family::TensorRead, jolt_verifier::error::VerifierError>, (), core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorRead>>, <binary_jolt_verifier::bitz::bridge::certificate::PointerCertificate>::linear_claims<core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<core::iter::adapters::chain::Chain<core::slice::iter::Iter<binary_jolt_verifier::stages::link::pointer::AuxRead>, core::slice::iter::Iter<binary_jolt_verifier::stages::link::pointer::AuxRead>>, core::slice::iter::Iter<jolt_algebra::binary::f128::F128>>, <binary_jolt_verifier::bitz::bridge::certificate::PointerCertificate>::claims::{closure#0}>>::{closure#3}::{closure#1}, <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::iter::adapters::flatten::FlatMap<core::iter::adapters::enumerate::Enumerate<core::iter::adapters::zip::Zip<core::slice::iter::Iter<binary_jolt_arith::family::pointer::packed::RecordSpan>, core::iter::adapters::cycle::Cycle<core::iter::adapters::copied::Copied<core::slice::iter::Iter<jolt_algebra::binary::f128::F128>>>>>, core::iter::adapters::map::Map<core::iter::adapters::map::Map<core::iter::sources::successors::Successors<usize, binary_jolt_verifier::bitz::bridge::certificate::aligned_blocks::{closure#1}>, binary_jolt_verifier::bitz::bridge::certificate::aligned_blocks::{closure#2}>, <binary_jolt_verifier::bitz::bridge::certificate::PointerCertificate>::linear_claims<core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<core::iter::adapters::chain::Chain<core::slice::iter::Iter<binary_jolt_verifier::stages::link::pointer::AuxRead>, core::slice::iter::Iter<binary_jolt_verifier::stages::link::pointer::AuxRead>>, core::slice::iter::Iter<jolt_algebra::binary::f128::F128>>, <binary_jolt_verifier::bitz::bridge::certificate::PointerCertificate>::claims::{closure#0}>>::{closure#3}::{closure#0}::{closure#0}>, <binary_jolt_verifier::bitz::bridge::certificate::PointerCertificate>::linear_claims<core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<core::iter::adapters::chain::Chain<core::slice::iter::Iter<binary_jolt_verifier::stages::link::pointer::AuxRead>, core::slice::iter::Iter<binary_jolt_verifier::stages::link::pointer::AuxRead>>, core::slice::iter::Iter<jolt_algebra::binary::f128::F128>>, <binary_jolt_verifier::bitz::bridge::certificate::PointerCertificate>::claims::{closure#0}>>::{closure#3}::{closure#0}>, <binary_jolt_verifier::bitz::bridge::certificate::PointerCertificate>::linear_claims<core::iter::adapters::map::Map<core::iter::adapters::zip::Zip<core::iter::adapters::chain::Chain<core::slice::iter::Iter<binary_jolt_verifier::stages::link::pointer::AuxRead>, core::slice::iter::Iter<binary_jolt_verifier::stages::link::pointer::AuxRead>>, core::slice::iter::Iter<jolt_algebra::binary::f128::F128>>, <binary_jolt_verifier::bitz::bridge::certificate::PointerCertificate>::claims::{closure#0}>>::{closure#3}::{closure#1}>, core::result::Result<core::convert::Infallible, jolt_verifier::error::VerifierError>> as core::iter::traits::iterator::Iterator>::try_fold<(), core::iter::traits::iterator::Iterator::try_for_each::call<binary_jolt_verifier::stages::reduce::cycles::family::TensorRead, core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorRead>, core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorRead>::Break>::{closure#0}, core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorRead>>::{closure#0}>::{closure#0}>::{closure#0}, core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<binary_jolt_verifier::stages::reduce::cycles::family::TensorRead>>>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<core::iter::adapters::map::Map<core::slice::iter::Chunks<binary_jolt_verifier::bitz::bridge::weights::OmegaTensor>, <binary_jolt_verifier::bitz::bridge::straddle::ValuePoint>::register<spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>, binary_jolt_verifier::grinding::vector::stream::Reading<&[u64]>>::{closure#1}> as core::iter::traits::iterator::Iterator>::try_fold::<(), <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::slice::iter::Chunks<binary_jolt_verifier::bitz::bridge::weights::OmegaTensor>, <binary_jolt_verifier::bitz::bridge::straddle::ValuePoint>::register<spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>, binary_jolt_verifier::grinding::vector::stream::Reading<&[u64]>>::{closure#1}>, core::result::Result<core::convert::Infallible, binary_jolt_verifier::error::BinaryJoltVerifierError>> as core::iter::traits::iterator::Iterator>::try_fold<(), core::iter::traits::iterator::Iterator::try_for_each::call<(binary_jolt_verifier::bitz::bridge::claims::SourceId, binary_jolt_verifier::bitz::bridge::weights::Omega), core::ops::control_flow::ControlFlow<(binary_jolt_verifier::bitz::bridge::claims::SourceId, binary_jolt_verifier::bitz::bridge::weights::Omega)>, core::ops::control_flow::ControlFlow<(binary_jolt_verifier::bitz::bridge::claims::SourceId, binary_jolt_verifier::bitz::bridge::weights::Omega)>::Break>::{closure#0}, core::ops::control_flow::ControlFlow<(binary_jolt_verifier::bitz::bridge::claims::SourceId, binary_jolt_verifier::bitz::bridge::weights::Omega)>>::{closure#0}, core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<(binary_jolt_verifier::bitz::bridge::claims::SourceId, binary_jolt_verifier::bitz::bridge::weights::Omega)>>>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "<keccak_rv_verifier_guest::outer::Input>::prepare",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "__rustc::__rust_start_panic",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_arith::decode::line",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_isa::elf::decode_meta",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::bitz::bridge::gf::register_with::<<binary_jolt_verifier::bitz::bridge::coverage::gf::RegisteredProduct>::register<spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>, binary_jolt_verifier::grinding::vector::stream::Reading<&[u64]>>::{closure#1}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::bitz::front::advice_claims::{closure#4}",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::bitz::leaves::compile::original",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::bitz::sparse::endpoints::live_weight",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::proof::execution_header::stream::read_header::<binary_jolt_verifier::whir::verify::WhirBits>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::stages::memory::read::verify::verify_stream::<binary_jolt_verifier::whir::verify::WhirBits, &[u64], spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::stages::reduce::cycles::family::claims::split_deferred",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::stages::reduce::cycles::verify::verify_stream::<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>, binary_jolt_verifier::verifier::reduce::verify_stream<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::stages::reduce::ports::batch::carrier::with_port_members::<(binary_jolt_verifier::stages::memory::bytecode::verify::Output, alloc::vec::Vec<binary_jolt_verifier::stages::hosted::HostedEndpoint>, alloc::vec::Vec<alloc::vec::Vec<jolt_algebra::binary::f128::F128>>, alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>, core::option::Option<alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>>, alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>), binary_jolt_verifier::stages::reduce::ports::batch::pipeline::prepare_ports_stream<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>, (binary_jolt_verifier::stages::memory::bytecode::verify::Reduced, alloc::vec::Vec<binary_jolt_verifier::stages::link::keccak_port::link::members::LinkCheck>, alloc::vec::Vec<alloc::vec::Vec<jolt_algebra::binary::f128::F128>>, alloc::vec::Vec<binary_jolt_verifier::bitz::bridge::coverage::RecordCheck>, alloc::vec::Vec<binary_jolt_verifier::stages::link::binary::gf::RecordCheck>, alloc::vec::Vec<binary_jolt_verifier::bitz::bridge::bigint_record::BigintRecordCheck>), (binary_jolt_verifier::stages::memory::bytecode::verify::Output, alloc::vec::Vec<binary_jolt_verifier::stages::hosted::HostedEndpoint>, alloc::vec::Vec<alloc::vec::Vec<jolt_algebra::binary::f128::F128>>, alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>, core::option::Option<alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>>, alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>), binary_jolt_verifier::verifier::memory::stream::verify<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>>::{closure#16}, binary_jolt_verifier::verifier::memory::stream::verify<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>>::{closure#17}>::{closure#4}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::statement::integer::structural_hosting",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::verifier::commitments::bind_trace::<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>, binary_jolt_verifier::verifier::commitments::stream::read_body<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "binary_jolt_verifier::verifier::commitments::stream::register_integer::<binary_jolt_verifier::whir::verify::WhirBits, spongefish::narg_verifier::VerifierState<binary_jolt_transcript::lane::LaneKeccak>>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::iter::adapters::map::map_try_fold::<binary_jolt_verifier::stages::link::keccak_port::link::LinkOutput, core::result::Result<core::option::Option<binary_jolt_verifier::stages::link::pointer::AuxRead>, jolt_verifier::error::VerifierError>, (), core::ops::control_flow::ControlFlow<core::ops::control_flow::ControlFlow<core::option::Option<binary_jolt_verifier::stages::link::pointer::AuxRead>>>, <binary_jolt_verifier::stages::link::keccak_port::shape::KeccakPortShape>::link_reads::{closure#0}, <core::iter::adapters::GenericShunt<core::iter::adapters::map::Map<core::iter::adapters::chain::Chain<core::iter::adapters::chain::Chain<core::iter::adapters::chain::Chain<core::iter::adapters::map::Map<core::ops::range::Range<usize>, binary_jolt_verifier::stages::link::keccak_port::link::LinkOutput::Flag>, core::iter::adapters::map::Map<core::ops::range::Range<usize>, binary_jolt_verifier::stages::link::keccak_port::link::LinkOutput::Cycle>>, core::iter::adapters::map::Map<core::iter::adapters::filter::Filter<core::iter::adapters::enumerate::Enumerate<core::slice::iter::Iter<binary_jolt_verifier::stages::link::binary::descriptor::PointerChunk>>, <binary_jolt_verifier::stages::link::binary::descriptor::PointerLayout>::certified::{closure#0}>, <binary_jolt_verifier::stages::link::keccak_port::shape::KeccakPortShape>::link_output_iter::{closure#0}>>, core::iter::adapters::map::Map<core::ops::range::Range<usize>, binary_jolt_verifier::stages::link::keccak_port::link::LinkOutput::Padding>>, <binary_jolt_verifier::stages::link::keccak_port::shape::KeccakPortShape>::link_reads::{closure#0}>, core::result::Result<core::convert::Infallible, jolt_verifier::error::VerifierError>> as core::iter::traits::iterator::Iterator>::try_fold<(), core::iter::traits::iterator::Iterator::try_for_each::call<core::option::Option<binary_jolt_verifier::stages::link::pointer::AuxRead>, core::ops::control_flow::ControlFlow<core::option::Option<binary_jolt_verifier::stages::link::pointer::AuxRead>>, core::ops::control_flow::ControlFlow<core::option::Option<binary_jolt_verifier::stages::link::pointer::AuxRead>>::Break>::{closure#0}, core::ops::control_flow::ControlFlow<core::option::Option<binary_jolt_verifier::stages::link::pointer::AuxRead>>>::{closure#0}>::{closure#0}",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::shared::smallsort::insertion_sort_shift_left::<binary_jolt_verifier::ids::polynomials::OpeningId, <binary_jolt_verifier::ids::polynomials::OpeningId as core::cmp::PartialOrd>::lt>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::shared::smallsort::small_sort_general_with_scratch::<binary_jolt_verifier::ids::polynomials::OpeningId, <binary_jolt_verifier::ids::polynomials::OpeningId as core::cmp::PartialOrd>::lt>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<(u16, alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>), <[(u16, alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>)]>::sort_by_key<u16, <binary_jolt_verifier::stages::reduce::cycles::family::claims::FamilyClaims>::split_ordered::{closure#0}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<(u16, alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>), <[(u16, alloc::vec::Vec<binary_jolt_verifier::stages::reduce::cycles::family::TensorClaim>)]>::sort_by_key<u16, <binary_jolt_verifier::stages::reduce::cycles::family::claims::FamilyTerminalPlan>::bind::{closure#0}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<(u16, binary_jolt_verifier::stages::reduce::cycles::family::claims::PlannedClaims), <[(u16, binary_jolt_verifier::stages::reduce::cycles::family::claims::PlannedClaims)]>::sort_by<<alloc::collections::btree::map::BTreeMap<u16, binary_jolt_verifier::stages::reduce::cycles::family::claims::PlannedClaims> as core::iter::traits::collect::FromIterator<(u16, binary_jolt_verifier::stages::reduce::cycles::family::claims::PlannedClaims)>>::from_iter<core::iter::adapters::map::Map<alloc::collections::btree::map::IntoIter<u16, usize>, <binary_jolt_verifier::stages::reduce::cycles::family::claims::FamilyTerminalPlan>::compile::{closure#0}>>::{closure#0}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<(u64, u64), <[(u64, u64)]>::sort_by<<alloc::collections::btree::map::BTreeMap<u64, u64> as core::iter::traits::collect::FromIterator<(u64, u64)>>::from_iter<alloc::vec::into_iter::IntoIter<(u64, u64)>>::{closure#0}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<(usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights), <[(usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights)]>::sort_by<<alloc::collections::btree::map::BTreeMap<usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights> as core::iter::traits::collect::FromIterator<(usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights)>>::from_iter<core::iter::adapters::map::Map<alloc::collections::btree::map::IntoIter<binary_jolt_verifier::bitz::bridge::ports::PortProvider, (binary_jolt_verifier::bitz::bridge::ports::PortWeights, usize)>, <binary_jolt_verifier::bitz::bridge::ports::PortPrefix>::new<alloc::vec::into_iter::IntoIter<binary_jolt_verifier::bitz::bridge::ports::PortGeometry>, core::iter::adapters::zip::Zip<core::slice::iter::Iter<binary_jolt_verifier::bitz::bridge::ports::OffsetGather>, core::iter::adapters::copied::Copied<core::slice::iter::Iter<jolt_algebra::binary::f128::F128>>>>::{closure#4}>>::{closure#0}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<(usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights), <[(usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights)]>::sort_by<<alloc::collections::btree::map::BTreeMap<usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights> as core::iter::traits::collect::FromIterator<(usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights)>>::from_iter<core::iter::adapters::map::Map<alloc::collections::btree::map::IntoIter<binary_jolt_verifier::bitz::bridge::ports::PortProvider, (binary_jolt_verifier::bitz::bridge::ports::PortWeights, usize)>, <binary_jolt_verifier::bitz::bridge::ports::PortPrefix>::new<core::iter::adapters::map::Map<core::slice::iter::Iter<binary_jolt_verifier::bitz::bridge::straddle::Registration>, <binary_jolt_verifier::bitz::bridge::straddle::Straddles>::prefix::{closure#0}>, core::iter::adapters::map::Map<core::slice::iter::Iter<binary_jolt_verifier::bitz::bridge::straddle::Registration>, <binary_jolt_verifier::bitz::bridge::straddle::Straddles>::prefix::{closure#1}>>::{closure#4}>>::{closure#0}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<(usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights), <[(usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights)]>::sort_by<<alloc::collections::btree::map::BTreeMap<usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights> as core::iter::traits::collect::FromIterator<(usize, binary_jolt_verifier::bitz::bridge::ports::PortWeights)>>::from_iter<core::iter::adapters::map::Map<alloc::collections::btree::map::IntoIter<binary_jolt_verifier::bitz::bridge::ports::PortProvider, (binary_jolt_verifier::bitz::bridge::ports::PortWeights, usize)>, <binary_jolt_verifier::bitz::bridge::ports::PortPrefix>::new<core::iter::adapters::map::Map<core::slice::iter::Iter<binary_jolt_verifier::statement::keccak::KeccakPortFamily>, <binary_jolt_verifier::verifier::lanes::CycleSession>::port_prefix::{closure#2}::{closure#0}>, core::iter::adapters::zip::Zip<core::slice::iter::Iter<binary_jolt_verifier::bitz::bridge::ports::OffsetGather>, core::iter::adapters::copied::Copied<core::slice::iter::Iter<jolt_algebra::binary::f128::F128>>>>::{closure#4}>>::{closure#0}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<binary_jolt_arith::family::dyadic_tiles::DyadicTile<binary_jolt_arith::family::capacity::entries::RecordType>, <[binary_jolt_arith::family::dyadic_tiles::DyadicTile<binary_jolt_arith::family::capacity::entries::RecordType>]>::sort_by_key<core::cmp::Reverse<u32>, <binary_jolt_arith::family::dyadic_tiles::DyadicTiledTable<binary_jolt_arith::family::capacity::entries::RecordType>>::tile::{closure#1}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<binary_jolt_arith::family::dyadic_tiles::DyadicTile<binary_jolt_arith::integer::rv64m::MOpcode>, <[binary_jolt_arith::family::dyadic_tiles::DyadicTile<binary_jolt_arith::integer::rv64m::MOpcode>]>::sort_by_key<core::cmp::Reverse<u32>, <binary_jolt_arith::family::dyadic_tiles::DyadicTiledTable<binary_jolt_arith::integer::rv64m::MOpcode>>::tile::{closure#1}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<binary_jolt_arith::family::dyadic_tiles::DyadicTile<u8>, <[binary_jolt_arith::family::dyadic_tiles::DyadicTile<u8>]>::sort_by_key<core::cmp::Reverse<u32>, <binary_jolt_arith::family::dyadic_tiles::DyadicTiledTable<u8>>::tile::{closure#1}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<binary_jolt_verifier::ids::polynomials::OpeningId, <binary_jolt_verifier::ids::polynomials::OpeningId as core::cmp::PartialOrd>::lt>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<binary_jolt_verifier::stages::reduce::ports::batch::geometry::PortGeometry, <[binary_jolt_verifier::stages::reduce::ports::batch::geometry::PortGeometry]>::sort_by_key<usize, <binary_jolt_verifier::statement::FamilyDescriptor>::append_bigint_port_geometries::{closure#2}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::stable::quicksort::quicksort::<binary_jolt_verifier::stages::reduce::ports::family::PointerSegment, <[binary_jolt_verifier::stages::reduce::ports::family::PointerSegment]>::sort_by_key<usize, <binary_jolt_verifier::stages::reduce::ports::endpoint::BlockRuns>::new::{closure#1}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<&binary_jolt_arith::family::segments::Rect, <[&binary_jolt_arith::family::segments::Rect]>::sort_unstable_by_key<u64, <binary_jolt_arith::family::segments::Rect>::valid_set::{closure#2}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<&core::ops::range::Range<usize>, <[&core::ops::range::Range<usize>]>::sort_unstable_by_key<usize, <binary_jolt_verifier::stages::reduce::ports::family::PointerSegments>::covers::{closure#3}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<((usize, usize, usize, usize), (usize, usize)), <((usize, usize, usize, usize), (usize, usize)) as core::cmp::PartialOrd>::lt>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<(binary_jolt_arith::family::capacity::entries::RecordType, u32, u32, u32, bool), <[(binary_jolt_arith::family::capacity::entries::RecordType, u32, u32, u32, bool)]>::sort_unstable_by_key<(core::cmp::Reverse<u32>, u8, u32), <binary_jolt_arith::family::capacity::slots::SlotSpans>::with_widen_mask::{closure#0}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<(u64, u64), <[(u64, u64)]>::sort_unstable_by_key<u64, binary_jolt_isa::elf::merge_ranges::{closure#0}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<(u64, u64, usize), <[(u64, u64, usize)]>::sort_unstable_by_key<u64, binary_jolt_isa::elf::build_section_spans::{closure#2}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<(usize, binary_jolt_arith::bytecode::row::BytecodeRow), <[(usize, binary_jolt_arith::bytecode::row::BytecodeRow)]>::sort_unstable_by_key<(u64, usize), <binary_jolt_arith::bytecode::Bytecode>::sort_unique_rows::{closure#1}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<(usize, u8), <[(usize, u8)]>::sort_unstable_by_key<usize, <binary_jolt_arith::bytecode::Bytecode>::place_sorted::{closure#3}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<(usize, usize), <(usize, usize) as core::cmp::PartialOrd>::lt>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<binary_jolt_arith::family::capacity::slots::BitPiece, <[binary_jolt_arith::family::capacity::slots::BitPiece]>::sort_unstable_by_key<(core::cmp::Reverse<u64>, u8, u32, u32), <binary_jolt_arith::family::capacity::slots::SlotSpans>::with_widen_mask::{closure#1}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<binary_jolt_verifier::bitz::bridge::claims::SourceId, <[binary_jolt_verifier::bitz::bridge::claims::SourceId]>::sort_unstable_by_key<u64, <binary_jolt_verifier::bitz::bridge::claims::SourceComposition>::sort_sources::{closure#0}>::{closure#0}>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<binary_jolt_verifier::claims::router_cycle::ports::PortRegister, <binary_jolt_verifier::claims::router_cycle::ports::PortRegister as core::cmp::PartialOrd>::lt>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<binary_jolt_verifier::ids::polynomials::OpeningId, <binary_jolt_verifier::ids::polynomials::OpeningId as core::cmp::PartialOrd>::lt>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "core::slice::sort::unstable::quicksort::quicksort::<usize, <usize as core::cmp::PartialOrd>::lt>",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "guest_main",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "keccak_rv_verifier_guest::runtime::finish",
+      "word": "0x00100073",
+      "count": 1
+    },
+    {
+      "function": "keccak_rv_verifier_guest::runtime::finish",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "std::alloc::rust_oom::{closure#0}",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "std::panicking::panic_with_hook",
+      "word": "0xc0001073",
+      "count": 1
+    },
+    {
+      "function": "std::thread::current::init_current",
+      "word": "0xc0001073",
+      "count": 1
+    }
+  ]
+}

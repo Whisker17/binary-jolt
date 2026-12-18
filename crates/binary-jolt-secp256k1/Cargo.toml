@@ -1,0 +1,23 @@
+[package]
+name = "binary-jolt-secp256k1"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "secp256k1 ECDSA recovery and verification and P-256 ECDSA verification for RISC-V guests, on software arithmetic or the Xbigint instructions"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+# On riscv64, run products and inverses on the Xbigint MULMOD and INVMOD words.
+xbigint = []
+
+[dependencies]
+binary-jolt-xbigint.workspace = true
+
+[dev-dependencies]
+k256 = { version = "=0.13.4", default-features = false, features = ["ecdsa"] }
+p256 = { version = "=0.13.2", default-features = false, features = ["ecdsa"] }
+sha3.workspace = true
+num-bigint.workspace = true

@@ -1,0 +1,8 @@
+{
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "device::whir::tests::device_folded_commit_opens_like_cpu"
+    ]
+  ]
+}

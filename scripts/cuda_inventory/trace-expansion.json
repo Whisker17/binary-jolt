@@ -1,0 +1,9 @@
+{
+  "bounded-cuda": [
+    ["binary-jolt-cuda", "backend::cpu_fallback_tests::late_cpu_outer_preserves_the_next_proofs_rows"],
+    ["binary-jolt-cuda", "device::expand::tests::device_expansion_matches_the_cpu_words"]
+  ],
+  "cuda": [
+    ["binary-jolt-cuda", "device::expand::tests::session_with_expansion_proves_the_cpu_bytes"]
+  ]
+}

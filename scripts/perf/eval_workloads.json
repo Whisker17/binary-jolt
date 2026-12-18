@@ -1,0 +1,990 @@
+[
+  {
+    "name": "mul-chain",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "fibonacci-838815",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/fibonacci-u64",
+      "arg": "$EVAL_GUESTS/fibonacci-u64/n838815",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/fibonacci-u64/program.elf",
+      "--input",
+      "$EVAL_GUESTS/fibonacci-u64/n838815/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/fibonacci-u64/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "e283dd9481c3e7c7a401"
+    }
+  },
+  {
+    "name": "sha3x-chain-6532",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n6532/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "5e1e0d132c298893aa1bd8a0f3875265fc878337d635d33dd4682e2488874953"
+    }
+  },
+  {
+    "name": "ecdsa-secp256k1",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/ecdsa-secp256k1/nullstar",
+      "arg": "$EVAL_GUESTS/ecdsa-secp256k1/fixture",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/ecdsa-secp256k1/program.elf",
+      "--input",
+      "$EVAL_GUESTS/ecdsa-secp256k1/fixture/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/ecdsa-secp256k1/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak-xbigint",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": ""
+    }
+  },
+  {
+    "name": "ecdsa-p256",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/ecdsa-p256/nullstar",
+      "arg": "$EVAL_GUESTS/ecdsa-p256/fixture",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/ecdsa-p256/program.elf",
+      "--input",
+      "$EVAL_GUESTS/ecdsa-p256/fixture/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/ecdsa-p256/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak-xbigint",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": ""
+    }
+  },
+  {
+    "name": "ecdsa-secp256k1-batch-16",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/ecdsa-secp256k1-batch/nullstar",
+      "arg": "$EVAL_GUESTS/ecdsa-secp256k1-batch/n16",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/ecdsa-secp256k1-batch/program.elf",
+      "--input",
+      "$EVAL_GUESTS/ecdsa-secp256k1-batch/n16/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/ecdsa-secp256k1-batch/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak-xbigint",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": ""
+    }
+  },
+  {
+    "name": "ecrecover",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/recover-ecdsa/rv64im",
+      "arg": "$EVAL_GUESTS/recover-ecdsa/rv64im/fixture",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/recover-ecdsa/rv64im/program.elf",
+      "--input",
+      "$EVAL_GUESTS/recover-ecdsa/rv64im/fixture/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/recover-ecdsa/rv64im/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "021d152307c6b72b0ed0418b0e70cd80e7f5295b8d86f5722d3f5213fbd2394f36"
+    }
+  },
+  {
+    "name": "btreemap-rv64i-10000",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/btreemap",
+      "arg": "$EVAL_GUESTS/btreemap/n10000",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/btreemap/program.elf",
+      "--input",
+      "$EVAL_GUESTS/btreemap/n10000/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/btreemap/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "software-sha2-chain-1173",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n1173",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n1173/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "857cdc041bed4a3b702a04d38cd6a56e0e1140e822d1121e44c2ec6d2e7e50df"
+    }
+  },
+  {
+    "name": "software-sha3-chain-274",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha3-chain",
+      "arg": "$EVAL_GUESTS/software-sha3-chain/n274",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha3-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha3-chain/n274/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha3-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "63d2891266a9e092a875adff8f5f776659f365f622bf549d260d715d238f2905"
+    }
+  },
+  {
+    "name": "sha3-chain-inline-1318",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/nullstar-sha3-inline",
+      "arg": "$EVAL_GUESTS/nullstar-sha3-inline/n1318",
+      "mode": "--program"
+    },
+    "outputs": {
+      "expected": "dfe487c6761dad96691f545b11e83d4056968f231d2e91f9224629ef68257c1a"
+    }
+  },
+  {
+    "name": "keccak-table-shout-104857",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/nullstar-keccak-table/h104857",
+      "arg": "104857",
+      "mode": "--shout"
+    },
+    "outputs": "self-checked"
+  },
+  {
+    "name": "keccak-table-checked-64527",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/nullstar-keccak-table/h64527",
+      "arg": "64527",
+      "mode": "--checked-stores"
+    },
+    "outputs": "self-checked"
+  },
+  {
+    "name": "sha2-scaling-16",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n18",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n18/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "4eeb61cd978720606c061d8de4f65e84a391e82d56d0653fbae66d80354f938b"
+    }
+  },
+  {
+    "name": "sha2-scaling-17",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n36",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n36/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "672c48eddf28cee6db1e0263b0370658558c59b4ac0351def03f598fae152be6"
+    }
+  },
+  {
+    "name": "sha2-scaling-18",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n73",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n73/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "4e0b6689a052f372626e4eb499c2362b0b01337a40a067604d36c8faa21724ac"
+    }
+  },
+  {
+    "name": "sha2-scaling-19",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n146",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n146/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "aa53a2dacb5a4632daf2a872661ddc90c3253a2d94dfc60ed2a3855ebfe0ffa4"
+    }
+  },
+  {
+    "name": "sha2-scaling-20",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n293",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n293/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "611dc38a3cdf746c3cdaf3d81955480a42929f1fcd00493b4b9e5749d7a843d7"
+    }
+  },
+  {
+    "name": "sha2-scaling-21",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n586",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n586/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "2e67c1e0cdd2016cc66821d598c5ff400a56db47e6a1300e8a0ae5bc1c2419fe"
+    }
+  },
+  {
+    "name": "sha2-scaling-22",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n1173",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n1173/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "857cdc041bed4a3b702a04d38cd6a56e0e1140e822d1121e44c2ec6d2e7e50df"
+    }
+  },
+  {
+    "name": "sha2-scaling-23",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n2346",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n2346/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "d46daff4dfa313465fd34204ae83d1ad6ef9a7bb383f819a1cdd2f83a27b3be1"
+    }
+  },
+  {
+    "name": "sha2-scaling-24",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n4692",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n4692/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "463402a54c561b0b56601461a3bd12463ff6cc9d9fa3eb60834b695220248e03"
+    }
+  },
+  {
+    "name": "sha2-scaling-25",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n9385",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n9385/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "28cb897f58d77ded58d72ee01c1693da8eacce8626ef89d58325ee42f7b87a8e"
+    }
+  },
+  {
+    "name": "sha2-scaling-26",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/software-sha2-chain",
+      "arg": "$EVAL_GUESTS/software-sha2-chain/n18771",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/software-sha2-chain/program.elf",
+      "--input",
+      "$EVAL_GUESTS/software-sha2-chain/n18771/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/software-sha2-chain/program.json",
+      "--config",
+      "rv64i",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "469641bfaf5824ad67d28d4b164206266b5b3b64dd4d914594b9ea3f3a4249f1"
+    }
+  },
+  {
+    "name": "sha3x-scaling-16",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n101/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "d112d2e82be67ce05cd2f6c3e696ecd3a7b3aeab2dc110892d9e3383cff2aba6"
+    }
+  },
+  {
+    "name": "sha3x-scaling-17",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n203/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "ddfd460ea21b51561a966efd65f28f847f11b1d01c36b1628a869fba114fb943"
+    }
+  },
+  {
+    "name": "sha3x-scaling-18",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n407/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "f6947383c98fe817d8323bfd5213793db3f7674ddf17f7cff34bd29af758745f"
+    }
+  },
+  {
+    "name": "sha3x-scaling-19",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n816/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "98a898f44a880d69c139c2636d505b7bdd8035c632ea703916ae6d372f920c82"
+    }
+  },
+  {
+    "name": "sha3x-scaling-20",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n1632/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "f8a0daa26f8aa4b43889f85dba852ff16d757eccbd28cfe785dc063714888964"
+    }
+  },
+  {
+    "name": "sha3x-scaling-21",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n3266/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "c424ff4dbacef2f1ee75c408b5a5823c96e720474b73e16a8eb50f701bbdafc1"
+    }
+  },
+  {
+    "name": "sha3x-scaling-22",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n6532/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "5e1e0d132c298893aa1bd8a0f3875265fc878337d635d33dd4682e2488874953"
+    }
+  },
+  {
+    "name": "sha3x-scaling-23",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n13065/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "bb40fe1351968d9f6e00791b1973d4e3641d8a4f1a7701e7e83ef8545678d1d8"
+    }
+  },
+  {
+    "name": "sha3x-scaling-24",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n26132/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "121f6c3f72bd698850937057230f886b9f303537b6009aaa99db8367f72b3a45"
+    }
+  },
+  {
+    "name": "sha3x-scaling-25",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n52264/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "56b8553e33b47df30128695c0d9b0f31927d5d371fdfc007428696607f9d88d3"
+    }
+  },
+  {
+    "name": "sha3x-scaling-26",
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
+      "--input",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n104530/input.bin",
+      "--mem-json",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
+      "--config",
+      "rv64im-zicclsm-xkeccak",
+      "--decode",
+      "data-holes"
+    ],
+    "outputs": {
+      "expected": "7bc106f8be231dde35fd5c51a64d1fea2afda4d2eed750a933a1ea16d47e9955"
+    }
+  },
+  {
+    "name": "ecrecover-scaling-18",
+    "bj": [
+      "--workload",
+      "ecrecover-xbigint",
+      "--iterations",
+      "1",
+      "--config",
+      "rv64im-xbigint",
+      "--decode",
+      "strict"
+    ],
+    "outputs": {
+      "expected": "35c06dd320842f41eb892b4f71675d85ed480705d18fa672ccea77f8c15fb4ca"
+    }
+  },
+  {
+    "name": "ecrecover-scaling-19",
+    "bj": [
+      "--workload",
+      "ecrecover-xbigint",
+      "--iterations",
+      "2",
+      "--config",
+      "rv64im-xbigint",
+      "--decode",
+      "strict"
+    ],
+    "outputs": {
+      "expected": "96d42d4f4b15562cf266e0ccca2f0eeec8f054bf70332b9253ca23ba82439a44"
+    }
+  },
+  {
+    "name": "ecrecover-scaling-20",
+    "bj": [
+      "--workload",
+      "ecrecover-xbigint",
+      "--iterations",
+      "5",
+      "--config",
+      "rv64im-xbigint",
+      "--decode",
+      "strict"
+    ],
+    "outputs": {
+      "expected": "c04d21fc5b3a4625f8f745bd120d5906a113bc7174cddfb5bf2df1f22a255e30"
+    }
+  },
+  {
+    "name": "ecrecover-scaling-21",
+    "bj": [
+      "--workload",
+      "ecrecover-xbigint",
+      "--iterations",
+      "10",
+      "--config",
+      "rv64im-xbigint",
+      "--decode",
+      "strict"
+    ],
+    "outputs": {
+      "expected": "83ae72e5312e8e5094ba09a21fb7dcec6577f8a0ccd29f8df5dad63a51434fd5"
+    }
+  },
+  {
+    "name": "ecrecover-scaling-22",
+    "bj": [
+      "--workload",
+      "ecrecover-xbigint",
+      "--iterations",
+      "21",
+      "--config",
+      "rv64im-xbigint",
+      "--decode",
+      "strict"
+    ],
+    "outputs": {
+      "expected": "6c77860ff8c1b2ee32508a8690f4b7587a9f475a65a13713ee8a6cac4b31bd60"
+    }
+  },
+  {
+    "name": "mul-scaling-16",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain-scaling/k16",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain-scaling/k16/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain-scaling/k16/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "mul-scaling-17",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain-scaling/k17",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain-scaling/k17/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain-scaling/k17/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "mul-scaling-18",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain-scaling/k18",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain-scaling/k18/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain-scaling/k18/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "mul-scaling-19",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain-scaling/k19",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain-scaling/k19/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain-scaling/k19/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "mul-scaling-20",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain-scaling/k20",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain-scaling/k20/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain-scaling/k20/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "mul-scaling-21",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain-scaling/k21",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain-scaling/k21/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain-scaling/k21/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "mul-scaling-22",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain-scaling/k22",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain-scaling/k22/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain-scaling/k22/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "mul-scaling-23",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain-scaling/k23",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain-scaling/k23/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain-scaling/k23/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "mul-scaling-24",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain-scaling/k24",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain-scaling/k24/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain-scaling/k24/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "mul-scaling-25",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain-scaling/k25",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain-scaling/k25/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain-scaling/k25/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  },
+  {
+    "name": "mul-scaling-26",
+    "nullstar": {
+      "guest": "$EVAL_GUESTS/mul-chain-scaling/k26",
+      "arg": "-",
+      "mode": "--program"
+    },
+    "bj": [
+      "--elf",
+      "$EVAL_GUESTS/mul-chain-scaling/k26/program.elf",
+      "--mem-json",
+      "$EVAL_GUESTS/mul-chain-scaling/k26/program.json",
+      "--config",
+      "rv64im",
+      "--decode",
+      "strict"
+    ],
+    "outputs": "same"
+  }
+]

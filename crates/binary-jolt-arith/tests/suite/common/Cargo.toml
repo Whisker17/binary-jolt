@@ -1,0 +1,12 @@
+[package]
+name = "binary-jolt-arith-test-support"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+binary-jolt-arith.workspace = true
+binary-jolt-isa = { workspace = true, features = ["image"] }

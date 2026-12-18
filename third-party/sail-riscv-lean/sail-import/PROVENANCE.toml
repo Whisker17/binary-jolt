@@ -1,0 +1,200 @@
+# Adapted from LayerZero-Labs/jolt-qed at 063f99a9bee4, sail-import/PROVENANCE.toml.
+# Licensed under the Apache License, Version 2.0 (LICENSE-APACHE at the repository root).
+# Changes: the patch sail-riscv-no-unused-axioms.patch, the Zicclsm and Zbc settings,
+# the [jolt_qed] section, the output digest, and paths for this package.
+#
+# Provenance of the trusted generated model LeanRV64D/.
+#
+# Regenerate with:
+#   scripts/regen-sail-model.sh SAIL_BIN SAIL_RISCV_DIR OUT_DIR <modules below>
+# then copy OUT_DIR/Lean_RV64D/LeanRV64D/ and LeanRV64D.lean over the tree.
+# scripts/check-sail-model.sh WORK_DIR rebuilds everything below from these pins
+# and checks that the checked-in tree is identical.
+
+[model]
+repository = "https://github.com/riscv/sail-riscv"
+commit = "266473f8b2872ac25f5cfaf5a4293d6421a40b5d"
+project_file_sha256 = "818fc3305955e3664b7a642d1899004ebb7960f54021db79538a68173a67adfa"
+# Handwritten support adapted to the namespaced Lean backend and Lean 4.35, as
+# upstream did in riscv/sail-riscv#1776, #1876 (open the model namespace) and
+# #1667 (`toCtorIdx` -> `ctorIdx`). The rename preserves the value of the
+# `SizeOf extension` instance. `currentlyEnabled` uses `currentlyEnabled_measure`
+# for termination. Apply before generating.
+# Then the Jolt hart patch (docs/riscv-alignment.md in jolt-qed):
+#  - LR/SC reservations as model registers (model/sys/sys_reservation.sail)
+#    instead of uninterpreted platform functions, with the options
+#    platform.reservation.{require_exact_reservation_addr, invalidate_on_xret}
+#    of upstream sail-riscv and a new require_width_within (an SC must be no
+#    wider than its LR); MRET and SRET cancel the reservation when
+#    invalidate_on_xret is set; cancelling clears the address and width too,
+#    so "no reservation" has one representation;
+#  - the mstatus.FS legal-values policy base.mstatus.fs_legal_states, backported
+#    from upstream sail-riscv 81184531;
+#  - without U-mode, `sail_model_init` initializes mstatus.MPP to Machine.
+#    `reset_sys` preserves MPP. The witness in `Rv64i.represents_satisfiable`
+#    gets its MPP bits from `System.systemProject`.
+#  - the configuration check of memory regions passes its Ziccamoa and Ziccamoc
+#    flags in the right order (upstream has since rewritten it);
+#  - RiscvExtras.lean: no HTIF console, no experimental extensions; the
+#    reservation axioms are gone.
+# Then this repository's patch: RiscvExtras.lean loses the 67 floating-point
+# axioms and the opaque entropy source get_16_random_bits. Nothing in the
+# selected modules uses them (F, D, Zfh, Zfinx and Zkr are off), and the
+# generated model then declares no axiom and no opaque constant.
+patches = [
+  "sail-import/patches/sail-riscv-lean-handwritten.patch",
+  "sail-import/patches/sail-riscv-jolt-hart.patch",
+  "sail-import/patches/sail-riscv-no-unused-axioms.patch",
+]
+patch_sha256 = [
+  "095a3d4b82574d45735622339bcf6674e0d58c8975c04634c983876ec8d3b767",
+  "705ddf4527ee5c500bb42aecef9ee58069be4b43cebd25c1a9b77b3cef7da485",
+  "a9491003f0e4b097d0312c516ab441725872e7ce9d99e34ba439d6720a7c2e07",
+]
+
+[compiler]
+repository = "https://github.com/rems-project/sail"
+commit = "2ae2199f8890180a8f9653f6ea08e54cd9790220"
+version = "0.20.3"
+# Lean backend fix for type-level `if` and `/` precedence (rems-project/sail#1774).
+# Without it `flen` is generated as `if true then 8 else 4 * 8` = 8 instead of 64.
+patches = ["sail-import/patches/1774-type-arithmetic.patch"]
+patch_sha256 = ["a00368bdc758e9073b7ab08e0d70dc41b815f15d7fcfe9fdc9e501637d09b1a2"]
+
+[runtime]
+repository = "https://github.com/rems-project/lean-sail"
+tag = "v8"
+commit = "1e5b216bf881ef08da160db63b44ecda430802d6"
+
+[config]
+# Upstream config/config.json.in instantiated for RV64D, VLEN 256, ELEN 64.
+upstream = "sail-import/rv64d_v256_e64.json"
+upstream_sha256 = "a390a2f46fc02cf666bc9d0b8b0d7223444c1b5b473de406a8784548b191f753"
+# Used for generation: Jolt's hart, RV64IMAC with Zca, Zicsr and Zbc,
+# M-mode only, no PMP, no virtual memory, no floating point, two memory regions
+# (I/O and RAM, `memory.regions`), the CLINT at `platform.clint`, and exact-address,
+# width-contained LR/SC. For Zicclsm, misaligned scalar loads and stores split
+# into bytes in increasing address order. See PATCHES.md for the differences
+# from the upstream default and jolt-qed.
+# The zero HPM mask clears bits 3 through 31 in the results of
+# `legalize_mcounteren` and `legalize_mcountinhibit`. The scounteren mask
+# clears the same bits in `legalize_scounteren`. Of these three CSRs, only
+# mcountinhibit is accessible here. Omitting Zihpm makes accesses to the
+# performance counter CSRs for counters 3 through 31 illegal.
+# With writable_fiom false, the FIOM expressions in `legalize_menvcfg` and
+# `legalize_senvcfg` select zero. CSR accesses to menvcfg and senvcfg are
+# illegal without U-mode and S-mode respectively. See [modules] for the
+# assertion in these functions.
+used = "sail-import/rv64d_jolt.json"
+used_sha256 = "d5bf2ce4ad27821273f2dee9e07d3e261882e0a31d6849d624f35727b104830e"
+
+[modules]
+# The selection is the modules the Lean model of Jolt's hart needs, and nothing else:
+# - the Sail infrastructure: prelude, core, sys, exceptions, pmp, main, postlude;
+# - the instructions of `Decode.joltDecode` and `RiscvInstruction`: I, M, A (Zaamo
+#   and Zalrsc), Zca and Zicsr, plus Zbb because `RiscvInstruction.Matches`
+#   (BinaryJoltQed/BinaryJoltQed/Hart/Instruction.lean) relates Hart's `ANDN` to
+#   Sail's `ZBB_RTYPE`;
+# - Zbc for the carry-less multiplies CLMUL, CLMULR and CLMULH implemented by
+#   crates/binary-jolt-isa/src/binary_multiply.rs::carryless_product;
+# - the modules those require in model/riscv.sail_project: B_types, V_core,
+#   FD_core, Smcntrpmf, Stateen_csrs, Stateen_regs, Zicbom_types, Zicbop_types,
+#   Zicfilp_regs, Zicfilp_insts and CFI_types.
+# `not_selected` holds the rest. Its entries I, M, A, C and Zicsr are project
+# groups, not disabled extensions: the hart has those extensions, and the modules
+# of them that the model needs (for example I_insts, M_insts, Zaamo, Zca and
+# Zicsr_insts) are selected one by one. The other entries are modules and groups
+# that the model does not need, among them those of the extensions that
+# rv64d_jolt.json turns off. Sail's decoder
+# (`ext_decode`, `ext_decode_compressed`) therefore covers only the selected
+# instructions. `Decode.joltDecode_agrees` (BinaryJoltQed/BinaryJoltQed/Hart/Agreement.lean)
+# shows that on every word Lean's `Decode.joltDecode` accepts, Sail's decoder,
+# run from a state that satisfies `Step.StepInvariant` and holds `Decode.resetMisa`
+# in misa, returns the matching instruction. `joltDecode` models Rust's image
+# decoder but is not it. It does not take Rust's profile and address inputs, and it
+# rejects CSRs outside the six of `JoltISA.SystemCSR` while decoding. Rust's image
+# decoder (crates/jolt-program/src/image/decode.rs::decode_system, a16z/jolt at the
+# Cargo.lock pin) accepts every CSR address, for example 0x30101073 (CSRRW x0, misa,
+# x0). There, crates/jolt-program/src/expand/allocator.rs::virtual_register_for_csr
+# maps only the six CSRs, and expand_csrrw, expand_csrrs, expand_csrrc
+# (crates/jolt-program/src/expand/control_flow/csrrw.rs, csrrs.rs, csrrc.rs) and
+# expand_csrrwi and expand_bit_update (control_flow/csr_immediate.rs; expand_csrrsi
+# and expand_csrrci call expand_bit_update) return
+# `ExpansionError::UnsupportedCsr` for the others; the tracer's
+# `tracer/src/instruction/mod.rs::Instruction::decode` rejects them through
+# `tracer/src/utils/virtual_registers.rs::is_supported_csr`.
+# The dropped modules also hold the `currentlyEnabled` clauses of their
+# extensions. For B, H, Sscofpmf, Ssqosid, Zfhmin, Zicbom, Zicboz, Zicntr and Zkr,
+# which the kept code still names, `currentlyEnabled` now fails a Sail assertion
+# where the full model returns false. For example, a Zbb decoder pattern
+# queries Ext_B through `currentlyEnabled Ext_Zbb`. The access check for
+# mseccfg queries Zkr, and `legalize_mip` and `legalize_mie` query Sscofpmf.
+# Both `legalize_menvcfg` and `legalize_senvcfg` query Zicboz and Zicbom.
+# `sail_model_init` calls `legalize_senvcfg` directly, bypassing the CSR
+# access check, so initialization fails the assertion. `Step.StepInvariant`
+# requires M-mode. `Decode.joltDecode` returns no instruction of those
+# extensions and no CSR instruction outside `JoltISA.SystemCSR`. The theorems
+# never run `sail_model_init`.
+# `Run.SailExtractSound` (BinaryJoltQed/BinaryJoltQed/Run/Statements/RV64I.lean)
+# takes any initial Sail state that satisfies `Rv64i.Represents`. Only the
+# non-vacuity witness `Rv64i.represents_satisfiable`
+# (BinaryJoltQed/BinaryJoltQed/Refinement/Relation.lean) builds one: `WholeRun.sailRegs`
+# of `init_state`, with `htif_tohost_base` set to none and its own byte map.
+selected = [
+  "A_types", "B_types", "CFI_types", "core", "exceptions", "FD_core", "I_insts",
+  "I_types", "M_insts", "M_types", "main", "pmp", "postlude", "prelude",
+  "Smcntrpmf", "Stateen_csrs", "Stateen_regs", "sys", "V_core", "Zaamo",
+  "Zalrsc", "Zbb", "Zbc", "Zca", "Zicbom_types", "Zicbop_types", "Zicfilp_insts",
+  "Zicfilp_regs", "Zicsr_insts", "Zicsr_types",
+]
+# Every other module and module group in model/riscv.sail_project.
+not_selected = [
+  "A", "B", "B_insts", "bfloat16", "bfloat16_core", "C", "CFI", "extensions",
+  "FD", "FD_instructions", "H", "I", "K", "K_core", "M", "mops", "rmem",
+  "Sscofpmf", "Ssqosid", "Sstc", "Stateen", "Svinval", "unit_tests", "V",
+  "V_instructions", "V_types", "vector_crypto", "Zawrs", "Zawrs_insts",
+  "Zawrs_types", "Zba", "Zbkb", "Zbkx", "Zbs", "Zcb", "Zcmop", "Zfbfmin",
+  "Zibi", "Zibi_insts", "Zibi_types", "Zicbom", "Zicbom_insts", "Zicbop",
+  "Zicbop_insts", "Zicboz", "Zicfilp", "Zicfiss", "Zicfiss_insts",
+  "Zicfiss_regs", "Zicntr", "Zicond", "Zicond_insts", "Zicond_types", "Zicsr",
+  "Zifencei", "Zihintntl", "Zihintntl_insts", "Zihintntl_types", "Zihintpause",
+  "Zihpm", "Zimop", "Zkn", "Zkr", "Zks", "Zvabd", "Zvabd_insts", "Zvabd_types",
+  "Zvbb", "Zvbc", "Zvfbfmin", "Zvfbfwma", "Zvk_core", "Zvkg", "Zvkned",
+  "Zvknhab", "Zvksed", "Zvksh",
+]
+
+[postprocess]
+# scripts/regen-sail-model.sh rewrites `(pure (print_` to
+# `(discard <| pure (print_` in RvfiDii.lean after generation. Both forms are
+# no-op statements; the rewrite avoids leanprover/lean4#13858, which makes the
+# 18 such statements in `print_rvfi_exec` take 20 to 30 minutes to elaborate.
+# Nothing in the model or the proofs calls `print_rvfi_exec`. Remove this once
+# the toolchain includes leanprover/lean4#15682.
+rewritten_files = ["LeanRV64D/RvfiDii.lean"]
+
+[output]
+# sha256 over the sorted list of `shasum -a 256` lines for LeanRV64D/**/*.lean
+# followed by LeanRV64D.lean.
+tree_sha256 = "876b8c8b87b145ccdb2947712bb766ae12816258155dc8b4fd008cb37f7165f7"
+
+[jolt_qed]
+# scripts/check-sail-model.sh reverses these patches on a copy of the generated
+# tree and checks the digest recorded by jolt-qed. The generator copies
+# RiscvExtras.lean from handwritten support. The second patch records only the
+# output of changing memory.misaligned.{supported,byte_by_byte} in the config.
+# The third records the generated diff from selecting and enabling Zbc, including
+# the decoder, execution clauses, renumbered identifiers and the two local
+# decoder depth limits needed to elaborate the extra clauses.
+repository = "https://github.com/LayerZero-Labs/jolt-qed"
+commit = "063f99a9bee40b451403b118f18bb22da2f4f72b"
+tree_sha256 = "601f607593c4022575c6dbc6fc4ee5dd9ade0c38964df8864ba2a4c8803c5794"
+tree_patches = [
+  "sail-import/patches/sail-riscv-no-unused-axioms.patch",
+  "sail-import/patches/lean-rv64d-zicclsm.patch",
+  "sail-import/patches/lean-rv64d-zbc.patch",
+]
+tree_patch_sha256 = [
+  "a9491003f0e4b097d0312c516ab441725872e7ce9d99e34ba439d6720a7c2e07",
+  "4dafbf96a6fdb75b623261c63a02eb8187dfc194a7c20f3455c3c018a77a82c8",
+  "25907f765667cc2b04bfc48ebf4e89ed2611c5b6a818a12d89b74e1b1d60c882",
+]

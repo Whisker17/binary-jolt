@@ -1,0 +1,19 @@
+--- a/src/trie.rs
++++ b/src/trie.rs
+@@ -9,5 +9,15 @@
+ #[cfg(target_arch = "riscv64")]
+ mod keccak;
+-
++
++#[cfg(target_arch = "riscv64")]
++#[unsafe(no_mangle)]
++unsafe extern "C" fn native_keccak256(bytes: *const u8, len: usize, output: *mut u8) {
++    // SAFETY: Alloy supplies a slice and a separate 32-byte output buffer.
++    unsafe {
++        let digest = hash(core::slice::from_raw_parts(bytes, len));
++        output.copy_from_nonoverlapping(digest.as_ptr(), 32);
++    }
++}
++
+ pub fn hash(bytes: &[u8]) -> B256 {
+     #[cfg(target_arch = "riscv64")]

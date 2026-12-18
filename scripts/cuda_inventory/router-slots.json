@@ -1,0 +1,28 @@
+{
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "device::schedule::bigint::tests::stage_slots_mixed_multi_family_short_last_block_matches_unstaged_order"
+    ],
+    [
+      "binary-jolt-cuda",
+      "device::schedule::router_slots::tests::device::device_fold_suffix_boundary_matches_cpu"
+    ],
+    [
+      "binary-jolt-cuda",
+      "device::schedule::router_slots::tests::device::device_job_matches_the_cpu_prover"
+    ],
+    [
+      "binary-jolt-cuda",
+      "device::schedule::router_slots::tests::device::device_rounds_match_the_cpu_prover"
+    ],
+    [
+      "binary-jolt-cuda",
+      "device::schedule::router_slots::tests::device::device_warp_fold_four_words_matches_cpu"
+    ],
+    [
+      "binary-jolt-cuda",
+      "device::schedule::router_slots::tests::device::device_warp_fold_one_word_matches_cpu"
+    ]
+  ]
+}

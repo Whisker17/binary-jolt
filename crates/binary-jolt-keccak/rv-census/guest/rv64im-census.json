@@ -1,0 +1,21 @@
+{
+  "arch": "riscv64",
+  "os": "zkvm",
+  "vendor": "unknown",
+  "env": "",
+  "llvm-target": "riscv64",
+  "llvm-abiname": "lp64",
+  "target-pointer-width": 64,
+  "data-layout": "e-m:e-p:64:64-i64:64-i128:128-n32:64-S128",
+  "cpu": "generic-rv64",
+  "features": "+m,-a,-c,-zca,-zaamo,-zalrsc",
+  "max-atomic-width": 64,
+  "singlethread": true,
+  "linker": "rust-lld",
+  "linker-flavor": "gnu-lld",
+  "panic-strategy": "abort",
+  "relocation-model": "static",
+  "code-model": "medium",
+  "eh-frame-header": false,
+  "emit-debug-gdb-scripts": false
+}

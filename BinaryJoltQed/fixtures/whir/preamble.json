@@ -1,0 +1,68 @@
+{
+  "family": "WHIR preamble",
+  "fixtures": {
+    "cases": [
+      {
+        "id": "1",
+        "input": {
+          "log_rows": 6,
+          "program": "counting_loop",
+          "registration": "27b04a946371178cfbb34eb59ea6f69f1b03835c2855664818f79f23bd39ae90",
+          "set": 1,
+          "suite": 1
+        },
+        "op": "preamble",
+        "rust": {
+          "value": {
+            "initialization_bytes": 328,
+            "session_id": "0a30d899cae8b59c0dcbf004d65d4fa299db528ff8b60957e76118bd18ca6cb3",
+            "state": {
+              "absorb_pos": 72,
+              "lanes": [
+                "d7e1e0648cfaa319", "38a41b8032b91f73", "2c348de784b836db", "0000000080000018", "8c177163944ab027", "9ff6a69eb54eb3fb", "486655285c83031b", "90ae39bd239ff718",
+                "0000000000000000", "d0ab6f17fec2dc31", "c92095b803af75ca", "1569ddab2170f115", "fed723037ebce32e", "e98f972c9eadfc9f", "7954d493b6e11863", "1034c583f85506f6",
+                "5f24b6e1052fd68e", "c84e0367446be1f4", "1c43594e3c71d6df", "794c6a2d4dfaf889", "cca400c4945fe64a", "23c77d54058b0b66", "8282ed41141a2c7e", "f907f93b98b2ce27",
+                "d7b387559df9e0b1"
+              ],
+              "squeeze_pos": 128
+            }
+          }
+        }
+      },
+      {
+        "id": "2",
+        "input": {
+          "log_rows": 6,
+          "program": "counting_loop",
+          "registration": "4e6160baa4f9623d0d8d003b290a9397c00b95ec5420b5f686306982b5ac6489",
+          "set": 1,
+          "suite": 2
+        },
+        "op": "preamble",
+        "rust": {
+          "value": {
+            "initialization_bytes": 328,
+            "session_id": "511d86abdeb8f756c75e51d1fb8916c23e377f7839fb39b7e99f0123203b270e",
+            "state": {
+              "absorb_pos": 72,
+              "lanes": [
+                "d7e1e0648cfaa319", "38a41b8032b91f73", "2c348de784b836db", "0000000080000018", "3d62f9a4ba60614e", "97930a293b008d0d", "f6b52054ec950bc0", "8964acb582693086",
+                "0000000000000000", "9fe35595c8aa0ac3", "ebf00623a8ae3ab1", "3ff084ed06c5af6e", "a805a5d6b535b8ce", "a7a78d3a83a4ec10", "288fc488e828e9a7", "d6dc24f94ec52d13",
+                "a043ee3ac1b590f7", "23a911662533b458", "d5dbd1ba3239386c", "3641759cbf571bfc", "0f35e80c65011800", "b7e80508dd0e7a98", "a45e7ef682a6cfc9", "56befb4d7134383e",
+                "8d0ec0e6188dbccf"
+              ],
+              "squeeze_pos": 128
+            }
+          }
+        }
+      }
+    ],
+    "epoch": 1,
+    "schema": 1,
+    "seed": 1464355154
+  },
+  "generator": "bjq-fixtures 0.1.0 (BinaryJoltQed/scripts/fixtures); regenerate, do not edit",
+  "provenance": {
+    "values_sha256": "171b0f1917b8b03c9c800c78e814cbb0c1c310f97cbebf40395c8656e9a940eb"
+  }
+}

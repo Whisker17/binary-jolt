@@ -1,0 +1,41 @@
+[package]
+name = "binary-jolt-trace"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "RV64I execution traces to cycle facts"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+emulator = ["dep:binary-jolt-tracer"]
+trace-timing = ["emulator", "binary-jolt-tracer/trace-timing"]
+test-utils = ["emulator"]
+arch-check = ["emulator", "dep:binary-jolt-prover", "dep:object"]
+
+[dependencies]
+binary-jolt-isa = { workspace = true, features = ["image"] }
+binary-jolt-arith.workspace = true
+jolt-program = { workspace = true, features = ["image"] }
+jolt-riscv.workspace = true
+common = { workspace = true, features = ["std"] }
+rayon.workspace = true
+thiserror.workspace = true
+binary-jolt-tracer = { workspace = true, optional = true }
+binary-jolt-prover = { workspace = true, optional = true, features = [
+  "test-utils",
+] }
+binary-jolt-verifier.workspace = true
+object = { workspace = true, optional = true }
+
+[[bin]]
+name = "rv64i-arch-check"
+required-features = ["arch-check"]
+
+[dev-dependencies]
+tracer = { workspace = true, features = ["std", "test-utils"] }
+binary-jolt-prover = { workspace = true, features = ["test-utils"] }
+binary-jolt-verifier.workspace = true
+binary-jolt-tracer.workspace = true

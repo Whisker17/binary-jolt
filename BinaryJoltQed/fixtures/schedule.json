@@ -1,0 +1,322 @@
+{
+  "family": "difficulty schedules",
+  "fixtures": {
+    "round_pow_bits": [
+      {
+        "bits": 0,
+        "degree": 1
+      },
+      {
+        "bits": 1,
+        "degree": 2
+      },
+      {
+        "bits": 2,
+        "degree": 3
+      },
+      {
+        "bits": 2,
+        "degree": 4
+      },
+      {
+        "bits": 3,
+        "degree": 5
+      },
+      {
+        "bits": 3,
+        "degree": 6
+      },
+      {
+        "bits": 3,
+        "degree": 7
+      },
+      {
+        "bits": 3,
+        "degree": 8
+      }
+    ],
+    "source": "jolt_sumcheck::round_pow_bits; phase_bits (crates/binary-jolt-verifier/src/grinding.rs)",
+    "vector_bits": [
+      {
+        "bits": 0,
+        "length": 0
+      },
+      {
+        "bits": 0,
+        "length": 1
+      },
+      {
+        "bits": 1,
+        "length": 2
+      },
+      {
+        "bits": 2,
+        "length": 3
+      },
+      {
+        "bits": 2,
+        "length": 4
+      },
+      {
+        "bits": 3,
+        "length": 5
+      },
+      {
+        "bits": 3,
+        "length": 6
+      },
+      {
+        "bits": 3,
+        "length": 7
+      },
+      {
+        "bits": 3,
+        "length": 8
+      },
+      {
+        "bits": 4,
+        "length": 9
+      },
+      {
+        "bits": 4,
+        "length": 10
+      },
+      {
+        "bits": 4,
+        "length": 11
+      },
+      {
+        "bits": 4,
+        "length": 12
+      },
+      {
+        "bits": 4,
+        "length": 13
+      },
+      {
+        "bits": 4,
+        "length": 14
+      },
+      {
+        "bits": 4,
+        "length": 15
+      },
+      {
+        "bits": 4,
+        "length": 16
+      },
+      {
+        "bits": 5,
+        "length": 17
+      },
+      {
+        "bits": 5,
+        "length": 18
+      },
+      {
+        "bits": 5,
+        "length": 19
+      },
+      {
+        "bits": 5,
+        "length": 20
+      },
+      {
+        "bits": 5,
+        "length": 21
+      },
+      {
+        "bits": 5,
+        "length": 22
+      },
+      {
+        "bits": 5,
+        "length": 23
+      },
+      {
+        "bits": 5,
+        "length": 24
+      },
+      {
+        "bits": 5,
+        "length": 25
+      },
+      {
+        "bits": 5,
+        "length": 26
+      },
+      {
+        "bits": 5,
+        "length": 27
+      },
+      {
+        "bits": 5,
+        "length": 28
+      },
+      {
+        "bits": 5,
+        "length": 29
+      },
+      {
+        "bits": 5,
+        "length": 30
+      },
+      {
+        "bits": 5,
+        "length": 31
+      },
+      {
+        "bits": 5,
+        "length": 32
+      },
+      {
+        "bits": 6,
+        "length": 33
+      },
+      {
+        "bits": 6,
+        "length": 34
+      },
+      {
+        "bits": 6,
+        "length": 35
+      },
+      {
+        "bits": 6,
+        "length": 36
+      },
+      {
+        "bits": 6,
+        "length": 37
+      },
+      {
+        "bits": 6,
+        "length": 38
+      },
+      {
+        "bits": 6,
+        "length": 39
+      },
+      {
+        "bits": 6,
+        "length": 40
+      },
+      {
+        "bits": 6,
+        "length": 41
+      },
+      {
+        "bits": 6,
+        "length": 42
+      },
+      {
+        "bits": 6,
+        "length": 43
+      },
+      {
+        "bits": 6,
+        "length": 44
+      },
+      {
+        "bits": 6,
+        "length": 45
+      },
+      {
+        "bits": 6,
+        "length": 46
+      },
+      {
+        "bits": 6,
+        "length": 47
+      },
+      {
+        "bits": 6,
+        "length": 48
+      },
+      {
+        "bits": 6,
+        "length": 49
+      },
+      {
+        "bits": 6,
+        "length": 50
+      },
+      {
+        "bits": 6,
+        "length": 51
+      },
+      {
+        "bits": 6,
+        "length": 52
+      },
+      {
+        "bits": 6,
+        "length": 53
+      },
+      {
+        "bits": 6,
+        "length": 54
+      },
+      {
+        "bits": 6,
+        "length": 55
+      },
+      {
+        "bits": 6,
+        "length": 56
+      },
+      {
+        "bits": 6,
+        "length": 57
+      },
+      {
+        "bits": 6,
+        "length": 58
+      },
+      {
+        "bits": 6,
+        "length": 59
+      },
+      {
+        "bits": 6,
+        "length": 60
+      },
+      {
+        "bits": 6,
+        "length": 61
+      },
+      {
+        "bits": 6,
+        "length": 62
+      },
+      {
+        "bits": 6,
+        "length": 63
+      },
+      {
+        "bits": 6,
+        "length": 64
+      },
+      {
+        "bits": 24,
+        "length": 16777216
+      },
+      {
+        "bits": 25,
+        "length": 33554431
+      },
+      {
+        "bits": 25,
+        "length": 33554432
+      },
+      {
+        "bits": null,
+        "length": 33554433
+      }
+    ]
+  },
+  "generator": "bjq-fixtures 0.1.0 (BinaryJoltQed/scripts/fixtures); regenerate, do not edit",
+  "provenance": {
+    "values_sha256": "8c2566face556e9f1eed4e466437b1c681fd05b5392e567b0b8e9b6a04336e1d"
+  }
+}

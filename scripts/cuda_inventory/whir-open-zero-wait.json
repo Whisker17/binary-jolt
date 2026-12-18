@@ -1,0 +1,12 @@
+{
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "device::whir::tests::auxiliary::device_bitz_auxiliary_hooks_preserve_cpu_bytes"
+    ],
+    [
+      "binary-jolt-cuda",
+      "device::whir::tests::device_retained_trace_codeword_opens_like_cpu"
+    ]
+  ]
+}

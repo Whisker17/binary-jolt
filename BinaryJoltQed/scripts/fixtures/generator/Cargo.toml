@@ -1,0 +1,56 @@
+[package]
+name = "bjq-fixtures"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Fixture producer for the BinaryJoltQed Lean tests, built against the binary workspace and its locked upstream Jolt crates."
+
+[workspace]
+
+[dependencies]
+binary-jolt-transcript = { path = "../../../../crates/binary-jolt-transcript", features = [
+  "sumcheck",
+  "test-utils",
+  "prover-grinding",
+] }
+binary-jolt-verifier = { path = "../../../../crates/binary-jolt-verifier", features = [
+  "test-utils",
+] }
+jolt-field = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "binary",
+] }
+jolt-sumcheck = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false }
+jolt-transcript = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false, features = [
+  "test-utils",
+  "prover-grinding",
+] }
+binary-jolt-prover = { path = "../../../../crates/binary-jolt-prover", features = [
+  "test-utils",
+  "test-programs",
+] }
+binary-jolt-arith = { path = "../../../../crates/binary-jolt-arith", features = [
+  "test-utils",
+] }
+binary-jolt-isa = { path = "../../../../crates/binary-jolt-isa" }
+jolt-kernels = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false }
+jolt-poly = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false }
+jolt-claims = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false }
+jolt-verifier = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false }
+common = { git = "https://github.com/a16z/jolt", branch = "extension-points", default-features = false }
+rand = { version = "0.8.5", features = ["std", "std_rng"] }
+spongefish = { version = "=0.8.0", default-features = false }
+serde = { version = "1.0", default-features = false, features = ["std"] }
+serde_json = { version = "1.0.150", features = ["std"] }
+sha2 = "0.11"
+
+# Keep dory-pcs and Jolt on the same Arkworks types.
+[patch.crates-io]
+ark-bn254 = { git = "https://github.com/a16z/arkworks-algebra", branch = "dev/twist-shout" }
+ark-ff = { git = "https://github.com/a16z/arkworks-algebra", branch = "dev/twist-shout" }
+ark-ec = { git = "https://github.com/a16z/arkworks-algebra", branch = "dev/twist-shout" }
+ark-serialize = { git = "https://github.com/a16z/arkworks-algebra", branch = "dev/twist-shout" }
+
+# The prover's test support, compiled through `#[path]` in `src/runs.rs`, uses `jolt-kernels`;
+# cargo-machete reads only this crate's own sources.
+[package.metadata.cargo-machete]
+ignored = ["jolt-kernels"]

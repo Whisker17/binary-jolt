@@ -1,0 +1,14 @@
+{
+  "bounded-cuda": [
+    [
+      "binary-jolt-cuda",
+      "backend::router::tests::device_carryless_support_rounds_match_cpu_router_bytes"
+    ]
+  ],
+  "cuda": [
+    [
+      "binary-jolt-cuda",
+      "backend::router::tests::device_sessions_match_cpu_router_bytes"
+    ]
+  ]
+}

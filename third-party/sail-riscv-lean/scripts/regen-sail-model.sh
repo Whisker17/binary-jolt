@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# Copied from LayerZero-Labs/jolt-qed at 063f99a9bee4, scripts/regen-sail-model.sh.
+# Licensed under the Apache License, Version 2.0 (LICENSE-APACHE at the repository root).
+# Changes: local decoder depth limits for Zbc; this header with a cost bound; the
+# comment on step a names the sources of FakeReal, SpecializationV1 and RiscvExtras.
+#
+# Regenerate the trusted Sail RISC-V Lean model (LeanRV64D) from pinned inputs.
+#
+# The command line mirrors sail-riscv's own `generated_lean_rv64d` CMake target
+# (model/CMakeLists.txt at the pinned revision): `sail_common`, then
+# `lean_sail_common`, then `lean_sail_default`, then the module selection and the
+# project file. The module selection is the only intended difference from that
+# target; it is recorded in sail-import/PROVENANCE.toml. After generation the
+# script rewrites RvfiDii.lean ([postprocess] in PROVENANCE.toml) and adjusts the
+# limit options (steps a and b below).
+#
+# Cost: one Sail run, which dominates, then passes over the generated output,
+# about 3.4 MB in 115 files. Every file gets up to four passes: step a reads it
+# and rewrites it (no rewrite for the three files without the limit lines), the
+# limit check reads it, and the final check of step b reads it. RvfiDii.lean gets three more passes for its rewrite, and step b reads
+# and rewrites a module once per declaration listed for it, twice for
+# InstsEnd.lean and ZicsrInsts.lean. No file gets more than eight passes.
+#
+# Usage:
+#   scripts/regen-sail-model.sh SAIL_BIN SAIL_RISCV_DIR OUT_DIR [MODULE ...]
+#
+# With no MODULE arguments, every module is selected (`--all-modules`), which is
+# how the original LeanRV64D was produced. OUT_DIR receives Lean_RV64D/.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+sail_bin="${1:?usage: regen-sail-model.sh SAIL_BIN SAIL_RISCV_DIR OUT_DIR [MODULE ...]}"
+riscv_dir="${2:?missing SAIL_RISCV_DIR}"
+out_dir="${3:?missing OUT_DIR}"
+shift 3
+
+[[ "$sail_bin" == /* && "$riscv_dir" == /* && "$out_dir" == /* ]] || {
+  echo 'regen-sail-model: paths must be absolute' >&2; exit 2; }
+config="${SAIL_CONFIG:-$ROOT/sail-import/rv64d_jolt.json}"
+[[ -f "$config" ]] || { echo "regen-sail-model: missing $config" >&2; exit 2; }
+command -v z3 >/dev/null || { echo 'regen-sail-model: z3 not found' >&2; exit 2; }
+
+if [[ $# -eq 0 ]]; then
+  modules=(--all-modules)
+else
+  modules=("$@")
+fi
+
+required_ver="$(sed -nE 's/^set\(SAIL_REQUIRED_VER ([0-9.]+)\)$/\1/p' "$riscv_dir/CMakeLists.txt")"
+[[ -n "$required_ver" ]] || { echo 'regen-sail-model: cannot read SAIL_REQUIRED_VER' >&2; exit 2; }
+
+mkdir -p "$out_dir"
+smt_cache="$out_dir/sail_smt_cache"
+sail_dir="$(cd "$(dirname "$sail_bin")/../share/sail" && pwd)"
+
+cd "$riscv_dir/model"
+SAIL_DIR="$sail_dir" "$sail_bin" \
+  --strict-var --strict-bitvector --strict-exponentials \
+  --require-version "$required_ver" \
+  --memo-z3-path "$smt_cache" \
+  --config "$config" \
+  --lean \
+  --memo-z3 \
+  --lean-output-dir "$out_dir" \
+  --lean-force-output \
+  --lean-non-beq-type instruction \
+  --lean-non-beq-type ExecutionResult \
+  --lean-non-beq-type Step \
+  --lean-noncomputable \
+  --lean-noncomputable-function encdec_forwards \
+  --lean-noncomputable-function encdec_backwards \
+  --lean-noncomputable-function encdec_forwards_matches \
+  --lean-noncomputable-function encdec_backwards_matches \
+  --lean-noncomputable-function encdec_compressed_forwards \
+  --lean-noncomputable-function encdec_compressed_backwards \
+  --lean-noncomputable-function encdec_compressed_forwards_matches \
+  --lean-noncomputable-function encdec_compressed_backwards_matches \
+  --lean-import-file ../handwritten_support/RiscvExtras.lean \
+  -o Lean_RV64D \
+  riscv.sail_project \
+  "${modules[@]}"
+
+# Work around leanprover/lean4#13858 (fixed by leanprover/lean4#15682, not in
+# Lean 4.35): a run of non-final `pure (...)` statements in a `do` block takes
+# time exponential in the run's length to elaborate. `print_rvfi_exec` in
+# RvfiDii.lean has a run of 18, which alone takes 20 to 30 minutes on CI.
+# `discard <| pure (...)` is also a no-op statement and elaborates in linear
+# time. Nothing in the model or the proofs calls `print_rvfi_exec`.
+# mit-pdos/xv6iris applies the same rewrite.
+rvfi="$out_dir/Lean_RV64D/LeanRV64D/RvfiDii.lean"
+sed 's/(pure (print_/(discard <| pure (print_/g' "$rvfi" > "$rvfi.tmp"
+mv "$rvfi.tmp" "$rvfi"
+if grep -q '(pure (print_' "$rvfi"; then
+  echo 'regen-sail-model: RvfiDii.lean rewrite left a `(pure (print_` behind' >&2
+  exit 1
+fi
+
+# Post-processing of the generated tree.
+#
+# a. Sail's Lean backend starts every generated file with
+#      set_option maxHeartbeats 1_000_000_000
+#      set_option maxRecDepth 1_000_000
+#    so that no declaration can ever hit a limit. Both lines are dropped: the
+#    checked-in model is then elaborated at Lean's default limits (200000
+#    heartbeats, maxRecDepth 512), the same as the proofs built on it, and no
+#    file-wide limit remains in the closure of the headline theorem. The script
+#    fails if a generated file does not carry exactly one copy of each line, so a
+#    change in Sail's output cannot pass silently. The generator copies
+#    FakeReal and SpecializationV1 from the Sail compiler's Lean backend
+#    (src/sail_lean_backend/Sail/ in rems-project/sail at the [compiler] commit
+#    of PROVENANCE.toml, verified: the copies differ from those files only in
+#    THE_MODULE_NAME being replaced by LeanRV64D) and RiscvExtras from
+#    sail-riscv's handwritten support
+#    (the --lean-import-file above); none of the three carries the two lines.
+#
+# b. A few declarations still exceed a default limit. Each gets a
+#    `set_option ... in` directly before it (the declarations have no doc comment
+#    or attribute), with the smallest value that passes rounded up to the next 50
+#    (next 50000 for heartbeats). The values are measured with the options Lake
+#    passes when it builds the module (`--tstack`, `--setup`), not with a plain
+#    `lean` run, which gave smaller numbers:
+#    - is_CSR_accessible, read_CSR and write_CSR are one generated if-chain over
+#      every CSR address;
+#    - encdec_backwards is the decoder mapping over every 32-bit instruction, and
+#      encdec_backwards_matches is the same mapping returning a Bool.
+#    Proofs unfold the CSR chains and the mapping, so they are not split here. The
+#    follow-up is for the Sail Lean backend to split long chains into helper
+#    definitions, after which these options can go.
+#    The script fails unless each listed declaration is found exactly once, if
+#    any other limit option is left after step a, or if the tree does not end up
+#    with exactly the listed options.
+python3 - "$out_dir/Lean_RV64D" <<'EOF'
+import pathlib, re, sys
+
+root = pathlib.Path(sys.argv[1])
+
+# ---- a. the file-wide limit overrides -------------------------------------
+overrides = ("set_option maxHeartbeats 1_000_000_000", "set_option maxRecDepth 1_000_000")
+headerless = {"FakeReal.lean", "RiscvExtras.lean", "SpecializationV1.lean"}
+files = sorted(root.glob("LeanRV64D/**/*.lean")) + [root / "LeanRV64D.lean"]
+stripped = 0
+for path in files:
+    lines = path.read_text().split("\n")
+    if path.name in headerless:
+        if any(line in overrides for line in lines):
+            sys.exit(f"regen-sail-model: {path} unexpectedly carries a limit override")
+        continue
+    for override in overrides:
+        if lines.count(override) != 1:
+            sys.exit(f"regen-sail-model: {path} has {lines.count(override)} copies of "
+                     f"'{override}', expected exactly one")
+    path.write_text("\n".join(line for line in lines if line not in overrides))
+    stripped += 1
+if stripped == 0:
+    sys.exit("regen-sail-model: no generated file found")
+# No other limit option may remain anywhere in the tree, file-wide or local:
+# step b below adds the only ones. The check matches the option names anywhere in
+# the text, so a comment or a line break between `set_option` and the name cannot
+# hide one; Sail's output mentions them nowhere else.
+limit_name = re.compile(r"maxHeartbeats|maxRecDepth|maxSize")
+for path in files:
+    for n, line in enumerate(path.read_text().split("\n"), 1):
+        if limit_name.search(line):
+            sys.exit(f"regen-sail-model: {path}:{n} mentions a limit option after the header strip: '{line}'")
+
+# ---- b. per-declaration limits ---------------------------------------------
+LIMITS = [
+    ("SysControl", "is_CSR_accessible", [("maxRecDepth", 750)]),
+    ("ZicsrInsts", "read_CSR", [("maxRecDepth", 700)]),
+    ("ZicsrInsts", "write_CSR", [("maxRecDepth", 800)]),
+    ("InstsEnd", "encdec_backwards", [("maxRecDepth", 800)]),
+    ("InstsEnd", "encdec_backwards_matches", [("maxRecDepth", 800)]),
+]
+for module, name, options in LIMITS:
+    path = root / "LeanRV64D" / f"{module}.lean"
+    lines = path.read_text().split("\n")
+    pattern = re.compile(r"^(noncomputable )?def " + re.escape(name) + r"( |$)")
+    hits = [i for i, line in enumerate(lines) if pattern.match(line)]
+    if len(hits) != 1:
+        sys.exit(f"regen-sail-model: found {len(hits)} definitions of {name} in {path}, expected one")
+    i = hits[0]
+    if lines[i - 1] != "":
+        sys.exit(f"regen-sail-model: {name} is preceded by '{lines[i - 1]}', expected a blank line")
+    lines[i:i] = [f"set_option {option} {value} in" for option, value in options]
+    path.write_text("\n".join(lines))
+# The tree now mentions the limit options exactly on the lines step b inserted.
+expected = sorted((f"{module}.lean", f"set_option {option} {value} in")
+                  for module, _, options in LIMITS for option, value in options)
+found = sorted((path.name, line) for path in files for line in path.read_text().split("\n")
+               if limit_name.search(line))
+if found != expected:
+    sys.exit(f"regen-sail-model: the limit options in the tree are {found}, expected {expected}")
+print("regen-sail-model: post-processed the generated model", file=sys.stderr)
+EOF
+
+echo "regen-sail-model: wrote $out_dir/Lean_RV64D" >&2
