@@ -4,8 +4,11 @@ Binary Jolt is a hash-based, post-quantum proof system for 64-bit RISC-V program
 an RV64I program, optionally with integer multiplication, misaligned memory access and
 cryptographic precompiles, ran from its public input to its public output. The prover works over
 the binary field F<sub>2<sup>128</sup></sub>, commits with the WHIR polynomial commitment scheme,
-and assumes only a standard hash function (SHA3-256 or Keccak-256). Binary Jolt follows the design
-of [Jolt](https://github.com/a16z/jolt).
+and assumes only a standard hash function (SHA3-256 or Keccak-256).
+
+Binary Jolt starts from the RV64I design of [Magnetar](https://eprint.iacr.org/2026/2423), by
+Srinath Setty at Microsoft Research, and refines it. New techniques then extend this base to a full
+zkVM, with integer multiplication, efficient precompiles and continuations.
 
 **Binary Jolt proofs are not zero-knowledge.** A proof can reveal information about the execution
 beyond its public input and output, so do not use Binary Jolt to prove computations on secret
@@ -97,10 +100,10 @@ To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 
 ## Acknowledgements
 
-Binary Jolt builds on [Jolt](https://github.com/a16z/jolt), [Magnetar](https://eprint.iacr.org/2026/2423),
-[Twist and Shout](https://eprint.iacr.org/2025/105), [WHIR](https://eprint.iacr.org/2024/1586) and
-[BitZ](https://eprint.iacr.org/2026/2141). It adapts code from
-[leanVM](https://github.com/leanEthereum/leanVM), [flock](https://github.com/succinctlabs/flock),
+Binary Jolt's RV64I base follows [Magnetar](https://eprint.iacr.org/2026/2423). Binary Jolt also
+builds on [Jolt](https://github.com/a16z/jolt), [Twist and Shout](https://eprint.iacr.org/2025/105),
+[WHIR](https://eprint.iacr.org/2024/1586) and [BitZ](https://eprint.iacr.org/2026/2141).
+It adapts code from [leanVM](https://github.com/leanEthereum/leanVM), [flock](https://github.com/succinctlabs/flock),
 [bolt-rs](https://github.com/bcc-research/bolt-rs) and [Plonky3](https://github.com/Plonky3/Plonky3),
 and proofs from [jolt-qed](https://github.com/LayerZero-Labs/jolt-qed).
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists the adapted code and its licences.
