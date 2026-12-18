@@ -159,7 +159,7 @@ thiserror = "2.0.18"
 
 # Randomness
 rand = { version = "0.8.5", default-features = false }
-rand_chacha = { version = "0.3.0", default-features = false }
+rand_chacha = { version = "0.10.0", default-features = false }
 rand_core = { version = "0.6.4", default-features = false }
 
 # Serialization
