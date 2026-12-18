@@ -97,7 +97,7 @@ To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 
 ## Acknowledgements
 
-Binary Jolt builds on [Jolt](https://github.com/a16z/jolt),
+Binary Jolt builds on [Jolt](https://github.com/a16z/jolt), [Magnetar](https://eprint.iacr.org/2026/2423),
 [Twist and Shout](https://eprint.iacr.org/2025/105), [WHIR](https://eprint.iacr.org/2024/1586) and
 [BitZ](https://eprint.iacr.org/2026/2141). It adapts code from
 [leanVM](https://github.com/leanEthereum/leanVM), [flock](https://github.com/succinctlabs/flock),
