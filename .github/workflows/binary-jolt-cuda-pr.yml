@@ -85,7 +85,7 @@ jobs:
         # --all-targets enables test-utils through the crate's dev-dependency on itself. The build
         # above rejects rustc warnings in the library without test-utils.
         run: cargo clippy --locked -p binary-jolt-cuda --all-targets --features cuda -- -D warnings
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       # The runner has the CUDA runtime and no driver. The test's device holds no CUDA resources,
@@ -118,7 +118,7 @@ jobs:
           prefix-key: v0-rust-ubuntu24
           shared-key: proof-suites
           save-if: false
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Test the prover library

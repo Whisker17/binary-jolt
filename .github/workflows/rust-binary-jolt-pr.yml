@@ -169,7 +169,7 @@ jobs:
           prefix-key: v0-rust-ubuntu24
           shared-key: proof-suites
           save-if: ${{ matrix.suite == 'wire' && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Build and run the selected proof tests
@@ -218,7 +218,7 @@ jobs:
           prefix-key: v0-rust-ubuntu24
           shared-key: proof-suites
           save-if: false
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Build and run the selected proof tests
@@ -255,7 +255,7 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
           cache: false
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Test integer primality
@@ -311,7 +311,7 @@ jobs:
           prefix-key: v0-rust-ubuntu24
           shared-key: proof-suites
           save-if: false
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Run port-call fixtures
