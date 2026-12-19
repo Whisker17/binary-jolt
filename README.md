@@ -1,17 +1,19 @@
 # Binary Jolt
 
-Binary Jolt is a hash-based, post-quantum proof system for 64-bit RISC-V programs. It proves that
-an RV64I program, optionally with integer multiplication, misaligned memory access and
-cryptographic precompiles, ran from its public input to its public output. The prover works over
-the binary field F<sub>2<sup>128</sup></sub>, commits with the WHIR polynomial commitment scheme,
-and assumes only a standard hash function (SHA3-256 or Keccak-256).
+Binary Jolt is a post-quantum proof system for 64-bit RISC-V programs. It proves that an RV64I
+program ran from its public input to its public output, with optional RISC-V extensions (such as M
+for integer multiplication, division and remainder, and Zicclsm for misaligned memory access) and
+precompiles (such as binary-field multiplication, hashing and modular arithmetic). The prover works
+over the binary field F<sub>2<sup>128</sup></sub> and currently commits with the hash-based
+[WHIR](https://eprint.iacr.org/2024/1586) polynomial commitment scheme, which assumes only a
+standard hash function (SHA3-256 or Keccak-256).
 
-Like [Jolt](https://github.com/a16z/jolt), Binary Jolt uses a sum-check-based prover that commits
-as little data as possible and checks memory with Twist and Shout. Its RV64I design starts from
-[Magnetar](https://eprint.iacr.org/2026/2423), by Srinath Setty at Microsoft Research, which works
-over a binary field and proves instructions with constraints instead of Jolt's lookups. Binary Jolt
-refines this design, and new techniques extend it to a full zkVM with integer multiplication,
-efficient precompiles and continuations.
+Binary Jolt starts from [Magnetar](https://eprint.iacr.org/2026/2423), a zkVM by Srinath Setty at
+Microsoft Research that originally supported RV64I and shares design principles with
+[Jolt](https://github.com/a16z/jolt). Like Magnetar, Binary Jolt proves instruction execution
+mostly with constraints over a binary field, not with lookups as Jolt does. Binary Jolt refines
+Magnetar's RV64I design and adds new techniques for integer arithmetic (building on
+[BitZ](https://eprint.iacr.org/2026/2141)), efficient precompiles and continuations.
 
 **Binary Jolt proofs are not zero-knowledge.** A proof can reveal information about the execution
 beyond its public input and output, so do not use Binary Jolt to prove computations on secret
@@ -103,9 +105,10 @@ To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 
 ## Acknowledgements
 
-Binary Jolt builds on the design of [Jolt](https://github.com/a16z/jolt), the RV64I base of
-[Magnetar](https://eprint.iacr.org/2026/2423), [Twist and Shout](https://eprint.iacr.org/2025/105),
-[WHIR](https://eprint.iacr.org/2024/1586) and [BitZ](https://eprint.iacr.org/2026/2141).
+Binary Jolt builds on [Magnetar](https://eprint.iacr.org/2026/2423),
+[Jolt](https://github.com/a16z/jolt), [BitZ](https://eprint.iacr.org/2026/2141),
+[Twist and Shout](https://eprint.iacr.org/2025/105) and
+[WHIR](https://eprint.iacr.org/2024/1586).
 It adapts code from [leanVM](https://github.com/leanEthereum/leanVM), [flock](https://github.com/succinctlabs/flock),
 [bolt-rs](https://github.com/bcc-research/bolt-rs) and [Plonky3](https://github.com/Plonky3/Plonky3),
 and proofs from [jolt-qed](https://github.com/LayerZero-Labs/jolt-qed).
