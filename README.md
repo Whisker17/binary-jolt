@@ -6,9 +6,12 @@ cryptographic precompiles, ran from its public input to its public output. The p
 the binary field F<sub>2<sup>128</sup></sub>, commits with the WHIR polynomial commitment scheme,
 and assumes only a standard hash function (SHA3-256 or Keccak-256).
 
-Binary Jolt starts from the RV64I design of [Magnetar](https://eprint.iacr.org/2026/2423), by
-Srinath Setty at Microsoft Research, and refines it. New techniques then extend this base to a full
-zkVM, with integer multiplication, efficient precompiles and continuations.
+Like [Jolt](https://github.com/a16z/jolt), Binary Jolt uses a sum-check-based prover that commits
+as little data as possible and checks memory with Twist and Shout. Its RV64I design starts from
+[Magnetar](https://eprint.iacr.org/2026/2423), by Srinath Setty at Microsoft Research, which works
+over a binary field and proves instructions with constraints instead of Jolt's lookups. Binary Jolt
+refines this design, and new techniques extend it to a full zkVM with integer multiplication,
+efficient precompiles and continuations.
 
 **Binary Jolt proofs are not zero-knowledge.** A proof can reveal information about the execution
 beyond its public input and output, so do not use Binary Jolt to prove computations on secret
@@ -100,8 +103,8 @@ To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 
 ## Acknowledgements
 
-Binary Jolt's RV64I base follows [Magnetar](https://eprint.iacr.org/2026/2423). Binary Jolt also
-builds on [Jolt](https://github.com/a16z/jolt), [Twist and Shout](https://eprint.iacr.org/2025/105),
+Binary Jolt builds on the design of [Jolt](https://github.com/a16z/jolt), the RV64I base of
+[Magnetar](https://eprint.iacr.org/2026/2423), [Twist and Shout](https://eprint.iacr.org/2025/105),
 [WHIR](https://eprint.iacr.org/2024/1586) and [BitZ](https://eprint.iacr.org/2026/2141).
 It adapts code from [leanVM](https://github.com/leanEthereum/leanVM), [flock](https://github.com/succinctlabs/flock),
 [bolt-rs](https://github.com/bcc-research/bolt-rs) and [Plonky3](https://github.com/Plonky3/Plonky3),
