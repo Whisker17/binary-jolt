@@ -13,7 +13,7 @@ compiled code, and the other figures are estimates or cite their source.
 
 - **SLH-DSA with SHA-2** ([FIPS 205](https://doi.org/10.6028/NIST.FIPS.205)). At security
   category 1 every hash is SHA-256, and at categories 3 and 5 most hashes move to SHA-512.
-- **SHRINCS**, a hash-based signature proposed for Bitcoin in a draft BIP
+- **SHRINCS**, a hash-based signature proposed for Bitcoin in draft BIP 363
   ([SHRINCS](https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md); Kudinov and Nick,
   [ePrint 2025/2203](https://eprint.iacr.org/2025/2203)). Every hash is SHA-256.
 - **Bonsai**, a SPHINCS-style signature proposed for Zcash, at 160-bit security with 20-byte
