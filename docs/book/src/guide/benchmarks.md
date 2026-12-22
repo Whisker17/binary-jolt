@@ -90,7 +90,7 @@ up to \\(2^{26}\\) cycles at a higher prove cost. With the default mask, `--expe
 row up to \\(2^{28}\\) cycles. With mask 63 it registers the same production block row, still up to
 \\(2^{26}\\) cycles. The record names the policy, the configuration and the row.
 
-The guests follow leanXMSS and leanSPHINCS at leanVM 0d52495, whose hashes have 160-bit outputs.
+The guests follow leanXMSS and leanSPHINCS at leanVM 652b0d5, whose hashes have 160-bit outputs.
 `lean-agg.elf` reserves an 8 MiB I/O region, which holds up to 1,542 leanXMSS or 515 leanSPHINCS
 signatures. Larger batches, such as those that fill a \\(2^{26}\\)-cycle proof, need
 `lean-agg-large.elf`, which reserves 64 MiB. The driver picks the smaller region that holds the

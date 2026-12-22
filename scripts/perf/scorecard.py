@@ -83,12 +83,12 @@ QUICK_WORKLOADS: list[dict[str, Any]] = [
     {"id": "trace-threshold-mul", "suite_ref": "nullstar", "driver_workload": "trace-threshold-mul", "iters": 1_024, "config": "rv64im"},
 ]
 
-# leanVM M4 Max reference bars (README of leanVM 0d52495: 1,300 leanXMSS, 500 leanSPHINCS). The pq-sig guests must
+# leanVM M4 Max reference bars (README of leanVM 652b0d5: 1,300 leanXMSS, 500 leanSPHINCS). The pq-sig guests must
 # implement the same revision, which `build.sh` records in the artifact manifest.
-LEANVM_REV = "0d5249571e9b7fccd02e2b7a3f610b036095c65b"
+LEANVM_REV = "652b0d5b70044988073c5ebb1ae542adae741809"
 LEANVM_REF_SIGS_PER_S = {
-    "leanXMSS": 1_754.4,
-    "leanSPHINCS": 389.2,
+    "leanXMSS": 1_743.0,
+    "leanSPHINCS": 403.9,
 }
 
 

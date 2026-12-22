@@ -10,10 +10,10 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
-lean_xmss = { git = "https://github.com/leanEthereum/leanVM", rev = "0d5249571e9b7fccd02e2b7a3f610b036095c65b", default-features = false }
-lean_sphincs = { git = "https://github.com/leanEthereum/leanVM", rev = "0d5249571e9b7fccd02e2b7a3f610b036095c65b", default-features = false }
-claims = { git = "https://github.com/leanEthereum/leanVM", rev = "0d5249571e9b7fccd02e2b7a3f610b036095c65b" }
-keccak256 = { git = "https://github.com/leanEthereum/leanVM", rev = "0d5249571e9b7fccd02e2b7a3f610b036095c65b" }
+lean_xmss = { git = "https://github.com/leanEthereum/leanVM", rev = "652b0d5b70044988073c5ebb1ae542adae741809", default-features = false }
+lean_sphincs = { git = "https://github.com/leanEthereum/leanVM", rev = "652b0d5b70044988073c5ebb1ae542adae741809", default-features = false }
+claims = { git = "https://github.com/leanEthereum/leanVM", rev = "652b0d5b70044988073c5ebb1ae542adae741809" }
+keccak256 = { git = "https://github.com/leanEthereum/leanVM", rev = "652b0d5b70044988073c5ebb1ae542adae741809" }
 
 slh-dsa = { version = "0.2", default-features = false }
 

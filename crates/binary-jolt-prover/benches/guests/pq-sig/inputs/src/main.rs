@@ -3,8 +3,8 @@
 //! `pq-sig-inputs XMSS SPHINCS OUT_DIR` writes `OUT_DIR/input.bin` (public claims + `END`),
 //! `OUT_DIR/advice.bin` (untrusted signatures + `END`), and `OUT_DIR/expected.bin` (32-byte digest).
 //! The signers are leanVM's (`crates/aggregation/src/signers_cache.rs` at the pinned commit): leanXMSS signer `k`
-//! has its own key, pruned to 16 leaf indices from `FIRST_LEAF`, and signs one shared message at leaf index
-//! `FIRST_LEAF + k % 16`; leanSPHINCS signer `k` has its own key and message. The claims are sorted as leanVM's
+//! has its own key, pruned to the leaf indices `0..2^PRUNING`, and signs one shared message at leaf index
+//! `k % 2^PRUNING`; leanSPHINCS signer `k` has its own key and message. The claims are sorted as leanVM's
 //! `aggregate` sorts them.
 
 use claims::AggregateClaims;
@@ -13,8 +13,8 @@ use lean_sphincs::{
     Message as SphincsMessage, SecretKey,
 };
 use lean_xmss::{
-    LeafIndex, LeanXmssExpandedSecretKey, LeanXmssPublicKey, LeanXmssSignature,
-    Message as XmssMessage, SECRET_KEY_LEN,
+    LeanXmssExpandedSecretKey, LeanXmssPublicKey, LeanXmssSignature, Message as XmssMessage,
+    SECRET_KEY_LEN,
 };
 use pq_sig_guest::keccak::{Input, padded_words};
 use pq_sig_guest::slh::MESSAGE_LEN;
@@ -29,16 +29,14 @@ use std::{
 };
 use typenum::Unsigned;
 
-const MESSAGE_IDS: u32 = 16;
-const FIRST_LEAF: LeafIndex = 0xB2D0_5EF8;
+const PRUNING: u32 = 4;
 
 fn xmss_signer(k: usize) -> (LeanXmssPublicKey, XmssMessage, LeanXmssSignature) {
     let mut seed = [10; SECRET_KEY_LEN];
     seed[..8].copy_from_slice(&(k as u64).to_le_bytes());
-    let key = LeanXmssExpandedSecretKey::pruned(&seed, FIRST_LEAF..=FIRST_LEAF + MESSAGE_IDS - 1)
-        .expect("a range of leaf indices");
+    let key = LeanXmssExpandedSecretKey::pruned(&seed, PRUNING).expect("a pruning up to 32");
     let message = core::array::from_fn(|i| (i * 5 + 1) as u8);
-    let leaf = FIRST_LEAF + k as u32 % MESSAGE_IDS;
+    let leaf = k as u32 % (1 << PRUNING);
     (
         key.public_key(),
         message,

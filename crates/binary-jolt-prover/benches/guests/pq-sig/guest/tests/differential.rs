@@ -74,22 +74,32 @@ fn differential(
 fn lean_xmss_matches_upstream() {
     use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
     use xmss::{MESSAGE as XMSS_MESSAGE, PK as XMSS_PK};
-    let first = 0xB2D0_5EF8;
-    for k in 0..4u8 {
-        let key = LeanXmssExpandedSecretKey::pruned(&[k; 32], first..=first + 3).unwrap();
+    let signed = (0..4u8).map(|k| {
+        let key = LeanXmssExpandedSecretKey::pruned(&[k; 32], 2).unwrap();
         let message = core::array::from_fn(|i| (i as u8).wrapping_mul(k + 3));
-        let signature = lean_xmss::sign(&key, &message, first + u32::from(k));
-        let claim = [
+        let signature = lean_xmss::sign(&key, &message, k.into());
+        [
             &key.public_key().to_bytes()[..],
             &message,
             &signature.to_bytes(),
         ]
-        .concat();
+        .concat()
+    });
+    // A pruned key has only small leaf indices. These need all four bytes of theirs.
+    let records = include_str!("fixtures/lean_xmss_leaf_indices.hex").lines();
+    let known = records.filter(|line| !line.starts_with('#')).map(|line| {
+        let hex = line.split_once(' ').unwrap().1.replace(' ', "");
+        (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect()
+    });
+    for (seed, claim) in (0..).zip(signed.chain(known)) {
         let (pk, msg) = (XMSS_PK, XMSS_MESSAGE);
         differential(
             &claim,
             300,
-            k.into(),
+            seed,
             |bytes| aggregates(bytes, pk + msg, false),
             |bytes| {
                 let key = LeanXmssPublicKey::from_bytes(bytes[..pk].try_into().unwrap());
@@ -231,12 +241,11 @@ fn slh_dsa_128s_matches_rustcrypto() {
 }
 
 fn signed_xmss(count: u8) -> Vec<(LeanXmssClaim, [u8; SIG_SIZE])> {
-    let first = 0xB2D0_5EF8;
     let mut signed: Vec<_> = (0..count)
         .map(|k| {
-            let key = LeanXmssExpandedSecretKey::pruned(&[k; 32], first..=first).unwrap();
+            let key = LeanXmssExpandedSecretKey::pruned(&[k; 32], 0).unwrap();
             let message = [k; 40];
-            let signature = lean_xmss::sign(&key, &message, first);
+            let signature = lean_xmss::sign(&key, &message, 0);
             ((key.public_key(), message), signature.to_bytes())
         })
         .collect();

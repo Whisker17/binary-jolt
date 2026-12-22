@@ -1,6 +1,6 @@
 //! leanXMSS verification on lanes, the same function as `lean_xmss::verify`.
 //!
-//! A signature is `e (LE32) | R | v chain values | 32 path nodes`. The message digest is
+//! A signature is `e (BE32) | R | v chain values | 32 path nodes`. The message digest is
 //! `Keccak-256(R | P | root | FRAME | M | BE32(e))`; its first 20 bytes are `v` two-bit digits, most significant
 //! first in a byte, which must sum to `T`. Each chain walks from its digit to `w - 1`, the ends hash to the leaf, and
 //! the path folds the leaf to the root.
@@ -51,13 +51,13 @@ pub fn lane_form(signature: &[u8]) -> Vec<u64> {
     super::lane_form(signature, fields)
 }
 
-/// Whether `sig` signs the message at byte `msg` under the public key `root | P` at byte `pk`.
+/// Whether `sig` signs the message at byte `msg` under the public key `P | root` at byte `pk`.
 pub fn verify(input: &Input<'_>, pk: usize, msg: usize, sig: &[u64; SIGNATURE_WORDS]) -> bool {
     if !(input.holds(pk, PK) && input.holds(msg, MESSAGE_LEN)) {
         return false;
     }
-    let (root, p) = (read(input, pk), read(input, pk + N));
-    let e = sig[0] as u32;
+    let (p, root) = (read(input, pk), read(input, pk + N));
+    let e = (sig[0] as u32).swap_bytes();
     let e_be = u64::from(e.swap_bytes());
     let head = pack_three(&value(sig, R), &p, &root);
     let m = input.lanes::<5>(msg);
