@@ -241,7 +241,7 @@ class GitChecks(unittest.TestCase):
     # keep: (b) a malformed inventory must not stop the all-files size scan
     def test_push_missing_old_tip_reports_malformed_inventory_and_oversized_file(self):
         self.baseline()
-        self.git("update-ref", "refs/remotes/origin/feat/binary-jolt", "HEAD")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
         self.git("remote", "add", "origin", str(self.root))
         self.write(UPSTREAM, "# invalid header\nupstream.rs\n")
         self.write("upstream.rs", code(1_001))
@@ -261,7 +261,7 @@ class GitChecks(unittest.TestCase):
         self.baseline()
         self.record_checkpoint(self.git("rev-parse", "HEAD"))
         self.git("remote", "add", "origin", str(self.root))
-        feat = "refs/remotes/origin/feat/binary-jolt"
+        feat = "refs/remotes/origin/main"
         self.git("update-ref", feat, "HEAD")
         self.write("upstream.rs", code(1_001))
         self.commit("Grow a previously exempt file")
@@ -285,7 +285,7 @@ class GitChecks(unittest.TestCase):
             "sizes", base, expected=1, env={"QUICK_LINTS_BASE": before},
         )
         self.assertIn(f"inventory provenance failure: the previous tip {before} is unavailable", caps.stderr)
-        self.assertIn("merge base with origin/feat/binary-jolt is HEAD", caps.stderr)
+        self.assertIn("merge base with origin/main is HEAD", caps.stderr)
         self.assertIn("owned.rs: S1", caps.stdout)
         self.assertIn("upstream.rs: S1", caps.stdout)
 
@@ -295,7 +295,7 @@ class GitChecks(unittest.TestCase):
         self.record_checkpoint(trusted)
         self.write("current.py", "print('new tip')\n")
         pin = self.commit("Add a separate file")
-        feat = "refs/remotes/origin/feat/binary-jolt"
+        feat = "refs/remotes/origin/main"
         self.git("update-ref", feat, "HEAD")
 
         base = self.push_lint("resolve", "f" * 40).stdout.strip()
@@ -323,7 +323,7 @@ class GitChecks(unittest.TestCase):
     # keep: (a) missing, invalid, and unavailable checkpoints fail closed
     def test_push_missing_old_tip_requires_a_readable_checkpoint_commit(self):
         self.baseline()
-        feat = "refs/remotes/origin/feat/binary-jolt"
+        feat = "refs/remotes/origin/main"
         for checkpoint in (None, "not-a-sha", "f" * 40):
             with self.subTest(checkpoint=checkpoint):
                 if checkpoint is not None:

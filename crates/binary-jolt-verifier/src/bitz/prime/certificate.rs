@@ -36,7 +36,7 @@ const MAX_FACTORS: usize = {
 // Each n - 1 has at most one factor above u64::MAX. That factor is odd and
 // at most (n - 1)/2, so the chain loses at least a bit down to a 65-bit body.
 const MAX_CHAIN_NODES: usize = (u128::BITS - u64::BITS) as usize;
-const MAX_ADVICE_BYTES: usize = WORD_BYTES
+pub(crate) const MAX_ADVICE_BYTES: usize = WORD_BYTES
     + (MAX_PRIME_CANDIDATES as usize - 1) * REJECTED_BYTES
     + MAX_CHAIN_NODES * (RADIX_BYTES + size_of::<u8>() + WORD_BYTES + MAX_FACTORS * FACTOR_BYTES);
 

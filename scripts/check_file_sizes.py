@@ -686,13 +686,13 @@ def report_all(root: Path, head: dict[str, bytes]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     baseline = parser.add_mutually_exclusive_group()
-    baseline.add_argument("--base", help="ref used to find the merge base (defaults to feat/binary-jolt)")
+    baseline.add_argument("--base", help="ref used to find the merge base (defaults to main)")
     baseline.add_argument(
         "--base-tree", metavar="tree-ish",
         help="compare directly against this Git tree. A raw tree uses only its own upstream "
              "inventory and no commit waivers",
     )
-    parser.add_argument("--feature-ref", default="origin/feat/binary-jolt",
+    parser.add_argument("--feature-ref", default="origin/main",
                         help="with a commit baseline, when the merge base of HEAD and this ref is "
                              "not an ancestor of the baseline, measure layout growth from the larger "
                              "of the two; ignored if it does not resolve")
@@ -726,9 +726,7 @@ def main() -> int:
         if args.base_tree is None:
             base_ref = args.base
             if base_ref is None:
-                remotes = git(root, "for-each-ref", "--format=%(refname:short)", "refs/remotes/").decode().splitlines()
-                base_ref = next((ref for ref in ("origin/feat/binary-jolt", "private/feat/binary-jolt")
-                                 if ref in remotes), "origin/main")
+                base_ref = "origin/main"
             base = git(root, "merge-base", "--", base_ref, "HEAD").decode().strip()
             return check(root, base, base, head, args.report,
                          feature_fork(root, base, args.feature_ref))

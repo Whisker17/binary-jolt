@@ -932,3 +932,61 @@ fn affordable_first_nonce_keeps_the_original_bytes_and_duplex_state() {
         inspect_prover_lane(&metered)
     );
 }
+
+// keep: (e) A node cannot substitute, truncate, extend or misroute a child's certificate.
+#[test]
+#[expect(
+    clippy::indexing_slicing,
+    reason = "generated sampled-prime frame offsets"
+)]
+fn certified_node_advice_binds_child_kind_and_transcript() {
+    use crate::certified_advice::{record_verifier_advice, with_certified_advice};
+    use crate::join::union::ChildKind;
+    let invalid = PrimeError::Certificate;
+    let sample = || run(prime_p1()).0;
+    let (expected, bytes) = record_verifier_advice(ChildKind::Base, invalid, sample).unwrap();
+    let replay = |bytes: &[u8]| with_certified_advice(ChildKind::Base, bytes, invalid, sample);
+    assert_eq!(replay(&bytes), Ok(expected));
+    assert!(with_certified_advice(ChildKind::Recursive, &bytes, invalid, sample).is_err());
+    assert!(with_certified_advice(ChildKind::Base, &bytes, invalid, || Ok(())).is_err());
+    assert!(replay(&[]).is_err());
+    assert!(replay(&bytes[..bytes.len() - 1]).is_err());
+    let mut extended = bytes.clone();
+    extended.push(0);
+    assert!(replay(&extended).is_err());
+    let length = (extended.len() - 10) as u32;
+    extended[6..10].copy_from_slice(&length.to_le_bytes());
+    assert!(replay(&extended).is_err());
+    let mut other = prime_p1();
+    other[0] = candidate(P2);
+    let (_, swapped) = record_verifier_advice(ChildKind::Base, invalid, || run(other).0).unwrap();
+    assert!(replay(&swapped).is_err());
+}
+
+// keep: (e) Both child domains must check the radix witness after accepting its frame.
+#[test]
+#[expect(
+    clippy::indexing_slicing,
+    reason = "first radix byte after the frame and candidate"
+)]
+fn certified_advice_checks_radix_in_both_child_domains() {
+    use crate::certified_advice::{record_verifier_advice, with_certified_advice};
+    use crate::join::union::ChildKind;
+    let invalid = PrimeError::Certificate;
+    let sample = || run(prime_p1()).0;
+    for kind in [ChildKind::Base, ChildKind::Recursive] {
+        let (expected, mut bytes) = record_verifier_advice(kind, invalid, sample).unwrap();
+        assert_eq!(
+            with_certified_advice(kind, &bytes, invalid, sample),
+            Ok(expected)
+        );
+        bytes[10 + 16] ^= 1;
+        let mut sampler_rejected = false;
+        let result = with_certified_advice(kind, &bytes, invalid, || {
+            let result = sample();
+            sampler_rejected = result.is_err();
+            result
+        });
+        assert!(sampler_rejected && result.is_err(), "{kind:?}");
+    }
+}

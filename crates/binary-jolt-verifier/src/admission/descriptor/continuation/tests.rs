@@ -102,14 +102,14 @@ fn chunk_membership_keeps_fixture_dimensions_and_resources() {
                 }
                 let oversized = DomainContext {
                     dimensions: Dimensions {
-                        ram_bits: 21,
+                        ram_bits: 32,
                         ..dimensions
                     },
                     ..context
                 };
                 assert_eq!(
                     descriptor.validate_context::<WhirBits>(&oversized),
-                    Err(DomainError::Dimension("RAM"))
+                    Err(DomainError::Context("continuation scope"))
                 );
             }
         }
@@ -167,35 +167,21 @@ fn activation_keeps_production_membership_closed() {
     );
 }
 
-// keep: (e) enforces benchmark bounds for every admitted chunk role
+// keep: (e) enforces the general trace bound for every admitted chunk role
 #[test]
-fn other_m_benchmark_rows_keep_chunk_bounds() {
+fn m_fixture_rows_keep_chunk_bounds() {
     for (name, descriptor) in rows::catalogue().unwrap() {
         let configuration = descriptor.fields().configuration;
-        if name == "benchmark" && configuration.m() && configuration != RV64IM_ZICCLSM_XKECCAK {
+        if name == "fixture" && configuration.m() {
             let mode = if descriptor.fields().program_modes == 1 {
                 ProgramMode::Public
             } else {
                 ProgramMode::Committed
             };
-            for mask in [
-                descriptor.fields().sizes.ram_bits,
-                descriptor.fields().sizes.bytecode_bits,
-                descriptor.fields().sizes.image_bits,
-            ] {
-                assert_eq!(mask >> 21, 0);
-            }
             for domain in &descriptor.fields().record_domains {
-                // A straddle is at most one record per cycle, so its domain spans the
-                // benchmark trace bound of 2^26 cycles.
-                let log_max = if domain.key.component_slot == ZICCLSM_SLOT {
-                    26
-                } else {
-                    24
-                };
-                assert_eq!(domain.key_log_rows_max, log_max);
-                assert_eq!(domain.present_log_rows >> (log_max + 1), 0);
-                assert_eq!(domain.max_real_records, 1 << log_max);
+                assert_eq!(domain.key_log_rows_max, 28);
+                assert_eq!(domain.present_log_rows >> 29, 0);
+                assert_eq!(domain.max_real_records, 1 << 28);
             }
             let mut metadata = metadata(configuration, 6, 2, 2);
             metadata.pad_index = configuration.ap().then_some(1);
@@ -210,7 +196,7 @@ fn other_m_benchmark_rows_keep_chunk_bounds() {
                 parameter_set: REGISTERED_SET,
                 metadata: &metadata,
             };
-            for trace_bits in [21, 25, 26] {
+            for trace_bits in [21, 26, 28] {
                 context.dimensions.trace_bits = trace_bits;
                 for role in [Role::Single, Role::First, Role::Middle, Role::Last] {
                     context.role = role;
@@ -218,7 +204,7 @@ fn other_m_benchmark_rows_keep_chunk_bounds() {
                 }
             }
             context.role = Role::Single;
-            context.dimensions.trace_bits = 27;
+            context.dimensions.trace_bits = 29;
             assert_eq!(
                 descriptor.validate_context::<WhirBits>(&context),
                 Err(DomainError::Dimension("trace"))
@@ -227,18 +213,18 @@ fn other_m_benchmark_rows_keep_chunk_bounds() {
     }
 }
 
-// keep: (e) rejects oversized benchmark chunk geometry
+// keep: (e) rejects oversized fixture chunk geometry
 #[test]
-fn rv64im_zicclsm_xkeccak_benchmark_chunks_keep_bound_geometry() {
+fn rv64im_zicclsm_xkeccak_fixture_chunks_keep_bound_geometry() {
     let configuration = RV64IM_ZICCLSM_XKECCAK;
     let mut metadata = metadata(configuration, 19, 22, 2);
     metadata.pad_index = Some(1);
     for (mode_bit, mode) in [(1, ProgramMode::Public), (2, ProgramMode::Committed)] {
-        let descriptor = rows::benchmark(configuration, mode_bit).unwrap();
+        let descriptor = rows::fixture(configuration, mode_bit).unwrap();
         let mut context = DomainContext {
             dimensions: Dimensions {
-                trace_bits: 26,
-                ram_bits: 26,
+                trace_bits: 28,
+                ram_bits: 31,
                 bytecode_bits: 19,
             },
             mode,
@@ -250,13 +236,18 @@ fn rv64im_zicclsm_xkeccak_benchmark_chunks_keep_bound_geometry() {
             context.role = role;
             descriptor.validate_context::<WhirBits>(&context).unwrap();
         }
-        context.dimensions.trace_bits = 27;
+        context.dimensions.trace_bits = 29;
         assert_eq!(
             descriptor.validate_context::<WhirBits>(&context),
             Err(DomainError::Dimension("trace"))
         );
-        context.dimensions.trace_bits = 26;
-        context.dimensions.ram_bits = 27;
+        context.dimensions.trace_bits = 28;
+        context.dimensions.ram_bits = 32;
+        assert_eq!(
+            descriptor.validate_context::<WhirBits>(&context),
+            Err(DomainError::Context("continuation scope"))
+        );
+        context.role = Role::Single;
         assert_eq!(
             descriptor.validate_context::<WhirBits>(&context),
             Err(DomainError::Dimension("RAM"))
@@ -274,14 +265,14 @@ fn production_dimension_masks_match_reviewed_domain_boundaries() {
         (trace_min - 1, false),
         (trace_min, true),
         (20, true),
-        (26, true),
-        (27, false),
+        (28, true),
+        (29, false),
         (32, false),
     ];
-    let ram_cases = [(4, false), (5, true), (28, true), (29, false), (33, false)];
+    let ram_cases = [(4, false), (5, true), (31, true), (32, false), (33, false)];
     for &(trace_bits, trace_valid) in &trace_cases {
         for &(ram_bits, ram_valid) in &ram_cases {
-            for (bytecode_bits, bytecode_valid) in [(0, false), (1, true), (24, true), (25, false)]
+            for (bytecode_bits, bytecode_valid) in [(0, false), (1, true), (28, true), (29, false)]
             {
                 assert_eq!(
                     row.validate_dimensions(Dimensions {
@@ -378,9 +369,31 @@ fn production_declaration_boundaries_distinguish_absence_from_zero_records() {
         (cap, 1 << cap, true),
         (cap, (1 << cap) + 1, false),
     ];
+    let mulmod_cases = [
+        (0, 0, false),
+        (0, 1, true),
+        (23, 1 << 23, true),
+        (23, (1 << 23) + 1, false),
+        (24, 1 << 24, true),
+        (25, (1 << 24) + 1, false),
+        (26, 1 << 26, false),
+    ];
+    let invmod_cases = [
+        (0, 0, false),
+        (0, 1, true),
+        (24, 1 << 24, true),
+        (24, (1 << 24) + 1, false),
+        (25, 1 << 25, true),
+        (26, (1 << 25) + 1, false),
+        (26, 1 << 26, false),
+    ];
     for domain in &descriptor.fields().record_domains {
         let cases: &[(u8, u64, bool)] = match domain.key.component_slot {
-            INTEGER_SLOT => &m_cases,
+            INTEGER_SLOT => match domain.key.bigint_ordinal() {
+                None => &m_cases,
+                Some(ordinal) if ordinal.is_multiple_of(2) => &mulmod_cases,
+                Some(_) => &invmod_cases,
+            },
             KECCAK_SLOT => &[
                 (0, 0, false),
                 (0, 1, true),

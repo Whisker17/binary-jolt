@@ -1,11 +1,11 @@
 //! Register read checking over shared compact memory groups.
 
+use super::address::scatter_weights;
 use crate::plane::{BinaryJoltPlane, BinaryWitnessView, DigitWord};
 use crate::state::BinaryProofState;
 #[cfg(feature = "allocative")]
 use allocative::Allocative;
 use binary_jolt_arith::{BitLinearMap, Configuration};
-use binary_jolt_kernels::memory::{row_weights, RowWeight};
 use binary_jolt_kernels::packed::scatter::ScatterPlan;
 use binary_jolt_kernels::registers::{
     register_claims_with_reflection, PairReads, RawInc, RegistersCore,
@@ -210,7 +210,7 @@ impl<D: DigitWord> HostRegisters<D> {
         let (_, weights) = match &mut self.residue {
             Some(weights) => weights,
             residue => {
-                let weights = row_weights(&self.plan, RowWeight::Eq(cycle))
+                let [weights] = scatter_weights(self.trace.source(), &self.plan, [(cycle, None)])
                     .map_err(BinaryJoltKernelError::from)?;
                 residue.insert((cycle.to_vec(), weights))
             }

@@ -16,13 +16,50 @@ pub(super) fn project_columns(columns: &Range<usize>, bound: usize) -> Range<usi
     }
 }
 
-pub(super) fn bind_column_weights(weights: &mut Vec<F128>) {
+fn bind_column_weights(weights: &mut Vec<F128>) {
     let half = weights.len() / 2;
     if half > 0 {
         for pair in 0..half {
             weights[pair] = weights[2 * pair] + weights[2 * pair + 1];
         }
         weights.truncate(half);
+    }
+}
+
+/// Groups with equal column halves omit the high bit until its round.
+/// Summing its two equality weights also works at Boolean coordinates.
+#[derive(Default)]
+pub(super) struct ColumnWeights {
+    full: Vec<F128>,
+    half: Vec<F128>,
+}
+
+impl ColumnWeights {
+    pub(super) fn new(full: Vec<F128>, repeated: bool) -> Self {
+        let half = if repeated {
+            let (lo, hi) = full.split_at(full.len() / 2);
+            lo.par_iter().zip(hi).map(|(&a, &b)| a + b).collect()
+        } else {
+            Vec::new()
+        };
+        Self { full, half }
+    }
+
+    pub(super) fn bind(&mut self) {
+        bind_column_weights(&mut self.full);
+        bind_column_weights(&mut self.half);
+    }
+
+    pub(super) fn get(&self, repeated: bool) -> &[F128] {
+        if repeated {
+            &self.half
+        } else {
+            &self.full
+        }
+    }
+
+    pub(super) fn prefixes(&self) -> [ColumnPrefix; 2] {
+        [ColumnPrefix::new(&self.full), ColumnPrefix::new(&self.half)]
     }
 }
 
@@ -36,11 +73,11 @@ pub(super) fn constant_evals(arity: usize, weight: F128) -> [F128; 4] {
 
 /// The sum of all column equality weights is one. The prefix table gives
 /// the mass inside or outside an interval with two reads, even at Boolean points.
-pub(super) struct ColumnWeights {
+pub(super) struct ColumnPrefix {
     prefix: Vec<F128>,
 }
 
-impl ColumnWeights {
+impl ColumnPrefix {
     pub(super) fn new(weights: &[F128]) -> Self {
         let mut prefix = Vec::with_capacity(weights.len() + 1);
         prefix.push(ZERO);
@@ -63,20 +100,21 @@ impl ColumnWeights {
     }
 }
 
-/// Sparse column bank across all remaining column variables. Every omitted
-/// column has ONE in every child lane; odd boundary pairs synthesize the
-/// implicit ONE sibling on the even (left) or odd (right) side as needed.
+/// Sparse column bank across all remaining column variables. Within each
+/// distinct half, omitted columns have ONE in every lane. Odd boundary
+/// pairs synthesize the implicit ONE sibling on either side.
 /// Once the last column variable binds (`column_log == 0`), the one remaining
 /// row per group resumes in [`DenseLayer`].
 pub(super) struct SparseColumns {
     arity: usize,
     column_log: usize,
     groups: Vec<ColumnGroup>,
-    column_weights: Vec<F128>,
+    column_weights: ColumnWeights,
     group_weights: Vec<F128>,
 }
 
 struct ColumnGroup {
+    repeated: bool,
     first: usize,
     values: Vec<F128>,
 }
@@ -119,7 +157,7 @@ fn sum_group<const A: usize>(
     values: &[F128],
     column_weights: &[F128],
     outer: F128,
-    prefix: &ColumnWeights,
+    prefix: &ColumnPrefix,
     endpoint: Endpoint,
 ) -> [F128; 4] {
     let count = values.len() / A;
@@ -192,42 +230,58 @@ impl SparseColumns {
     /// round's sums in the same pass, handling arbitrary (even or odd) ranges.
     pub(super) fn from_rows(
         arity: usize,
-        weights: (Vec<F128>, Vec<F128>),
+        weights: (ColumnWeights, Vec<F128>),
         column_log: usize,
-        ranges: impl Iterator<Item = Range<usize>>,
+        ranges: impl Iterator<Item = (Range<usize>, bool)>,
         rows: &PatternRows<'_, '_>,
         endpoint: Option<Endpoint>,
     ) -> (Self, [F128; 4]) {
         if arity == 2 {
-            Self::from_rows_of::<2>(weights, column_log, ranges, rows, endpoint)
+            Self::from_rows_of::<2>(
+                weights,
+                column_log,
+                ranges,
+                |i| rows.pair_of(i),
+                |i| rows.row_of(i),
+                endpoint,
+            )
         } else {
-            Self::from_rows_of::<4>(weights, column_log, ranges, rows, endpoint)
+            Self::from_rows_of::<4>(
+                weights,
+                column_log,
+                ranges,
+                |i| rows.pair_of(i),
+                |i| rows.row_of(i),
+                endpoint,
+            )
         }
     }
 
-    fn from_rows_of<const A: usize>(
-        weights: (Vec<F128>, Vec<F128>),
+    pub(super) fn from_rows_of<const A: usize>(
+        weights: (ColumnWeights, Vec<F128>),
         column_log: usize,
-        ranges: impl Iterator<Item = Range<usize>>,
-        rows: &PatternRows<'_, '_>,
+        ranges: impl Iterator<Item = (Range<usize>, bool)>,
+        pair_of: impl Fn(usize) -> [[F128; A]; 2] + Sync,
+        row_of: impl Fn(usize) -> [F128; A] + Sync,
         endpoint: Option<Endpoint>,
     ) -> (Self, [F128; 4]) {
         let _span = tracing::info_span!("bitz.product_tree_dense", sparse = true).entered();
         let (column_weights, group_weights) = weights;
-        let prefix = endpoint.map(|_| ColumnWeights::new(&column_weights));
+        let prefixes = endpoint.map(|_| column_weights.prefixes());
         let ranges = ranges.collect::<Vec<_>>();
         let (groups, evals): (Vec<_>, Vec<_>) = ranges
             .into_par_iter()
             .zip(&group_weights)
             .enumerate()
-            .map(|(group, (range, &outer))| {
+            .map(|(group, ((range, repeated), &outer))| {
+                let column_weights = column_weights.get(repeated);
+                let prefix = prefixes.as_ref().map(|p| &p[usize::from(repeated)]);
                 let count = range.len();
                 if count == 0 {
-                    let evals = prefix
-                        .as_ref()
-                        .map_or([ZERO; 4], |_| constant_evals(A, outer));
+                    let evals = prefix.map_or([ZERO; 4], |_| constant_evals(A, outer));
                     return (
                         ColumnGroup {
+                            repeated,
                             first: 0,
                             values: Vec::new(),
                         },
@@ -244,7 +298,7 @@ impl SparseColumns {
                 let mut cursor = 0usize;
                 let mut pair = pair_start;
                 if first & 1 == 1 {
-                    let high = rows.row_of::<A>(offset);
+                    let high = row_of(offset);
                     values[..A].copy_from_slice(&high);
                     if let Some(ep) = endpoint {
                         sums.add_pair_of::<A>(column_weights[pair], [ONE; A], high, ep);
@@ -255,7 +309,7 @@ impl SparseColumns {
                 let full_pairs = (count - cursor) / 2;
                 for k in 0..full_pairs {
                     let row_idx = cursor + 2 * k;
-                    let [low, high] = rows.pair_of::<A>(offset + row_idx);
+                    let [low, high] = pair_of(offset + row_idx);
                     let out = row_idx * A;
                     values[out..out + A].copy_from_slice(&low);
                     values[out + A..out + 2 * A].copy_from_slice(&high);
@@ -266,16 +320,23 @@ impl SparseColumns {
                 cursor += 2 * full_pairs;
                 pair += full_pairs;
                 if cursor < count {
-                    let low = rows.row_of::<A>(offset + cursor);
+                    let low = row_of(offset + cursor);
                     values[cursor * A..(cursor + 1) * A].copy_from_slice(&low);
                     if let Some(ep) = endpoint {
                         sums.add_pair_of::<A>(column_weights[pair], low, [ONE; A], ep);
                     }
                 }
-                let evals = prefix.as_ref().map_or([ZERO; 4], |prefix| {
+                let evals = prefix.map_or([ZERO; 4], |prefix| {
                     group_evals::<A>(sums, outer, prefix, pair_start..pair_end)
                 });
-                (ColumnGroup { first, values }, evals)
+                (
+                    ColumnGroup {
+                        repeated,
+                        first,
+                        values,
+                    },
+                    evals,
+                )
             })
             .unzip();
         let sparse = Self {
@@ -298,7 +359,7 @@ impl SparseColumns {
 
     fn round_of<const A: usize>(&self, endpoint: Endpoint) -> [F128; 4] {
         let _span = tracing::info_span!("bitz.product_tree_dense", sparse = true).entered();
-        let prefix = ColumnWeights::new(&self.column_weights);
+        let prefixes = self.column_weights.prefixes();
         self.groups
             .par_iter()
             .zip(&self.group_weights)
@@ -306,9 +367,9 @@ impl SparseColumns {
                 sum_group::<A>(
                     group.first,
                     &group.values,
-                    &self.column_weights,
+                    self.column_weights.get(group.repeated),
                     outer,
-                    &prefix,
+                    &prefixes[usize::from(group.repeated)],
                     endpoint,
                 )
             })
@@ -341,21 +402,28 @@ impl SparseColumns {
         let _span = tracing::info_span!("bitz.product_tree_dense", sparse = true).entered();
         self.column_log -= 1;
         if self.column_log > 0 {
-            bind_column_weights(&mut self.column_weights);
-            let column_weights = &self.column_weights;
-            let prefix = endpoint.map(|_| ColumnWeights::new(column_weights));
+            self.column_weights.bind();
+            let prefixes = endpoint.map(|_| self.column_weights.prefixes());
             let evals = self
                 .groups
                 .par_iter_mut()
                 .zip(&self.group_weights)
                 .map(|(group, &outer)| {
+                    // Restore both siblings before the high column bit becomes
+                    // the active variable. Their difference is exactly zero.
+                    if group.repeated && self.column_log == 1 {
+                        debug_assert_eq!(group.first, 0);
+                        group.values.resize(2 * A, ONE);
+                        group.values.extend_from_within(..);
+                        group.repeated = false;
+                    }
+                    let column_weights = self.column_weights.get(group.repeated);
+                    let prefix = prefixes.as_ref().map(|p| &p[usize::from(group.repeated)]);
                     let old_first = group.first;
                     let old_count = group.values.len() / A;
                     if old_count == 0 {
                         group.first = 0;
-                        return prefix
-                            .as_ref()
-                            .map_or([ZERO; 4], |_| constant_evals(A, outer));
+                        return prefix.map_or([ZERO; 4], |_| constant_evals(A, outer));
                     }
                     let new_first = old_first >> 1;
                     let new_end = (old_first + old_count).div_ceil(2);
@@ -433,7 +501,7 @@ impl SparseColumns {
                     }
                     group.first = new_first;
                     group.values.truncate(new_count * A);
-                    prefix.as_ref().map_or([ZERO; 4], |prefix| {
+                    prefix.map_or([ZERO; 4], |prefix| {
                         group_evals::<A>(sums, outer, prefix, next_pair_start..next_pair_end)
                     })
                 })
@@ -470,7 +538,7 @@ impl SparseColumns {
 fn group_evals<const A: usize>(
     sums: RoundSums,
     outer: F128,
-    prefix: &ColumnWeights,
+    prefix: &ColumnPrefix,
     pairs: Range<usize>,
 ) -> [F128; 4] {
     let padding = constant_evals(A, outer * prefix.outside(&pairs));

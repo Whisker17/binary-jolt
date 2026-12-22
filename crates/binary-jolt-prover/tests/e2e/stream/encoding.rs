@@ -388,7 +388,8 @@ fn extended_counting_loop_preserves_seeded_field_order() {
         (0..256_u64).map(|i| i * 0x0101).collect::<Vec<_>>()
     );
     stream.finish().unwrap();
-    for b in [0, 25] {
+    assert!(StaticGeometry::new(28, 3).is_ok());
+    for b in [0, 29] {
         assert!(StaticGeometry::new(b, 3).is_err());
     }
     check_malformed(&bytes, &reads, &preprocessing, &statement);

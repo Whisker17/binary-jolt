@@ -386,6 +386,7 @@ fn constant_product_matches_materialized_rounds() {
                     let mut dense = Zerocheck::new(fq, &[], &challenges);
                     dense.blocks.push(Block {
                         offset: 0,
+                        paired_offset: None,
                         log_capacity: layout.log_slots(),
                         values: BlockValues::Integers(&blocks[0]),
                         weights: SplitEq::new(&fq, fq.one(), &challenges.tau[1..]),
@@ -405,6 +406,51 @@ fn constant_product_matches_materialized_rounds() {
                     let blocks = BlockWitness::all(&fq, &layout, &invalid).unwrap();
                     assert_eq!(blocks[0].constant_operand(), None);
                 }
+            });
+        })
+        .unwrap();
+}
+
+// keep: (c) Sharing matching products preserves every round and both block positions.
+#[test]
+fn paired_products_match_separate_folds() {
+    Modulus::new((1 << 118) - 5)
+        .unwrap()
+        .with_lease(|fq| {
+            fq.lease_pool(2).unwrap().install(|| {
+                let mut input = Witness::default();
+                for op in [MOpcode::MUL, MOpcode::MULHU] {
+                    input.records[op as usize] = (1..=1024)
+                        .map(|i| op.encode(u64::MAX - i, i * 37))
+                        .collect();
+                }
+                let layout = IntegerLayout::new(&input.counts()).unwrap();
+                let logical = PackedLogical::new(&layout, &input).unwrap();
+                let blocks = BlockWitness::all(&fq, &layout, &logical).unwrap();
+                let challenges = OuterChallenges {
+                    tau: vec![fq.from_u64(7); layout.log_slots()],
+                    eta: vec![fq.one()],
+                };
+                let mut paired = Zerocheck::new(fq, &blocks, &challenges);
+                assert_eq!(paired.blocks.len(), 1);
+                let mut separate = Zerocheck::new(fq, &blocks[..1], &challenges);
+                separate
+                    .blocks
+                    .extend(Zerocheck::new(fq, &blocks[1..], &challenges).blocks);
+                for round in 0..layout.log_slots() {
+                    assert_eq!(
+                        paired.coefficients(round, fq.zero()).unwrap(),
+                        separate.coefficients(round, fq.zero()).unwrap()
+                    );
+                    let r = fq.from_u64(round as u64 + 11);
+                    paired.bind(r).unwrap();
+                    separate.bind(r).unwrap();
+                }
+                assert_eq!(paired.claims(), separate.claims());
+                input.records[MOpcode::MULHU as usize][30].advice ^= 1;
+                let invalid = PackedLogical::new(&layout, &input).unwrap();
+                let blocks = BlockWitness::all(&fq, &layout, &invalid).unwrap();
+                assert_eq!(Zerocheck::new(fq, &blocks, &challenges).blocks.len(), 2);
             });
         })
         .unwrap();

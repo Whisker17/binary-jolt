@@ -158,7 +158,7 @@ impl DeferredSources {
         if let (Some((shape, bank)), &[challenge]) = (&self.cached_shape, self.bound.as_slice()) {
             let tile = &mut outputs[*shape][..2 * len];
             tile.copy_from_slice(&bank[2 * start..2 * (start + len)]);
-            F128::fold_adjacent_assign(tile, challenge);
+            crate::simd::fold(tile, challenge);
             // The cached values already include this shape's sparse overlays.
             masks[*shape] = 0;
         }

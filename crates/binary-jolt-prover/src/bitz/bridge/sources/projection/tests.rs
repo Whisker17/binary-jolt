@@ -287,3 +287,42 @@ fn prefix_window_visits_follow_intersections_across_stripes() {
         assert!(tables.iter().all(|table| table[1][0] == F128::one()));
     }
 }
+
+// keep: (c) Contracting a partial final tile must use the right low row and coefficient.
+#[test]
+fn word_map_split_matches_gathered_bits() {
+    let point = (0..12).map(|i| F128::from_raw(i + 9)).collect();
+    let rows = (1..=128).map(F128::from_raw).collect();
+    let tensor = OmegaTensor::new(0, point, TableBits::Word, rows).unwrap();
+    let omega = Omega::tensors(vec![tensor.scaled(F128::from_raw(17))]).unwrap();
+    let plan = Projection::new(
+        8191,
+        &[Request {
+            source: 0,
+            shape: SourceShape::Word,
+            omega: &omega,
+        }],
+    )
+    .unwrap();
+    let word = |i: usize| (i as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    let gathered = plan
+        .gather(|_, range, output| {
+            for (dst, value) in output.iter_mut().zip(range.map(word)) {
+                *dst = value;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let expected = gathered[0]
+        .iter()
+        .map(|[a, b]| super::dot(a, b))
+        .sum::<F128>();
+    let split = plan
+        .split(|range, columns| {
+            columns[0].clear();
+            columns[0].extend(range.map(word));
+            Ok::<_, VerifierError>(())
+        })
+        .unwrap();
+    assert_eq!(split, [expected]);
+}

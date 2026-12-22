@@ -761,7 +761,7 @@ fn bind_plan(
     for &(first, row) in &plan.selectors {
         scratch
             .selectors
-            .push(cycle_tables.eval_selector(cycle, first, row));
+            .push(cycle_tables.eval_selector(first, row));
     }
     for span in &plan.spans {
         cycle_tables.ensure(&span.prefix.cycle, cycle);

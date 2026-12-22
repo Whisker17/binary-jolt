@@ -22,6 +22,7 @@
 use binary_jolt_arith::integer::MOpcode;
 use binary_jolt_integer::{ProofPrime, Residue};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use super::claims::{eq_at_index, eq_points};
 use super::layout::{columns_for_width, ClassKind, IntegerLayout, Rectangle};
@@ -171,7 +172,7 @@ pub(crate) struct RectanglePlan(PlanKind);
 #[derive(Debug)]
 enum PlanKind {
     M(&'static StaticPlan),
-    Bigint(BigintLimbs),
+    Bigint(Arc<BigintLimbs>),
 }
 
 impl RectanglePlan {
@@ -182,7 +183,7 @@ impl RectanglePlan {
                 StaticPlan::of(opcode, first_bit, log_width).map(PlanKind::M)?
             }
             ClassKind::Bigint(class) => {
-                BigintLimbs::new(class, first_bit, log_width).map(PlanKind::Bigint)?
+                BigintLimbs::shared(class, first_bit, log_width).map(PlanKind::Bigint)?
             }
         };
         Some(Self(inner))

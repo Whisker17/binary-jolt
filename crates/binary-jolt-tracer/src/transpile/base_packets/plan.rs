@@ -99,6 +99,21 @@ impl<'a> NativeBasePlan<'a> {
         lowest_address -> u64,
     );
 
+    pub(super) fn extension_index(self, pc: u64) -> Result<u32, TranspileError> {
+        self.lowered_index(pc).ok_or(TranspileError::TraceLog(
+            "invalid native base extension capture",
+        ))
+    }
+
+    pub(super) fn port_index(self, pc: u64) -> Result<u32, TranspileError> {
+        self.lowered_index(pc)
+            .ok_or(TranspileError::TraceLog("invalid native fixture call site"))
+    }
+
+    fn lowered_index(self, pc: u64) -> Option<u32> {
+        self.index_of_pc(pc).and_then(|i| u32::try_from(i).ok())
+    }
+
     pub(in crate::transpile) fn index_of_pc(self, pc: u64) -> Option<usize> {
         match self {
             Self::Registered(bytecode) => bytecode.index_of_pc(pc),

@@ -258,7 +258,8 @@ pub(in crate::verifier) fn verify<S: BitsCommitmentScheme, T: SessionTranscript>
                 for ((record, member), endpoint) in
                     cycles.integer.iter().zip(hosts.integer).zip(ends.integer)
                 {
-                    integer_claims.extend(record.claims(&endpoint.point, member.output_claims())?);
+                    integer_claims
+                        .extend(record.verifier_claims(&endpoint.point, member.output_claims())?);
                 }
                 Ok((
                     output,

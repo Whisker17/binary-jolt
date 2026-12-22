@@ -58,9 +58,9 @@ mod driver {
         admission::{
             descriptor::{
                 rows::{self, RV64IM_ALL_XBIGINT},
-                ContinuationScope, RegistrationDescriptor,
+                RegistrationDescriptor,
             },
-            Admission, AdmissionError, DescriptorPolicy,
+            Admission, DescriptorPolicy,
         },
         advice::AdviceRegion,
         commitment::BitsGeometry,
@@ -251,25 +251,15 @@ mod driver {
             })
     }
 
-    /// The benchmark row admits traces through log T 26, but the certificate covers
-    /// it only for configurations without Xbigint. Under release admission the
-    /// others register their certified fixture row, which admits traces through log T 22.
+    /// The fixture row of `configuration` and `mode`, which admits traces through log T 28.
     fn single_row(
         configuration: Configuration,
         mode: ProgramMode,
         policy: DescriptorPolicy,
     ) -> DynResult<(RegistrationDescriptor, &'static str, Admission)> {
-        let benchmark =
-            rows::benchmark_for_configuration(configuration, mode, ContinuationScope::SingleOnly)?;
-        match Admission::admit(policy, &benchmark.encode()) {
-            Ok(admission) => Ok((benchmark, "benchmark", admission)),
-            Err(AdmissionError::RouteUndefined) if policy == DescriptorPolicy::release() => {
-                let fixture = rows::fixture(configuration, 1 << mode as u8)?;
-                let admission = Admission::admit(policy, &fixture.encode())?;
-                Ok((fixture, "fixture", admission))
-            }
-            Err(error) => Err(error.into()),
-        }
+        let fixture = rows::fixture(configuration, 1 << mode as u8)?;
+        let admission = Admission::admit(policy, &fixture.encode())?;
+        Ok((fixture, "fixture", admission))
     }
 
     fn measure_and_print(spec: WorkloadSpec, cli: &Cli) -> DynResult<()> {

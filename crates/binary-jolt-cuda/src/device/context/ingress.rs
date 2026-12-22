@@ -1,16 +1,15 @@
 //! Pipelined copy-and-compute staging for on-card trace ingress.
 
-use std::sync::TryLockError;
-
 use rayon::prelude::*;
 
 use super::*;
+use crate::device::upload::UploadGuard;
 
 /// Double-buffered copy-and-compute pipeline that reuses two scratch slots
 /// carved out of the committed-rows region itself (zero extra VRAM).
 pub(crate) struct CompactIngressPipe<'a> {
     ctx: &'a ProofContext,
-    slot: MutexGuard<'a, usize>,
+    slot: UploadGuard<'a>,
     base_addr: u64,
     dev_slots: [Handle; 2],
     slot_bytes: usize,
@@ -46,11 +45,7 @@ impl ProofContext {
         {
             return Err(OpError::Address.into());
         }
-        let slot = match device.upload_next.try_lock() {
-            Ok(slot) => slot,
-            Err(TryLockError::Poisoned(error)) => error.into_inner(),
-            Err(TryLockError::WouldBlock) => return Err(OpError::UploadBusy.into()),
-        };
+        let slot = device.upload_next.lock()?;
         self.selected(|device, state| state.order_copy_after_compute(device, state.compute_tail))?;
         let base_start = usize::try_from(offset).map_err(|_| OpError::Address)?;
         let scratch_start = usize::try_from(scratch_offset).map_err(|_| OpError::Address)?;

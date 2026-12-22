@@ -68,7 +68,7 @@ impl Fixture {
         let descriptor = if advised {
             rows::continuation_advice_benchmark(RV64IM_ZICCLSM_XKECCAK)?
         } else {
-            rows::benchmark(Configuration::RV64I.with(Addon::M), 2)?
+            rows::fixture(Configuration::RV64I.with(Addon::M), 2)?
         };
         let configuration = descriptor.fields().configuration;
         let admission = Admission::admit(DescriptorPolicy::experimental(), &descriptor.encode())?;

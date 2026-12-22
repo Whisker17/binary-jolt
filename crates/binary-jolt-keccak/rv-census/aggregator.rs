@@ -24,15 +24,15 @@ use crate::{
 use binary_jolt_verifier::admission::descriptor::rows;
 #[cfg(not(target_os = "zkvm"))]
 use binary_jolt_verifier::{
-    admission::descriptor::RegistrationDescriptor, bitz::prime::record_prime_advice, proof::Header,
-    snapshot::SnapshotCertificateBytes, verifier::check_packed_child_with_header,
+    admission::descriptor::RegistrationDescriptor, certified_advice::record_verifier_advice,
+    proof::Header, snapshot::SnapshotCertificateBytes, verifier::check_packed_child_with_header,
 };
 use binary_jolt_verifier::{
     admission::{
         descriptor::MAX_DESCRIPTOR_BYTES, Admission, AdmissionError, ContinuationPolicy,
         DescriptorPolicy,
     },
-    bitz::prime::with_certified_prime,
+    certified_advice::{with_certified_advice, MAX_CHILD_ADVICE_BYTES},
     join::{
         group::{
             AuthenticatedNode, ContextKeys, IntervalReceipt, NativeAdmission, VerifiedInterval,
@@ -116,7 +116,7 @@ impl<'a> NodeRoute<'a> {
 const BASE: u64 = 1;
 const RECURSIVE: u64 = 2;
 const ITEM_HEADER_BYTES: usize = 3 * size_of::<u64>();
-/// One directory slot, the tag and the request and prime advice lengths.
+/// One directory slot, the tag and the request and verifier advice lengths.
 pub const CHILD_HEADER_BYTES: usize = size_of::<u64>() + ITEM_HEADER_BYTES;
 const CONTEXT: u64 = Status::Context as u64;
 const VERIFY: u64 = Status::Verification as u64;
@@ -270,11 +270,11 @@ pub fn verify_framed<A: Borrow<Admission>>(
             }
         }
         let child = AdviceChild::read(first, &mut stream)?;
-        let prime_advice = padded_blob(&mut stream)?;
+        let verifier_advice = bounded_padded_blob(&mut stream, MAX_CHILD_ADVICE_BYTES)?;
         if !stream.empty() {
             return Err(FRAME);
         }
-        with_certified_prime(prime_advice, VERIFY, || {
+        with_certified_advice(first, verifier_advice, VERIFY, || {
             match child {
                 AdviceChild::Base(bytes) => {
                     let child = verify_base_child(
@@ -544,7 +544,7 @@ impl<T: AsRef<[u8]>> AdviceChild<T> {
                     descriptor = Some(encoding);
                 }
                 let admission = packer.base_admission.as_ref().ok_or(ADMISSION)?;
-                let ((), prime_advice) = record_prime_advice(|| {
+                let ((), verifier_advice) = record_verifier_advice(self.kind(), FRAME, || {
                     request.with_cached_parameters(
                         &mut packer.base_key,
                         KeyRoute::Framed(admission),
@@ -566,12 +566,12 @@ impl<T: AsRef<[u8]>> AdviceChild<T> {
                     let _ = SnapshotCertificateBytes::from_bytes(n, port.certificate)
                         .map_err(|_| FRAME)?;
                 }
-                PackedChild::new(BASE, descriptor, bytes, prime_advice)
+                PackedChild::new(BASE, descriptor, bytes, verifier_advice)
             }
             AdviceChild::Recursive(bytes) => {
                 let bytes = bytes.as_ref();
                 let child = Child::parse(bytes)?;
-                let ((), prime_advice) = record_prime_advice(|| {
+                let ((), verifier_advice) = record_verifier_advice(self.kind(), FRAME, || {
                     child.with_cached_node(packer.recursive.as_mut().ok_or(ADMISSION)?, |node| {
                         check_packed_child_with_header(
                             node.proof,
@@ -584,7 +584,7 @@ impl<T: AsRef<[u8]>> AdviceChild<T> {
                         .map_err(|_| FRAME)
                     })?
                 })?;
-                PackedChild::new(RECURSIVE, None, bytes, prime_advice)
+                PackedChild::new(RECURSIVE, None, bytes, verifier_advice)
             }
         }
     }
@@ -595,7 +595,7 @@ struct PackedChild<'a> {
     tag: u64,
     descriptor: Option<Vec<u8>>,
     body: &'a [u8],
-    prime_advice: Vec<u8>,
+    verifier_advice: Vec<u8>,
     len: usize,
 }
 
@@ -605,7 +605,7 @@ impl<'a> PackedChild<'a> {
         tag: u64,
         descriptor: Option<Vec<u8>>,
         body: &'a [u8],
-        prime_advice: Vec<u8>,
+        verifier_advice: Vec<u8>,
     ) -> Result<Self, u64> {
         let descriptor_bytes = match &descriptor {
             Some(bytes) if bytes.len() <= MAX_DESCRIPTOR_BYTES => {
@@ -615,14 +615,14 @@ impl<'a> PackedChild<'a> {
             None => 0,
         };
         let mut len = ITEM_HEADER_BYTES + descriptor_bytes;
-        for payload in [body, &prime_advice] {
+        for payload in [body, &verifier_advice] {
             len = len.checked_add(padded_len(payload)?).ok_or(FRAME)?;
         }
         Ok(Self {
             tag,
             descriptor,
             body,
-            prime_advice,
+            verifier_advice,
             len,
         })
     }
@@ -634,7 +634,7 @@ impl<'a> PackedChild<'a> {
             blob(frame, descriptor);
         }
         blob(frame, self.body);
-        blob(frame, &self.prime_advice);
+        blob(frame, &self.verifier_advice);
     }
 }
 

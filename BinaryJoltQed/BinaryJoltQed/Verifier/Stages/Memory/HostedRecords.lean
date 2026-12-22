@@ -43,12 +43,10 @@ structure KeccakRecord where
   `crates/binary-jolt-verifier/src/stages/link/keccak_port/link.rs::KeccakPortShape::link_outputs` -/
   outputs : List F128
 
-/-- The joint record check for the `familyCount` occupied binary-field families.
-`crates/binary-jolt-verifier/src/stages/link/binary.rs::BinaryProof` at `9780f8d31a` -/
+/-- The joint record check for the `familyCount` occupied binary-field families. -/
 structure BinaryRecords (familyCount : Nat) where
   /-- The evaluations for each family in catalogue order. Placement determines the
-  length of each list, which the decoder must check.
-  `crates/binary-jolt-verifier/src/stages/link/binary.rs::PreparedRecords::read_outputs` at `9780f8d31a` -/
+  length of each list, which the decoder must check. -/
   outputs : Vector (List F128) familyCount
 
 /-- The final evaluations for the families that access RAM through ports, with the optional
@@ -82,8 +80,7 @@ structure ExtendedProgramTableBatch (configuration : Configuration) {logT : Nat}
     (Vector KeccakRecord
       ((exponents.keccakShort.satisfies (· != 0)).toNat +
        (exponents.keccakSponge.satisfies (· != 0)).toNat))
-  /-- One output group per occupied binary-field family, Xgf128 before Zbc.
-  `crates/binary-jolt-verifier/src/stages/link/binary.rs::PreparedRecords::read_outputs` at `9780f8d31a` -/
+  /-- One output group per occupied binary-field family, Xgf128 before Zbc. -/
   binaryRecords : When exponents.binaryOccupied
     (BinaryRecords
       ((exponents.gfMultiply.satisfies (· != 0)).toNat +

@@ -16,7 +16,7 @@ use crate::statement::PinnedContinuationGeometry;
 use crate::{
     admission::{
         bounds::CompilationBound,
-        descriptor::{admission::Admission, rows},
+        descriptor::{admission::Admission, exponent_mask, rows, rows::TRACE_MAX},
     },
     advice::{check_context, check_trace_context, AdviceError},
     bitz::{
@@ -358,7 +358,7 @@ fn superseded_t25_xbigint_descriptor_stays_retired() {
 }
 
 #[test]
-fn exact_scope_has_no_fixture_or_benchmark_fallback() {
+fn exact_scope_has_no_fixture_fallback() {
     let row = continuation_advice_benchmark(RV64IM_ZICCLSM_XKECCAK).unwrap();
     assert!(Admission::admit(
         DescriptorPolicy::release(),
@@ -369,7 +369,6 @@ fn exact_scope_has_no_fixture_or_benchmark_fallback() {
     .is_none());
     for other in [
         rows::fixture(RV64IM_ZICCLSM_XKECCAK, 2).unwrap(),
-        rows::benchmark(RV64IM_ZICCLSM_XKECCAK, 2).unwrap(),
         rows::advice_fixture(RV64IM_ZICCLSM_XKECCAK).unwrap(),
     ] {
         assert_ne!(other.digest(), row.digest());

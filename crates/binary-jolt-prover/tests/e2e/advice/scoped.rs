@@ -60,6 +60,26 @@ fn trace_program(
     log_t: u8,
     continuations: bool,
 ) -> Traced {
+    trace_program_with_policy(
+        descriptor,
+        config,
+        words,
+        bytes,
+        log_t,
+        continuations,
+        DescriptorPolicy::experimental(),
+    )
+}
+
+fn trace_program_with_policy(
+    descriptor: &RegistrationDescriptor,
+    config: MemoryConfig,
+    words: &[u32],
+    bytes: &[u8],
+    log_t: u8,
+    continuations: bool,
+    policy: DescriptorPolicy,
+) -> Traced {
     let elf = build_elf64(words, &[], StrtabOrder::GnuLd);
     let (preprocessing, admitted) = ProverPreprocessing::<WhirBits>::new_advice_descriptor(
         &elf,
@@ -68,7 +88,7 @@ fn trace_program(
         (),
         continuations,
         descriptor.fields().configuration,
-        &Admission::admit(DescriptorPolicy::experimental(), &descriptor.encode()).unwrap(),
+        &Admission::admit(policy, &descriptor.encode()).unwrap(),
     )
     .unwrap();
     assert_eq!(
@@ -107,6 +127,54 @@ fn trace_program(
         preprocessing,
         statement,
         execution,
+    }
+}
+
+// keep: (b) advised Zbc without M must admit an empty first chunk and a later carryless product
+#[test]
+fn advised_zbc_without_m_proves_after_a_record_free_chunk() {
+    use binary_jolt_arith::{Addon, Configuration, FamilyKind};
+    use binary_jolt_verifier::proof::inspect;
+
+    let (config, [base, load, rhs, _, store, halt]) = super::committed::mul_program();
+    let mut words = vec![base, load, rhs];
+    words.resize(64, asm::addi(0, 0, 0));
+    let clmul = crate::binary_fixture::binary_word(0x33, 5, 1, 8, 6, 7);
+    words.extend([clmul, store, halt]);
+    let input = 23_u64;
+    let advice = input.to_le_bytes();
+    let configurations = Configuration::ALL
+        .into_iter()
+        .filter(|c| c.zicclsm() && c.zbc() && !c.m())
+        .flat_map(|c| [c, c.with(Addon::Xbigint)]);
+    for configuration in configurations {
+        let row = rows::continuation_advice_benchmark(configuration).unwrap();
+        let traced = trace_program_with_policy(
+            &row,
+            config,
+            &words,
+            &advice,
+            6,
+            configuration.ap(),
+            DescriptorPolicy::release(),
+        );
+        assert_eq!(
+            traced.statement.device.outputs,
+            (input ^ (input << 1)).to_le_bytes()
+        );
+        let run = chunks::prove_run(&traced, &advice, 2).unwrap();
+        assert_eq!(run.chunks.len(), 2, "{configuration}");
+        for (index, chunk) in run.chunks.iter().enumerate() {
+            let header = inspect(&chunk.proof, &traced.preprocessing, &chunk.statement).unwrap();
+            assert_eq!(header.records().iter().len(), index);
+            assert_eq!(
+                header
+                    .records()
+                    .family_capacity(FamilyKind::CarrylessMultiply),
+                index as u64,
+            );
+        }
+        package::check_complete_run(&traced, &run);
     }
 }
 

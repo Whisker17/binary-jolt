@@ -20,7 +20,7 @@ use continuation_keccak_timing::WallTiming;
 
 use super::continuation_cpu::{
     allocator::{AllocationMeasurement, CountingAllocator},
-    emit, peak_rss, Options, ScopedRowRequired, Spans,
+    emit, peak_rss, Device, Options, ScopedRowRequired, Spans,
 };
 use crate::ethblock_config::block_memory;
 #[cfg(feature = "continuation-heap")]
@@ -29,7 +29,7 @@ use binary_jolt_arith::{Addon, Configuration};
 use binary_jolt_isa::DecodeMode;
 use binary_jolt_prover::{
     backend::BinaryJoltBackend,
-    continuation::{handoff, ChunkBuilder, ChunkProver},
+    continuation::{handoff, ChunkBuilder, ChunkProver, CutterCounters},
     prover::ProverPreprocessing,
 };
 use binary_jolt_trace::preprocess_with_configuration;
@@ -75,15 +75,16 @@ use tracing_subscriber::{
 };
 
 mod output;
+use output::ChunkDigest;
 mod routing;
 use routing::{scoped_policy, Routing};
 mod parity;
-mod producer;
-use producer::{PreparedChunk, PreparedCut, Producer};
-pub(super) mod resources;
+pub(crate) mod producer;
+pub(crate) use producer::{PreparedChunk, PreparedCut, Producer, TraceSummary};
+pub(crate) mod resources;
 use resources::Resources;
 
-type BenchResult<T> = Result<T, Box<dyn Error + Send + Sync>>;
+pub(crate) type BenchResult<T> = Result<T, Box<dyn Error + Send + Sync>>;
 const ADVISED_CHUNK_CAP: u32 = 256;
 const SCOPED_CONFIGURATION: Configuration = Configuration::ALL_ON.with(Addon::Xbigint);
 
@@ -197,7 +198,7 @@ fn streaming_benchmark_delivers_keccak_ports_before_cut() -> BenchResult<()> {
     Ok(())
 }
 
-struct AdviceTrace {
+pub(crate) struct AdviceTrace {
     bytes: Vec<u8>,
     protected: ProtectedWords,
 }
@@ -239,18 +240,19 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for MemorySpans {
     }
 }
 
-struct Output<'a> {
+pub(crate) struct Output<'a> {
     options: &'a Options,
-    cap: usize,
+    pub(crate) cap: usize,
     chain: Sha256,
     certificate_bytes: usize,
     preprocessing: &'a ProverPreprocessing<WhirBits>,
-    spans: Spans,
+    pub(crate) spans: Spans,
     start: Instant,
     chunks: Vec<ChunkProof>,
     /// The receipt of each proved chunk's one verification, aligned with `chunks`.
     receipts: Vec<VerifiedChunk>,
     certificates: Vec<SnapshotCertificate>,
+    digests: Vec<ChunkDigest>,
     cycles: usize,
     trace_s: f64,
     prove_s: f64,
@@ -260,13 +262,38 @@ struct Output<'a> {
     bytes: usize,
 }
 
-pub(super) fn run() -> BenchResult<()> {
+pub(crate) struct CudaStreamRequest<'a, 'b, 'o> {
+    pub(crate) options: &'a Options,
+    pub(crate) preprocessing: &'a ProverPreprocessing<WhirBits>,
+    pub(crate) statement: &'a Statement,
+    pub(crate) setup: &'a ChunkSetup<'a, 'b>,
+    pub(crate) config: MemoryConfig,
+    pub(crate) decode: DecodeMode,
+    pub(crate) elf: Vec<u8>,
+    pub(crate) input: Vec<u8>,
+    pub(crate) process_start: Instant,
+    pub(crate) output: &'a mut Output<'o>,
+}
+
+pub(crate) struct CudaStreamOutcome {
+    pub(crate) summary: TraceSummary,
+    pub(crate) counters: CutterCounters,
+    pub(crate) telemetry: Value,
+}
+
+pub(crate) trait StreamDevice {
+    fn check_options(&self, options: &Options) -> BenchResult<()>;
+    fn prove_cuda(&self, request: CudaStreamRequest<'_, '_, '_>) -> BenchResult<CudaStreamOutcome>;
+}
+
+pub(super) fn run_with_device(device: &dyn StreamDevice) -> BenchResult<()> {
     let process_start = Instant::now();
     let options = Options::read()?;
+    device.check_options(&options)?;
     if options.scoped_row {
         let row = scoped_block_row(&options)?;
         let policy = scoped_policy(&options);
-        return run_options(options, process_start, &row, policy);
+        return run_options(options, process_start, &row, policy, device);
     }
     let row = if options.configuration.m() {
         let staged = options.family_protocol == "staged";
@@ -277,9 +304,7 @@ pub(super) fn run() -> BenchResult<()> {
         if options.untrusted_advice {
             rows::continuation_advice_benchmark(options.configuration)?
         } else if staged && !options.configuration.xkeccak() {
-            rows::named("integer-continuation-benchmark", options.configuration, 2)?
-        } else if staged {
-            rows::benchmark(options.configuration, mode)?
+            rows::fixture(options.configuration, 2)?
         } else {
             rows::fixture(options.configuration, mode)?
         }
@@ -289,17 +314,14 @@ pub(super) fn run() -> BenchResult<()> {
         } else {
             ProgramMode::Committed
         };
-        rows::benchmark_for_configuration(
-            options.configuration,
-            mode,
-            ContinuationScope::TestChunks,
-        )?
+        rows::fixture_for_scope(options.configuration, mode, ContinuationScope::TestChunks)?
     };
     run_options(
         options,
         process_start,
         &row,
         DescriptorPolicy::experimental(),
+        device,
     )
 }
 
@@ -411,19 +433,19 @@ fn emit_scoped_pins(
 
 /// The inputs every chunk builder of one run shares, so that the measured
 /// prover proves the same chunks.
-struct ChunkSetup<'a, 'b> {
-    log_t: TraceExponent,
+pub(crate) struct ChunkSetup<'a, 'b> {
+    pub(crate) log_t: TraceExponent,
     preprocessing: &'a ProverPreprocessing<WhirBits>,
     statement: &'a Statement,
     ram_exponents: Option<&'a [u8]>,
     parameters: &'a ParameterSet,
-    backend: &'a BinaryJoltBackend<F128>,
+    pub(crate) backend: &'a BinaryJoltBackend<F128>,
     advice: Option<&'b [u8]>,
     routing: &'b Routing,
 }
 
 impl<'a> ChunkSetup<'a, '_> {
-    fn builder(&self) -> BenchResult<ChunkBuilder<'a, WhirBits>> {
+    pub(crate) fn builder(&self) -> BenchResult<ChunkBuilder<'a, WhirBits>> {
         let builder = ChunkBuilder::new(
             self.preprocessing,
             self.statement,
@@ -444,6 +466,7 @@ fn run_options(
     process_start: Instant,
     row: &RegistrationDescriptor,
     policy: DescriptorPolicy,
+    device: &dyn StreamDevice,
 ) -> BenchResult<()> {
     let admission = Admission::admit(policy, &row.encode())?;
     let routing = Routing::new(&options, row, admission.policy())?;
@@ -481,9 +504,11 @@ fn run_options(
     {
         return Err("invalid trace size, threads, scale, chunks or baseline mode".into());
     }
-    ThreadPoolBuilder::new()
-        .num_threads(options.threads)
-        .build_global()?;
+    let mut pool = ThreadPoolBuilder::new().num_threads(options.threads);
+    if options.device == Device::Cuda {
+        pool = pool.stack_size(16 << 20);
+    }
+    pool.build_global()?;
     let spans = Spans::default();
     let selected_cuts = match env::var("JOLT_CONTINUATION_PROVE_CUTS") {
         Ok(cuts) => {
@@ -727,19 +752,11 @@ fn run_options(
             .run(advice);
         }
     }
-    let prover = setup.prover()?;
-    let (builder, mut sealer) = prover.into_parts();
-    let counters = builder.counters();
     let advice_bytes = setup.advice.map_or(0, <[u8]>::len);
-    let builder = match &selected_cuts {
-        Some(cuts) => builder.admitting_cuts(cuts),
-        None => builder,
-    };
     if let Some(path) = &options.directory {
         fs::create_dir(path)?;
     }
     let start = Instant::now();
-    emit(json!({"kind":"host_setup","setup_s":process_start.elapsed().as_secs_f64()}))?;
     let mut host_chunks = 0;
     let mut host_trace_s = 0.0;
     let mut host_build_s = 0.0;
@@ -757,6 +774,7 @@ fn run_options(
         chunks: Vec::new(),
         receipts: Vec::new(),
         certificates: Vec::new(),
+        digests: Vec::new(),
         cycles: 0,
         trace_s: 0.0,
         prove_s: 0.0,
@@ -765,69 +783,108 @@ fn run_options(
         glue_s: 0.0,
         bytes: 0,
     };
-    let producer = Producer {
-        options: &options,
-        preprocessing: &preprocessing,
-        statement: &statement,
-        builder,
-        spans: output.spans.clone(),
-        config,
-        decode,
-        elf,
-        input,
-        advice,
-        selected_cuts: selected_cuts.as_deref(),
-    };
-    let summary = handoff::run(
-        move |send| producer.run(send),
-        |prepared| -> BenchResult<()> {
-            let PreparedChunk {
-                chunk,
-                spans,
-                trace_s,
-                cycles,
-            } = match prepared {
-                PreparedCut::Assembled(chunk) => *chunk,
-                PreparedCut::Skipped { index, cycles, cut } => {
-                    tracing::info_span!("continuation.skip")
-                        .in_scope(|| sealer.skip_planned(*cut))?;
-                    return emit(json!({"kind":"unproved_cut","index":index,"cycles":cycles}));
+    let (summary, counters, advised_execution, cuda) = if options.device == Device::Cuda {
+        if selected_cuts.is_some() {
+            return Err(
+                "CUDA continuation runs do not support JOLT_CONTINUATION_PROVE_CUTS".into(),
+            );
+        }
+        let CudaStreamOutcome {
+            summary,
+            counters,
+            telemetry,
+        } = device.prove_cuda(CudaStreamRequest {
+            options: &options,
+            preprocessing: &preprocessing,
+            statement: &statement,
+            setup: &setup,
+            config,
+            decode,
+            elf,
+            input,
+            process_start,
+            output: &mut output,
+        })?;
+        (summary, counters, None, Some(telemetry))
+    } else {
+        let prover = setup.prover()?;
+        let (builder, mut sealer) = prover.into_parts();
+        let counters = builder.counters();
+        let builder = match &selected_cuts {
+            Some(cuts) => builder.admitting_cuts(cuts),
+            None => builder,
+        };
+        // CPU pipeline clock starts after prover setup; CUDA keeps the pre-request start.
+        output.start = Instant::now();
+        emit(json!({"kind":"host_setup","setup_s":process_start.elapsed().as_secs_f64()}))?;
+        let producer = Producer {
+            options: &options,
+            preprocessing: &preprocessing,
+            statement: &statement,
+            builder,
+            spans: output.spans.clone(),
+            config,
+            decode,
+            elf,
+            input,
+            advice,
+            selected_cuts: selected_cuts.as_deref(),
+        };
+        let summary = handoff::run(
+            move |send| producer.run(send),
+            |prepared| -> BenchResult<()> {
+                let PreparedChunk {
+                    chunk,
+                    spans,
+                    trace_s,
+                    cycles,
+                } = match prepared {
+                    PreparedCut::Assembled(chunk) => *chunk,
+                    PreparedCut::Skipped { index, cycles, cut } => {
+                        tracing::info_span!("continuation.skip")
+                            .in_scope(|| sealer.skip_planned(*cut))?;
+                        return emit(json!({"kind":"unproved_cut","index":index,"cycles":cycles}));
+                    }
+                };
+                let index = chunk
+                    .statement()
+                    .continuation
+                    .as_ref()
+                    .map_or(0, Continuation::index) as usize;
+                let _consume = tracing::info_span!("continuation.consume", chunk = index).entered();
+                if options.command == "witness" {
+                    let build_s = spans
+                        .iter()
+                        .filter(|(k, _)| k.ends_with(":continuation.chunk"))
+                        .map(|(_, v)| v)
+                        .sum::<f64>();
+                    emit(
+                        json!({"kind":"host_chunk","index":host_chunks,"cycles":cycles,
+                                "trace_s":trace_s,"host_build_s":build_s,"spans":spans,
+                                "peak_rss_bytes":peak_rss()?,"peak_requested_bytes":CountingAllocator::peak_bytes()}),
+                    )?;
+                    host_chunks += 1;
+                    host_trace_s += trace_s;
+                    host_build_s += build_s;
+                    return Ok(());
                 }
-            };
-            let index = chunk
-                .statement()
-                .continuation
-                .as_ref()
-                .map_or(0, Continuation::index) as usize;
-            let _consume = tracing::info_span!("continuation.consume", chunk = index).entered();
-            if options.command == "witness" {
-                let build_s = spans
-                    .iter()
-                    .filter(|(k, _)| k.ends_with(":continuation.chunk"))
-                    .map(|(_, v)| v)
-                    .sum::<f64>();
-                emit(
-                    json!({"kind":"host_chunk","index":host_chunks,"cycles":cycles,
-                        "trace_s":trace_s,"host_build_s":build_s,"spans":spans,
-                        "peak_rss_bytes":peak_rss()?,"peak_requested_bytes":CountingAllocator::peak_bytes()}),
-                )?;
-                host_chunks += 1;
-                host_trace_s += trace_s;
-                host_build_s += build_s;
-                return Ok(());
-            }
-            if index >= output.cap {
-                return Err("execution exceeds requested chunk count; reduce input scale".into());
-            }
-            if options.memory_spans {
-                resources::record_cycles(index, cycles, chunk.witness())?;
-            }
-            let started = Instant::now();
-            let proof = sealer.prove_cpu_stream(chunk)?;
-            let prepared = output.prepared_metrics(spans, trace_s, started)?;
-            output.record(proof, cycles, prepared, sealer.advised_execution())
-        },
-    )?;
+                if index >= output.cap {
+                    return Err(
+                        "execution exceeds requested chunk count; reduce input scale".into(),
+                    );
+                }
+                if options.memory_spans {
+                    resources::record_cycles(index, cycles, chunk.witness())?;
+                }
+                let started = Instant::now();
+                let proof = sealer.prove_cpu_stream(chunk)?;
+                let prepared = output.prepared_metrics(spans, trace_s, started, None)?;
+                output.record(proof, cycles, prepared, sealer.advised_execution())
+            },
+        )?;
+        let advised_execution = sealer.advised_execution().cloned();
+        (summary, counters, advised_execution, None)
+    };
     drop(resource_sampler);
     let cutter = routing.report(&counters, advice_bytes)?;
     let real_cycles = summary.cycles;
@@ -837,7 +894,7 @@ fn run_options(
         let mut row = json!({"kind":"census","parallel_trace":options.trace_parallel,
             "peak_requested_bytes":peak,"final_requested_bytes":stats.final_bytes,
             "guest":options.guest,"count":options.count,"input_scale":options.scale,
-            "cycles":real_cycles,"trace_s":start.elapsed().as_secs_f64(),
+            "cycles":real_cycles,"trace_s":output.start.elapsed().as_secs_f64(),
             "peak_rss_bytes":peak_rss()?,"output_checked":true});
         if options.symbol_census {
             if let Some(fields) = row.as_object_mut() {
@@ -864,7 +921,6 @@ fn run_options(
     if expected_chunks.is_some_and(|n| n != chunks) {
         return Err("execution does not fill requested chunks; increase input scale".into());
     }
-    let advised_execution = sealer.advised_execution().cloned();
     if jeth && !stopped {
         if let Some(path) = &options.directory {
             // The trace has checked these public outputs including the terminal phase word.
@@ -903,9 +959,17 @@ fn run_options(
             Ok(output.prove_s / chunks as f64 / seconds)
         })
         .transpose()?;
-    let sha256 = hex(&output.chain.finalize());
+    let chain = std::mem::replace(&mut output.chain, Sha256::new());
+    let sha256 = hex(&chain.finalize());
+    if let Some(path) = &options.proof_digests {
+        output.write_proof_digests(path, &sha256)?;
+    }
     let (stats, peak) = measurement.finish_with_peak();
-    let mut receipt = json!({"producer_wait_s":summary.wait_s,"parallel_trace":options.trace_parallel,"kind":"total","output_checked":!stopped,"certificate_links_verified":output.certificates.len(),"complete":join_time.is_some(),"sha256":sha256,"peak_requested_bytes":peak,"final_requested_bytes":stats.final_bytes,"certificate_bytes":output.certificate_bytes,"guest":options.guest,"configuration":options.configuration.to_string(),"count":options.count,"input_scale":options.scale,"log_T":options.log_T,"chunks":output.chunks.len(),"cycles":output.cycles,"traced_cycles":real_cycles,"padded_cycles":chunks * (1_usize << options.log_T),"trace_s":output.trace_s,"prove_s":output.prove_s,"per_chunk_prove_s":output.prove_s/chunks as f64,"core_prove_s":output.core_prove_s,"per_chunk_core_prove_s":output.core_prove_s/chunks as f64,"verify_s":output.verify_s+join_s,"join_verify_s":join_s,"peak_rss_bytes":peak_rss()?,"proof_bytes":output.bytes,"glue_s":output.glue_s,"glue_share":output.glue_s/output.prove_s,"single_proof_ratio":baseline,"process_s":process_start.elapsed().as_secs_f64(),"wall_s":start.elapsed().as_secs_f64(),"verified":join_time.is_some(),"join_verified":join_time.is_some()});
+    let mut receipt = json!({"producer_wait_s":summary.wait_s,"parallel_trace":options.trace_parallel,"kind":"total","output_checked":!stopped,"certificate_links_verified":output.certificates.len(),"complete":join_time.is_some(),"sha256":sha256,"peak_requested_bytes":peak,"final_requested_bytes":stats.final_bytes,"certificate_bytes":output.certificate_bytes,"guest":options.guest,"configuration":options.configuration.to_string(),"count":options.count,"input_scale":options.scale,"log_T":options.log_T,"chunks":output.chunks.len(),"cycles":output.cycles,"traced_cycles":real_cycles,"padded_cycles":chunks * (1_usize << options.log_T),"trace_s":output.trace_s,"prove_s":output.prove_s,"per_chunk_prove_s":output.prove_s/chunks as f64,"core_prove_s":output.core_prove_s,"per_chunk_core_prove_s":output.core_prove_s/chunks as f64,"verify_s":output.verify_s+join_s,"join_verify_s":join_s,"peak_rss_bytes":peak_rss()?,"proof_bytes":output.bytes,"glue_s":output.glue_s,"glue_share":output.glue_s/output.prove_s,"single_proof_ratio":baseline,"process_s":process_start.elapsed().as_secs_f64(),"wall_s":output.start.elapsed().as_secs_f64(),"verified":join_time.is_some(),"join_verified":join_time.is_some()});
+    if let Some(telemetry) = cuda {
+        receipt["device"] = json!("cuda");
+        receipt["cuda"] = telemetry;
+    }
     if let Some(common) = advised_execution.filter(|_| join_time.is_some()) {
         let final_chunk = output.chunks.last().ok_or("missing advised chunk")?;
         let device = &final_chunk.statement.device;

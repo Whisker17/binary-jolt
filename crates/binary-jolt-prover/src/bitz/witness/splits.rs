@@ -203,6 +203,17 @@ pub(crate) fn evaluate_batch(
             }
             if !decode {
                 for (selector, column) in selectors.iter().zip(&mut *words) {
+                    if let Some(PackedRead::Bits {
+                        view,
+                        shift: 0,
+                        mask: u64::MAX,
+                    }) = selector.packed
+                    {
+                        if let Some(values) = logical.word_view(opcode, range.clone(), view) {
+                            column.extend(values);
+                            continue;
+                        }
+                    }
                     column.extend(
                         range
                             .clone()

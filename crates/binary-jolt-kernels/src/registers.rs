@@ -249,11 +249,7 @@ impl Address {
     fn bind(&mut self, bit: usize, r: F128) {
         let cells = self.memory.configuration().register_count() >> bit;
         self.checkpoints.par_iter_mut().for_each(|checkpoint| {
-            for index in 0..cells / 2 {
-                let a = checkpoint[2 * index];
-                let b = checkpoint[2 * index + 1];
-                checkpoint[index] = a + r * (a + b);
-            }
+            crate::simd::fold(&mut checkpoint[..cells], r);
         });
         for index in 0..cells / 2 {
             let a = self.final_state[2 * index];
@@ -320,34 +316,22 @@ struct CycleFill {
 
 impl CycleFill {
     #[inline(always)]
-    fn next_row<const PAIR: bool>(
+    fn next_pair_row(
         &self,
         cycle: usize,
         value: &mut F128,
         increments: &mut &[(usize, F128)],
     ) -> [F128; 3] {
-        let registers = register_indices(&self.memory, cycle);
-        let selector = self.selectors[0][registers[0]]
-            + self.selectors[1][registers[1]]
-            + self.selectors[2][registers[2]];
-        let reflected = if PAIR {
-            self.reflected[0][registers[0] ^ 1]
-                + self.reflected[1][registers[1] ^ 1]
-                + self.reflected[2][registers[2] ^ 1]
-        } else {
-            ZERO
-        };
+        let [a, b, rd] = register_indices(&self.memory, cycle);
+        let selector = self.selectors[0][a] + self.selectors[1][b] + self.selectors[2][rd];
+        let reflected =
+            self.reflected[0][a ^ 1] + self.reflected[1][b ^ 1] + self.reflected[2][rd ^ 1];
         let row = [selector, *value, reflected];
-        if PAIR {
-            if let Some(delta) = pair_delta(increments, cycle) {
-                *value += self.weights[registers[2] ^ 1] * delta;
-            }
+        if let Some(delta) = pair_delta(increments, cycle) {
+            *value += self.weights[rd ^ 1] * delta;
         }
-        if !self.memory.register_store.store(cycle) {
-            let delta = self.inc[cycle];
-            if !PAIR || delta != ZERO {
-                *value += self.weights[registers[2]] * delta;
-            }
+        if !self.memory.register_store.store(cycle) && self.inc[cycle] != ZERO {
+            *value += self.weights[rd] * self.inc[cycle];
         }
         row
     }
@@ -371,15 +355,28 @@ impl CycleFill {
             }
             return;
         }
-        let mut increments = if PAIR {
-            self.pair
-                .as_ref()
-                .map_or(&[][..], |pair| pair.increments_from(start))
-        } else {
-            &[]
-        };
+        if !PAIR {
+            let registers = self
+                .memory
+                .register_store
+                .register_rows(start, self.chunk_len);
+            let deltas = &self.inc[start..start + self.chunk_len];
+            for (row, (([a, b, rd], store), &delta)) in rows.into_iter().zip(registers.zip(deltas))
+            {
+                let selector = self.selectors[0][a] + self.selectors[1][b] + self.selectors[2][rd];
+                write(row, [selector, value, ZERO]);
+                if !store && delta != ZERO {
+                    value += self.weights[rd] * delta;
+                }
+            }
+            return;
+        }
+        let mut increments = self
+            .pair
+            .as_ref()
+            .map_or(&[][..], |pair| pair.increments_from(start));
         for (offset, row) in rows.into_iter().enumerate() {
-            let entry = self.next_row::<PAIR>(start + offset, &mut value, &mut increments);
+            let entry = self.next_pair_row(start + offset, &mut value, &mut increments);
             write(row, entry);
         }
     }
@@ -432,11 +429,7 @@ impl CorrelationMatrix {
 
     fn bind(&mut self, r: F128) {
         for row in &mut self.cells[..self.len] {
-            for column in 0..self.len / 2 {
-                let a = row[2 * column];
-                let b = row[2 * column + 1];
-                row[column] = a + r * (a + b);
-            }
+            crate::simd::fold(&mut row[..self.len], r);
         }
         for row in 0..self.len / 2 {
             for column in 0..self.len / 2 {

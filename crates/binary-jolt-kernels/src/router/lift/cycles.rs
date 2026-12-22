@@ -487,7 +487,7 @@ impl CycleArithmetic {
             }
             if bound.len() == 1 {
                 if wmask == all_mask {
-                    F128::fold_adjacent_assign(&mut values[..count], r0);
+                    crate::simd::fold(&mut values[..count], r0);
                 } else {
                     let mut m = wmask;
                     while m != 0 {

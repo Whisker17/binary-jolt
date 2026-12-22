@@ -119,7 +119,7 @@ fn layout_checks_and_boundaries() {
     let log_K_bytecode_max = Configuration::RV64I.max_log_bytecode();
     for (bytecode, ram, name, value) in [
         (0, 5, "log_K_bytecode", 0),
-        (25, 5, "log_K_bytecode", 25),
+        (29, 5, "log_K_bytecode", 29),
         (1, 0, "log_K_ram", 0),
     ] {
         assert_eq!(

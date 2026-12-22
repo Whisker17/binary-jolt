@@ -60,7 +60,7 @@ pub(super) fn whir_control(log_T: u8) -> Result<(), BenchError> {
     )?;
     let config = program.memory_config;
     let clock: Clock = Arc::new(Mutex::new([Duration::ZERO; 2]));
-    let row = rows::benchmark(Configuration::RV64I, 1)?;
+    let row = rows::fixture(Configuration::RV64I, 1)?;
     let p = ProverPreprocessing::<Timed<WhirBits>>::admitted(
         program.bytecode,
         program.image,

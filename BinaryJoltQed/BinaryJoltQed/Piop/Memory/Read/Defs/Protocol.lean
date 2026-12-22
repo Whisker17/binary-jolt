@@ -170,8 +170,7 @@ def «protocol» (admitted : Admitted) :
 comparison order, then the `RegisterRead` phase. In each comparison phase the verifier draws
 $\rho_{0,P}$ and the $\beta_\pi$, and the prover sends the target $z_{0,P}$ at the bit point $p$
 (`target`). The
-`RegisterRead` phase draws $\gamma$. The oracles pass through unchanged.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamReadPorts::draw_comparisons` at `9780f8d31a` -/
+`RegisterRead` phase draws $\gamma$. The oracles pass through unchanged. -/
 def comparisonPhasesProtocol (oracle : OracleBundle)
     (target : ℕ → (shape : ComparisonShape) → ComparisonDraw shape → (Fin 6 → F128) →
       oracle.Data → F128) (p : Fin 6 → F128) :

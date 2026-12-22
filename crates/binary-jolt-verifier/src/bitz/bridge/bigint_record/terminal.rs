@@ -100,6 +100,15 @@ impl PointerCertificate {
         point: &[F128],
         values: &[F128],
     ) -> Result<Vec<TensorClaim>, VerifierError> {
+        self.bigint_claims_with(point, values, false)
+    }
+
+    pub(in crate::bitz::bridge) fn bigint_claims_with(
+        &self,
+        point: &[F128],
+        values: &[F128],
+        fused: bool,
+    ) -> Result<Vec<TensorClaim>, VerifierError> {
         let (digits, combined) = self.split_bigint(point, values)?;
         let relation = &self.relation;
         let (padding, mirrors) = relation
@@ -147,6 +156,7 @@ impl PointerCertificate {
             });
         self.linear_claims(
             point,
+            fused,
             direct.chain(std::iter::once((
                 relation.indicators.start,
                 weights.as_slice(),

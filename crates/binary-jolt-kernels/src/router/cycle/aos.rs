@@ -241,6 +241,25 @@ pub(super) fn read_aos_pair(
             };
             (at(s), at(s + 1), at(s + 2), at(s + 3))
         };
+        #[cfg(all(
+            any(
+                target_arch = "x86_64",
+                all(target_arch = "aarch64", target_feature = "aes")
+            ),
+            not(feature = "binary-mul-count")
+        ))]
+        if cols >= 4 {
+            let mut lo = crate::simd::bind(r0, r1, challenge);
+            let mut hi = crate::simd::bind(r2, r3, challenge);
+            lo[cols..].fill(ZERO);
+            hi[cols..].fill(ZERO);
+            for c in 0..cols {
+                out[c] = (lo[c], hi[c]);
+            }
+            rows[2 * local_pair] = AosRow(lo);
+            rows[2 * local_pair + 1] = AosRow(hi);
+            return;
+        }
         let mut lo = [ZERO; 8];
         let mut hi = [ZERO; 8];
         for c in 0..cols {

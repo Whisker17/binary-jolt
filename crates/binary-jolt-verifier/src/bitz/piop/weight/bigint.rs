@@ -1,6 +1,9 @@
 //! Aligned limb decomposition of a bigint rectangle's weight.
 
 use std::collections::BTreeMap;
+use std::sync::{Arc, OnceLock};
+
+use crate::bitz::plan::BIGINT_CLASSES;
 
 use binary_jolt_arith::integer::bigint::BigintClass;
 use binary_jolt_arith::integer::{FormTerm, Operand};
@@ -13,11 +16,38 @@ use super::super::claims::{claim_index, eq_at_index, equation_form, InField, Sid
 #[derive(Debug)]
 pub(super) struct BigintLimbs {
     log_width: usize,
+    first: u32,
+    height: usize,
+    products: usize,
     limbs: BTreeMap<(usize, u32, usize), Vec<FormTerm>>,
 }
 
 impl BigintLimbs {
-    pub(super) fn new(class: &BigintClass, first: u32, log_width: usize) -> Option<Self> {
+    // The planner prices the same catalogue limbs that verification evaluates.
+    // Each dyadic part has a distinct width. Other offsets use the full builder.
+    pub(super) fn shared(class: &BigintClass, first: u32, log_width: usize) -> Option<Arc<Self>> {
+        const WIDTHS: usize = 13;
+        static PLANS: [[OnceLock<Arc<BigintLimbs>>; WIDTHS]; BIGINT_CLASSES] =
+            [const { [const { OnceLock::new() }; WIDTHS] }; BIGINT_CLASSES];
+        let build = || Self::new(class, first, log_width).map(Arc::new);
+        let Some(slot) = PLANS
+            .get(class.ordinal())
+            .and_then(|row| row.get(log_width))
+        else {
+            return build();
+        };
+        if let Some(plan) = slot.get() {
+            if plan.first == first {
+                return Some(Arc::clone(plan));
+            }
+            return build();
+        }
+        let plan = build()?;
+        drop(slot.set(Arc::clone(&plan)));
+        Some(plan)
+    }
+
+    fn new(class: &BigintClass, first: u32, log_width: usize) -> Option<Self> {
         let end = first.checked_add(1u32.checked_shl(log_width as u32)?)?;
         let mut limbs = BTreeMap::<_, Vec<_>>::new();
         for (slot, equation) in class.equations().iter().enumerate() {
@@ -54,7 +84,19 @@ impl BigintLimbs {
                 }
             }
         }
-        Some(Self { log_width, limbs })
+        let height = limbs.keys().map(|&(_, _, h)| h).max().unwrap_or(0);
+        // Batch each coefficient, evaluate its position and apply the block sum.
+        let products = limbs
+            .keys()
+            .map(|&(_, _, h)| 1 + log_width - h + usize::from(h > 0))
+            .sum();
+        Some(Self {
+            log_width,
+            first,
+            height,
+            products,
+            limbs,
+        })
     }
 
     pub(super) fn log_width(&self) -> usize {
@@ -62,20 +104,11 @@ impl BigintLimbs {
     }
 
     pub(super) fn max_height(&self) -> usize {
-        self.limbs
-            .keys()
-            .map(|&(_, _, height)| height)
-            .max()
-            .unwrap_or(0)
+        self.height
     }
 
-    /// One product to batch each limb coefficient, the position product, and one for each
-    /// non-scalar limb's shared block sum.
     pub(super) fn multiplications(&self) -> usize {
-        self.limbs
-            .keys()
-            .map(|&(_, _, height)| 1 + self.log_width - height + usize::from(height > 0))
-            .sum()
+        self.products
     }
 
     pub(super) fn evaluate<'q>(

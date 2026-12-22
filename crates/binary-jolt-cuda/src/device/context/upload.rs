@@ -1,5 +1,4 @@
 use rayon::prelude::*;
-use std::sync::TryLockError;
 
 use super::*;
 
@@ -70,11 +69,7 @@ impl ProofContext {
             if zero_bytes == 0 {
                 return Ok(());
             }
-            let slot = match device.upload_next.try_lock() {
-                Ok(slot) => slot,
-                Err(TryLockError::Poisoned(error)) => error.into_inner(),
-                Err(TryLockError::WouldBlock) => return Err(OpError::UploadBusy.into()),
-            };
+            let slot = device.upload_next.lock()?;
             return self.selected(|device, state| {
                 // SAFETY: `offset..offset + total` was validated against the arena,
                 // `prefix_bytes` is already ordered on `device.copy`, and `slot`
@@ -112,11 +107,7 @@ impl ProofContext {
             if seed_bytes == tail_total {
                 return Ok(());
             }
-            let slot = match device.upload_next.try_lock() {
-                Ok(slot) => slot,
-                Err(TryLockError::Poisoned(error)) => error.into_inner(),
-                Err(TryLockError::WouldBlock) => return Err(OpError::UploadBusy.into()),
-            };
+            let slot = device.upload_next.lock()?;
             self.selected(|device, state| {
                 // SAFETY: `tail_start_bytes..total` lies inside the validated arena,
                 // its first `seed_bytes` are already queued on `device.copy`, and
@@ -306,11 +297,7 @@ impl ProofContext {
         if chunk == 0 {
             return Err(GpuError::from(OpError::Address).into());
         }
-        let mut slot = match device.upload_next.try_lock() {
-            Ok(slot) => slot,
-            Err(TryLockError::Poisoned(error)) => error.into_inner(),
-            Err(TryLockError::WouldBlock) => return Err(GpuError::from(OpError::UploadBusy).into()),
-        };
+        let mut slot = device.upload_next.lock()?;
         self.selected(|device, state| {
             let prior_compute = match table {
                 Some(index) => state
@@ -456,7 +443,7 @@ fn copy_from(source: &[u8]) -> impl FnMut(usize, &mut [u8]) -> Result<(), GpuErr
 #[cfg(test)]
 mod tests {
     #[cfg(not(feature = "cuda"))]
-    use std::error::Error;
+    use std::{error::Error, sync::mpsc, time::Duration};
 
     use super::*;
 
@@ -501,11 +488,61 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(not(feature = "cuda"))]
+    type UploadResult = Result<(), Box<dyn Error + Send + Sync>>;
+
+    #[cfg(not(feature = "cuda"))]
+    fn bounded(run: fn() -> UploadResult) -> UploadResult {
+        let (done, result) = mpsc::channel();
+        drop(std::thread::spawn(move || {
+            let _ = done.send(run());
+        }));
+        result.recv_timeout(Duration::from_secs(30))?
+    }
+
+    // keep: (b) a staged upload must reject re-entry only on its own device
+    #[cfg(not(feature = "cuda"))]
+    #[test]
+    fn staged_upload_reentry_is_device_local() -> UploadResult {
+        use crate::device::{Device, PinnedUpload, Shape, UPLOAD_SLOT_CAP_BYTES};
+
+        bounded(|| {
+            let len = UPLOAD_SLOT_CAP_BYTES / size_of::<u64>() + 1;
+            let mut shape = Shape::new(23, 1, Vec::new());
+            let id = shape.table::<u64>(len, 0..=0)?;
+            let ctx = Device::emulated(&shape)?.begin()?;
+            let upload = PinnedUpload::new(&ctx, len)?;
+            let other = PinnedUpload::new(&Device::emulated(&shape)?.begin()?, len)?;
+            let words = vec![1_u64; len];
+            let small = &words[..16];
+            let busy = Some(GpuError::Op(OpError::UploadBusy));
+            for values in [small, words.as_slice()] {
+                let held = upload.stage(values)?;
+                drop(other.upload(id, small)?);
+                let second = other.stage(small)?;
+                assert_eq!(upload.upload(id, small).err(), busy);
+                assert_eq!(upload.upload(id, &words).err(), busy);
+                assert_eq!(DeviceTable::from_host(&ctx, id, &words).err(), busy);
+                drop(held);
+                drop(upload.upload(id, small)?);
+                drop(upload.upload(id, &words)?);
+                drop(DeviceTable::from_host(&ctx, id, &words)?);
+                drop(second);
+            }
+            Ok(())
+        })
+    }
+
     // keep: (c) uploads larger than the 16 MiB slab pipeline in 8 MiB chunks across copy slots
     #[cfg(not(feature = "cuda"))]
     #[test]
-    fn large_uploads_pipeline_across_copy_stream_slots() -> Result<(), Box<dyn Error>> {
-        use crate::device::{Device, PinnedUpload, Shape, UPLOAD_SLOT_CAP_BYTES};
+    fn large_uploads_pipeline_across_copy_stream_slots() -> UploadResult {
+        bounded(check_upload_pipeline)
+    }
+
+    #[cfg(not(feature = "cuda"))]
+    fn check_upload_pipeline() -> UploadResult {
+        use crate::device::{emulation, Device, PinnedUpload, Shape, UPLOAD_SLOT_CAP_BYTES};
 
         let words_len = UPLOAD_SLOT_CAP_BYTES / size_of::<u64>() + 1024;
         let mut shape = Shape::new(23, 1, Vec::new());
@@ -536,6 +573,25 @@ mod tests {
         assert_eq!(lock(&ctx.inner.state).copy_tail, 12);
         assert_eq!(lock(&ctx.inner.state).compute_waited_copy, 12);
 
+        let held = upload.stage(&words[..16])?;
+        assert!(matches!(
+            upload.stage(&words[..16]),
+            Err(GpuError::Op(OpError::UploadBusy))
+        ));
+        let (signal, contended) = mpsc::channel();
+        *lock(&ctx.device().upload_next.contention) = Some(signal);
+        std::thread::scope(|scope| -> UploadResult {
+            let worker = scope.spawn(|| {
+                emulation::enable();
+                ctx.write_host(&table, &words)
+            });
+            contended.recv_timeout(Duration::from_secs(10))?;
+            drop(held);
+            worker.join().map_err(|_| "upload worker panicked")??;
+            Ok(())
+        })?;
+        assert_eq!(lock(&ctx.inner.state).copy_tail, 15);
+        assert_eq!(lock(&ctx.inner.state).compute_waited_copy, 15);
         drop((staged, upload, table, ctx));
         assert!(device.begin().is_ok());
         Ok(())

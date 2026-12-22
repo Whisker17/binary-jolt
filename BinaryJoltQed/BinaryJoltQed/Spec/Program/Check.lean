@@ -92,7 +92,7 @@ the source witnesses, which we recover from the listing.
 `crates/binary-jolt-verifier/src/program.rs::image_bounds`,
 `crates/binary-jolt-arith/src/codec.rs::Codec::encode` -/
 def Fields (r : Raw) : Prop :=
-  (1 ≤ r.logKBytecode ∧ r.logKBytecode ≤ 24) ∧ r.entryPc.toNat % 4 = 0 ∧
+  (1 ≤ r.logKBytecode ∧ r.logKBytecode ≤ 28) ∧ r.entryPc.toNat % 4 = 0 ∧
   r.rows.Sized r.logKBytecode ∧ ImageOk r.lowestAddress r.image ∧ r.pub.PcRangeFits ∧
   Protocol.Configured.RowsEncoded cfg r.lowestAddress.toBitVec r.pub ∧
   r.pub.valid ⟨0, Nat.two_pow_pos _⟩ = true

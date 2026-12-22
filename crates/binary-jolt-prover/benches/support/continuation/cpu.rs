@@ -34,6 +34,8 @@ mod continuation_snapshot;
 mod control;
 #[path = "../real/commitment.rs"]
 mod real_commitment;
+#[path = "../../guests/continuations/straddle_mix.rs"]
+mod straddle_mix;
 
 use allocator::AllocationMeasurement;
 use binary_jolt_arith::{Addon, Configuration, TraceExponent};
@@ -117,7 +119,7 @@ impl Debug for CompleteModeConflict {
 type TimedProof = (Vec<u8>, BTreeMap<String, f64>, f64);
 
 #[derive(Clone, Default)]
-pub(super) struct Spans(Arc<Mutex<SpanTimes>>);
+pub(crate) struct Spans(Arc<Mutex<SpanTimes>>);
 #[derive(Default)]
 struct SpanTimes {
     phases: BTreeMap<String, f64>,
@@ -229,7 +231,7 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Spans {
     }
 }
 impl Spans {
-    pub(super) fn take(&self, chunk: Option<usize>) -> BTreeMap<String, f64> {
+    pub(crate) fn take(&self, chunk: Option<usize>) -> BTreeMap<String, f64> {
         let mut times = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(index) = chunk else {
             return std::mem::take(&mut times.phases);
@@ -247,8 +249,17 @@ impl Spans {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Device {
+    #[default]
+    Cpu,
+    Cuda,
+}
+
 #[derive(Clone)]
-pub(super) struct Options {
+pub(crate) struct Options {
+    pub(super) device: Device,
+    pub(super) proof_digests: Option<PathBuf>,
     pub(super) symbol_census: bool,
     pub(super) sample_chunks: Option<Vec<usize>>,
     pub(super) family_protocol: String,
@@ -402,6 +413,7 @@ impl Options {
                     | "--input-bin"
                     | "--expected-output"
                     | "--device"
+                    | "--proof-digests"
                     | "--guest"
                     | "--elf"
                     | "--command"
@@ -447,9 +459,11 @@ impl Options {
         if keccak && (get("--guest", "fibonacci") != "jeth" || get("--elf", "").is_empty()) {
             return Err("--keccak requires --guest jeth and an ELF".into());
         }
-        if get("--device", "cpu") != "cpu" {
-            return Err("expected --device cpu".into());
-        }
+        let device = match get("--device", "cpu").as_str() {
+            "cpu" => Device::Cpu,
+            "cuda" => Device::Cuda,
+            _ => return Err("expected --device cpu or cuda".into()),
+        };
         let command = get("--command", "sample");
         if !COMMANDS.contains(&command.as_str()) {
             return Err(format!(
@@ -457,6 +471,9 @@ impl Options {
                 COMMANDS.join(", ")
             )
             .into());
+        }
+        if device == Device::Cuda && command != "sample" {
+            return Err(format!("--device cuda requires --command sample, got {command}").into());
         }
         let scaled = fields.contains_key("--input-scale") || fields.contains_key("--scale");
         if fields.contains_key("--input-scale") && fields.contains_key("--scale") {
@@ -496,19 +513,15 @@ impl Options {
             get("--guest", "fibonacci")
         };
         let complete = complete || scaled;
-        let default_family_protocol = if stream
-            && !legacy
-            && !keccak
-            && guest != "jeth"
-            && configuration.m()
-            && configuration.zicclsm()
-            && complete
-        {
-            "staged"
-        } else {
-            "legacy"
-        };
+        let default_family_protocol =
+            if stream && !legacy && !keccak && guest != "jeth" && configuration.m() && complete {
+                "staged"
+            } else {
+                "legacy"
+            };
         let options = Self {
+            device,
+            proof_digests: fields.get("--proof-digests").map(PathBuf::from),
             symbol_census,
             sample_chunks,
             family_protocol: get("--family-protocol", default_family_protocol),
@@ -565,6 +578,11 @@ impl Options {
             threads: get("--threads", "16").parse()?,
             scale: get("--input-scale", &get("--scale", "1")).parse()?,
         };
+        if options.guest == "straddle-mix"
+            && (!options.configuration.m() || !options.configuration.zicclsm())
+        {
+            return Err("--guest straddle-mix requires rv64im_zicclsm".into());
+        }
         if options.fixed_window && options.seed_cuts.is_none() {
             return Err("--fixed-window requires --seed-cuts".into());
         }
@@ -626,7 +644,7 @@ impl Options {
             if options.complete {
                 if legacy
                     || !configuration.m()
-                    || !configuration.zicclsm()
+                    || (keccak && !configuration.zicclsm())
                     || (!keccak && options.guest == "jeth")
                 {
                     return Err(CompleteModeConflict::Configuration.into());
@@ -687,6 +705,7 @@ impl Options {
             "merkle-tree" | "software-merkle-tree" => continuation_guests::software_merkle_tree,
             "large-alloc" | "portable-large-alloc" => continuation_guests::portable_large_alloc,
             "fibonacci" => continuation_guests::fibonacci,
+            "straddle-mix" => straddle_mix::straddle_mix,
             _ => return Err("unknown portable workload".into()),
         };
         Ok(
@@ -698,7 +717,7 @@ impl Options {
     }
 }
 
-pub(super) fn emit(value: Value) -> Result<(), BenchError> {
+pub(crate) fn emit(value: Value) -> Result<(), BenchError> {
     let mut output = io::stdout().lock();
     serde_json::to_writer(&mut output, &value)?;
     writeln!(output)?;
@@ -747,6 +766,9 @@ pub(super) fn observed<S: BitsCommitmentProver>(
 
 pub(super) fn run() -> Result<(), BenchError> {
     let options = Options::read()?;
+    if options.device == Device::Cuda {
+        return Err("CUDA continuation runs require --stream".into());
+    }
     if options.symbol_census {
         return Err("symbol census requires --stream".into());
     }
@@ -755,6 +777,7 @@ pub(super) fn run() -> Result<(), BenchError> {
         || options.chunks.is_some()
         || options.baseline.is_some()
         || options.directory.is_some()
+        || options.proof_digests.is_some()
         || options.memory_spans
         || (options.complete && !options.scaled)
     {
@@ -813,7 +836,7 @@ pub(super) fn run() -> Result<(), BenchError> {
         continuation: None,
     };
     let preprocess = start.elapsed();
-    let row = rows::benchmark_for_configuration(
+    let row = rows::fixture_for_scope(
         options.configuration,
         ProgramMode::Committed,
         ContinuationScope::TestChunks,
@@ -981,4 +1004,29 @@ pub(super) fn run() -> Result<(), BenchError> {
     emit(json!({"kind":"join","seconds":start.elapsed().as_secs_f64(),"verified":true}))?;
     let (_, peak) = measurement.finish_with_peak();
     emit(json!({"kind":"memory","peak_requested_bytes":peak}))
+}
+
+// keep: (a) --guest straddle-mix requires rv64im_zicclsm at parse time and has deterministic output
+#[cfg(test)]
+#[test]
+fn straddle_mix_requires_zicclsm_and_computes_expected_output() -> Result<(), BenchError> {
+    for configuration in ["rv64im", "rv64i", "rv64i_zicclsm"] {
+        let args = format!("--guest straddle-mix --configuration {configuration}")
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect();
+        assert!(Options::parse(args).is_err(), "{configuration}");
+    }
+    let parse = |count: u64, scale: u64| {
+        let base = "--stream --guest straddle-mix --elf unused --configuration rv64im_zicclsm";
+        let args = format!("{base} --count {count} --input-scale {scale}");
+        Options::parse(args.split_whitespace().map(str::to_owned).collect())
+    };
+    let a = parse(21, 2)?;
+    assert!(a.complete_staged());
+    let expected = a.expected()?;
+    assert_eq!(expected.len(), 32);
+    assert_eq!(expected, parse(21, 2)?.expected()?);
+    assert_ne!(expected, parse(22, 2)?.expected()?);
+    Ok(())
 }

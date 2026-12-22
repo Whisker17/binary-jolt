@@ -123,48 +123,34 @@ fn identity(statement: &Statement) -> AdviceIdentity {
 
 // keep: (e) rejects oversized or unscoped advice contexts
 #[test]
-fn union_advice_benchmark_accepts_t26_only_in_its_exact_scope() {
-    let union = rows::union_benchmark().unwrap();
-    let configuration = union.fields().configuration;
-    let legacy = rows::advice_fixture(configuration).unwrap();
+fn advice_rows_accept_the_general_trace_cap_only() {
+    let union = Configuration::RV64I
+        .with(Addon::M)
+        .with(Addon::Xgf128)
+        .with(Addon::Xkeccak);
     let rv64im = Configuration::RV64I.with(Addon::M);
-    let unrelated = rows::advice_fixture(rv64im).unwrap();
-    let mut expected_sizes = legacy.fields().sizes;
-    expected_sizes.trace_bits |= (1 << 25) | (1 << 26);
-    assert_eq!(union.fields().sizes, expected_sizes);
-    assert_ne!(union.digest(), legacy.digest());
-    let dimensions = Dimensions {
-        trace_bits: 26,
-        ram_bits: 23,
-        bytecode_bits: 20,
-    };
-    union.validate_dimensions(dimensions).unwrap();
-    assert_eq!(
-        union.validate_dimensions(Dimensions {
-            ram_bits: 25,
-            ..dimensions
-        }),
-        Err(DomainError::Dimension("RAM"))
-    );
-
-    let admission = Admission::admit(DescriptorPolicy::experimental(), &union.encode()).unwrap();
-    let (preprocessing, statement) = fixture(configuration, &admission);
-    check_context(&preprocessing, &statement, TraceExponent::literal::<26>()).unwrap();
-    assert!(matches!(
-        check_context(&preprocessing, &statement, TraceExponent::literal::<27>()),
-        Err(AdviceError::Admission)
-    ));
-    for row in [&legacy, &unrelated] {
-        {
-            let admission =
-                Admission::admit(DescriptorPolicy::experimental(), &row.encode()).unwrap();
-            let (preprocessing, statement) = fixture(row.fields().configuration, &admission);
-            check_context(&preprocessing, &statement, TraceExponent::literal::<24>()).unwrap();
-            assert!(matches!(
-                check_context(&preprocessing, &statement, TraceExponent::literal::<25>()),
-                Err(AdviceError::Admission)
-            ));
+    for configuration in [union, rv64im] {
+        let row = rows::advice_fixture(configuration).unwrap();
+        let dimensions = Dimensions {
+            trace_bits: 28,
+            ram_bits: 31,
+            bytecode_bits: 20,
         };
+        row.validate_dimensions(dimensions).unwrap();
+        assert_eq!(
+            row.validate_dimensions(Dimensions {
+                ram_bits: 32,
+                ..dimensions
+            }),
+            Err(DomainError::Dimension("RAM"))
+        );
+        let admission = Admission::admit(DescriptorPolicy::experimental(), &row.encode()).unwrap();
+        let (preprocessing, statement) = fixture(configuration, &admission);
+        check_context(&preprocessing, &statement, TraceExponent::literal::<28>()).unwrap();
+        assert!(matches!(
+            check_context(&preprocessing, &statement, TraceExponent::literal::<29>()),
+            Err(AdviceError::Admission)
+        ));
     }
 
     // keep: (e) rejects Single advice under an admitted but ineligible caller row

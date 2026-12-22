@@ -184,3 +184,43 @@ theorem exists_node_index (choices : Choices) :
     dsimp only [shape] <;> decide
 
 end BinaryJoltQed.Full
+
+/-! ### Epoch-1 key families -/
+
+namespace BinaryJoltQed.Full.Epoch1
+
+/-- The epoch-1 key check unfolds to its two parts: per entry, and per key family total. -/
+theorem admitRecords_iff {families : List KeyFamily} {entries : RecordEntries} :
+    admitRecords families entries = true ↔
+      (∀ entry ∈ entries, ∃ family ∈ families, admitsRecord family entry = true) ∧
+        ∀ family ∈ families, admitsFamilyTotal family entries = true := by
+  simp [admitRecords]
+
+/-- For a binary or crossing family, the total bound implies the per-class bound of every present
+class. -/
+theorem admitsRecord_of_admitsFamilyTotal {family : KeyFamily} {entries : RecordEntries}
+    {entry : RecordEntry} (hentry : entry ∈ entries)
+    (hcode : family.kind = entry.type.family.code)
+    (hbound : entry.type.family.boundsFamilyTotal = true)
+    (htotal : admitsFamilyTotal family entries = true) : admitsRecord family entry = true := by
+  have decode (kind : FamilyKind) : familyOfCode kind.code = some kind := by
+    cases kind <;> rfl
+  have le : entry.capacity ≤ familyCapacity entries entry.type.family :=
+    List.le_sum_of_mem (List.mem_map_of_mem (List.mem_filter.mpr ⟨hentry, by simp⟩))
+  simp [admitsFamilyTotal, hcode, decode, hbound] at htotal
+  simp only [admitsRecord, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
+  refine ⟨hcode, le_trans ?_ htotal⟩
+  change clog2 entry.capacity ≤ clog2 (familyCapacity entries entry.type.family)
+  rw [clog2_eq_clog, clog2_eq_clog]
+  exact Nat.clog_mono_right 2 le
+
+/-- The per-class bounds alone do not imply the total bound: two GF classes of two records each
+fit one index bit, but their table of four records does not. -/
+theorem admitRecords_needs_total :
+    [(⟨.gfMultiply 0, 2, some 0⟩ : RecordEntry), ⟨.gfMultiply 1, 2, some 0⟩].all
+        (admitsRecord ⟨FamilyKind.gfMultiply.code, 1⟩) = true ∧
+      admitRecords [⟨FamilyKind.gfMultiply.code, 1⟩]
+        [⟨.gfMultiply 0, 2, some 0⟩, ⟨.gfMultiply 1, 2, some 0⟩] = false := by
+  decide
+
+end BinaryJoltQed.Full.Epoch1

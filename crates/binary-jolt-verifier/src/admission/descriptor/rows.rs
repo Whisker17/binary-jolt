@@ -1,8 +1,9 @@
-//! The canonical production, fixture, and named benchmark registrations.
+//! The canonical registration rows. Every configuration's rows follow one size law and one
+//! record law, and differ only in program mode and continuation scope. The recursion node's
+//! row is the exception: it bounds the node program's own sizes.
 
-use super::continuation::advice::{self, ScopedEthRole};
 pub use super::production::{RV64IM_ALL_XBIGINT, RV64IM_ZICCLSM_XKECCAK};
-use super::versions::{fixture_trace_max, RecordPolicy, ADDONS};
+use super::versions::ADDONS;
 #[cfg(any(test, feature = "test-utils"))]
 use super::SHA3_HASH_SUITE;
 use super::{
@@ -13,17 +14,14 @@ use super::{
 use crate::admission::bounds::{
     MAX_COMPILATION_COEFFICIENT_ENTRIES, MAX_COMPILATION_TILES, MAX_POINTER_READ_ENTRIES,
 };
-#[cfg(feature = "test-utils")]
-use crate::advice::MAX_TRACE_BITS;
-#[cfg(feature = "test-utils")]
+use crate::commitment::StaticGeometry;
 use crate::continuation::{Continuation, CHUNK_LOG_RAM_MAX};
 use crate::format::FORMAT_EPOCH;
 use crate::hash_suite::HashSuite;
+use crate::join::union::NODE_TRACE_MAX_LOG;
 #[cfg(feature = "test-utils")]
 use crate::program::ProgramMode;
-#[cfg(feature = "test-utils")]
-use binary_jolt_arith::Addon;
-use binary_jolt_arith::Configuration;
+use binary_jolt_arith::{family::segments::MAX_LOG_ROWS, Configuration};
 #[cfg(all(feature = "test-utils", not(target_os = "zkvm")))]
 use std::error::Error;
 use std::sync::LazyLock;
@@ -32,14 +30,34 @@ use std::sync::LazyLock;
 pub use super::continuation::advice::continuation_advice_benchmark;
 
 const MODES: [u8; 2] = [1, 2];
-const XBIGINT_TEST_MASKS: [u16; 7] = [32, 33, 48, 49, 51, 57, 63];
+
+/// The largest trace exponent, log T, of every row except the node's.
+pub(crate) const TRACE_MAX: u8 = 28;
+
+/// The size law of every row except the node's. The trace exponent reaches [`TRACE_MAX`],
+/// the RAM exponent reaches the continuation chunk bound so that Single proofs and chunks
+/// share it, committed rows reach the placement ceiling because record segments can double
+/// the committed sheets more than once, and every other exponent reaches the structural
+/// bound that descriptor validation enforces.
+pub(super) fn general_sizes(configuration: Configuration) -> SizeMasks {
+    let static_max = StaticGeometry::MAX_SCHEDULED_LOG_ROWS as u8;
+    // The face coordinate takes one static row variable.
+    let bytecode_max = (static_max - 1).min(configuration.max_log_bytecode() as u8);
+    SizeMasks {
+        trace_bits: exponent_mask(1, TRACE_MAX),
+        ram_bits: exponent_mask(configuration.min_log_ram() as u8, CHUNK_LOG_RAM_MAX),
+        bytecode_bits: exponent_mask(1, bytecode_max),
+        image_bits: exponent_mask(2, StaticGeometry::MAX_LOG_IMAGE_WORDS as u8),
+        static_row_bits: exponent_mask(2, static_max),
+        committed_row_bits: exponent_mask(1, MAX_LOG_ROWS as u8),
+    }
+}
 
 /// The production block of each suite, in [`HashSuite::ALL`] order.
 static PRODUCTION_BLOCKS: LazyLock<[Result<RegistrationDescriptor, DomainError>; 2]> =
     LazyLock::new(|| {
         HashSuite::ALL.map(|suite| {
-            advice::scoped_eth_fields(RV64IM_ALL_XBIGINT, ScopedEthRole::Block, suite)
-                .and_then(RegistrationDescriptor::new)
+            advised_fields(RV64IM_ALL_XBIGINT, suite.id()).and_then(RegistrationDescriptor::new)
         })
     });
 
@@ -54,37 +72,46 @@ pub(super) fn production_block(
     }
 }
 
+/// The advised continuation row of a committed Zicclsm program, whose chunks share the
+/// joint continuation budget. Its traces start at the continuation chunk minimum.
+pub(super) fn advised_fields(
+    configuration: Configuration,
+    hash_suite: u16,
+) -> Result<DescriptorFields, DomainError> {
+    let sizes = SizeMasks {
+        trace_bits: exponent_mask(Continuation::min_log_trace(configuration), TRACE_MAX),
+        ..general_sizes(configuration)
+    };
+    let mut fields = fields(configuration, sizes, hash_suite)?;
+    fields.program_modes = 2;
+    fields.continuation_scope = ContinuationScope::Advised;
+    Ok(fields)
+}
+
 #[cfg(test)]
 pub(super) fn test_fixtures() -> Result<Vec<RegistrationDescriptor>, DomainError> {
     test_fixtures_for_suite(SHA3_HASH_SUITE)
 }
 
+/// Every configuration, in mask order.
 #[cfg(any(test, feature = "test-utils"))]
-fn fixture_configurations() -> impl Iterator<Item = Configuration> {
-    Configuration::ALL.into_iter().chain(
-        XBIGINT_TEST_MASKS
-            .into_iter()
-            .filter_map(Configuration::from_mask),
-    )
-}
-
-#[cfg(any(test, feature = "test-utils"))]
-fn fixture_pairs() -> impl Iterator<Item = (Configuration, u8)> {
-    fixture_configurations().flat_map(|configuration| MODES.map(|mode| (configuration, mode)))
+fn configurations() -> impl Iterator<Item = Configuration> {
+    (0..=u16::MAX).map_while(Configuration::from_mask)
 }
 
 #[cfg(any(test, feature = "test-utils"))]
 pub(super) fn test_fixtures_for_suite(
     hash_suite: u16,
 ) -> Result<Vec<RegistrationDescriptor>, DomainError> {
-    fixture_pairs()
+    configurations()
+        .flat_map(|configuration| MODES.map(|mode| (configuration, mode)))
         .map(|(configuration, mode)| {
             fixture_fields(configuration, mode, hash_suite).and_then(RegistrationDescriptor::new)
         })
         .collect()
 }
 
-/// Builds the canonical SHA3-256 fixture for a supported configuration and program mode.
+/// Builds the canonical SHA3-256 fixture for a configuration and program mode.
 pub fn fixture(
     configuration: Configuration,
     mode: u8,
@@ -92,7 +119,7 @@ pub fn fixture(
     fixture_for(configuration, mode, HashSuite::Sha3_256)
 }
 
-/// Builds the canonical fixture of `suite` for a supported configuration and program mode.
+/// Builds the canonical fixture of `suite` for a configuration and program mode.
 pub fn fixture_for(
     configuration: Configuration,
     mode: u8,
@@ -101,160 +128,53 @@ pub fn fixture_for(
     fixture_fields(configuration, mode, suite.id()).and_then(RegistrationDescriptor::new)
 }
 
+/// The Single row of a configuration: program mode 1 (public) or 2 (committed).
 pub(super) fn fixture_fields(
     configuration: Configuration,
     mode: u8,
     hash_suite: u16,
 ) -> Result<DescriptorFields, DomainError> {
-    if !MODES.contains(&mode)
-        || (configuration.xbigint() && !XBIGINT_TEST_MASKS.contains(&configuration.mask()))
-    {
-        return Err(DomainError::Context(
-            "fixture configuration or program mode",
-        ));
+    if !MODES.contains(&mode) {
+        return Err(DomainError::Context("fixture program mode"));
     }
-    let sizes = SizeMasks {
-        trace_bits: exponent_mask(1, fixture_trace_max(configuration)),
-        ram_bits: exponent_mask(configuration.min_log_ram() as u8, 20),
-        bytecode_bits: exponent_mask(1, 20),
-        image_bits: exponent_mask(2, 20),
-        static_row_bits: exponent_mask(2, 25),
-        committed_row_bits: exponent_mask(1, 25),
-    };
-    let mut fields = fields(
-        configuration,
-        sizes,
-        hash_suite,
-        RecordPolicy::Standard { regular_max: 20 },
-    )?;
+    let mut fields = fields(configuration, general_sizes(configuration), hash_suite)?;
     fields.program_modes = mode;
     Ok(fields)
 }
 
-pub(super) const BENCHMARK_TRACE_MAX: u8 = 26;
-
+/// The fixture of `configuration` and `mode` under continuation scope `scope`, for
+/// measurements and tests outside the catalogue.
 #[cfg(feature = "test-utils")]
-pub(super) fn benchmark_record_max(configuration: Configuration) -> u8 {
-    if configuration == RV64IM_ZICCLSM_XKECCAK
-        || configuration == RV64IM_ZICCLSM_XKECCAK.with(Addon::Xbigint)
-    {
-        26
-    } else {
-        24
-    }
-}
-
-/// A provisional domain for measurements through log T 26. RV64IM +
-/// Zicclsm + Keccak additionally permits a 2^26-word RAM domain and 2^22-word image.
-/// Actual resource use is computed and checked by `CompilationBound::staged`,
-/// under the same implementation caps as the fixture rows. M-free Xkeccak has no
-/// named benchmark row.
-#[cfg(feature = "test-utils")]
-pub fn benchmark(
-    configuration: Configuration,
-    mode: u8,
-) -> Result<RegistrationDescriptor, DomainError> {
-    if configuration.xkeccak() && !configuration.m() {
-        return Err(DomainError::NotAdmitted);
-    }
-    Named::Benchmark.row(configuration, mode, SHA3_HASH_SUITE)
-}
-
-/// Experimental measurements outside the named catalogue use the same benchmark limits.
-/// The native chunk benchmarks may use the full snapshot address range.
-#[cfg(feature = "test-utils")]
-pub fn benchmark_for_configuration(
+pub fn fixture_for_scope(
     configuration: Configuration,
     mode: ProgramMode,
     scope: ContinuationScope,
 ) -> Result<RegistrationDescriptor, DomainError> {
-    let mut sizes = benchmark_sizes(configuration);
-    if scope == ContinuationScope::TestChunks {
-        sizes.ram_bits = exponent_mask(configuration.min_log_ram() as u8, CHUNK_LOG_RAM_MAX);
-    }
-    let mut fields =
-        exact_benchmark_fields(configuration, 1 << mode as u8, SHA3_HASH_SUITE, sizes)?;
+    let mut fields = fixture_fields(configuration, 1 << mode as u8, SHA3_HASH_SUITE)?;
     fields.continuation_scope = scope;
     RegistrationDescriptor::new(fields)
 }
 
-#[cfg(feature = "test-utils")]
-fn benchmark_sizes(configuration: Configuration) -> SizeMasks {
-    let extended = configuration == RV64IM_ZICCLSM_XKECCAK;
-    SizeMasks {
-        trace_bits: exponent_mask(1, BENCHMARK_TRACE_MAX),
-        ram_bits: exponent_mask(
-            configuration.min_log_ram() as u8,
-            if extended { 26 } else { 20 },
-        ),
-        bytecode_bits: exponent_mask(1, 20),
-        image_bits: exponent_mask(2, if extended { 22 } else { 20 }),
-        static_row_bits: exponent_mask(2, 25),
-        committed_row_bits: exponent_mask(1, 32),
-    }
-}
-
-#[cfg(feature = "test-utils")]
-fn exact_benchmark_fields(
-    configuration: Configuration,
-    mode: u8,
-    suite: u16,
-    sizes: SizeMasks,
-) -> Result<DescriptorFields, DomainError> {
-    let mut fields = fields(
-        configuration,
-        sizes,
-        suite,
-        RecordPolicy::Standard {
-            regular_max: benchmark_record_max(configuration),
-        },
-    )?;
-    fields.program_modes = mode;
-    Ok(fields)
-}
-
-/// The legacy Group node's RAM exponent. Its bump heap peaks at
-/// about 6.0 MiB on a T26 Xbigint chunk with 4.2M M records; a 2^20-word domain
-/// leaves about 3.4 MiB of heap once the block's nine requests are pinned.
-#[cfg(feature = "test-utils")]
-const GROUP_RAM_LOG: u8 = 21;
-
-/// Caller-scoped committed-program row for legacy Group nodes: the
-/// benchmark row with its RAM domain extended to `GROUP_RAM_LOG`.
-#[cfg(feature = "test-utils")]
-pub fn group_benchmark(
-    configuration: Configuration,
-) -> Result<RegistrationDescriptor, DomainError> {
-    Named::Group.row(configuration, 2, SHA3_HASH_SUITE)
-}
-
-/// Caller-scoped committed-program row for the CPU untrusted-advice extension.
+/// Caller-scoped committed-program row with untrusted advice.
 #[cfg(feature = "test-utils")]
 pub fn advice_fixture(configuration: Configuration) -> Result<RegistrationDescriptor, DomainError> {
     Named::Advice.row(configuration, 2, SHA3_HASH_SUITE)
 }
 
-/// The configuration of the committed integer continuation row. Its trace domain starts at
-/// the continuation minimum.
-#[cfg(feature = "test-utils")]
-const INTEGER_CONTINUATION_CONFIGURATION: Configuration =
-    Configuration::RV64I.with(Addon::M).with(Addon::Zicclsm);
-
-#[cfg(feature = "test-utils")]
-const UNION_CONFIGURATION: Configuration = Configuration::RV64I
-    .with(Addon::M)
-    .with(Addon::Xgf128)
-    .with(Addon::Xkeccak);
-
-/// Caller-scoped committed-program row for the recursive union benchmark.
-#[cfg(feature = "test-utils")]
-pub fn union_benchmark() -> Result<RegistrationDescriptor, DomainError> {
-    Named::Union.row(UNION_CONFIGURATION, 2, SHA3_HASH_SUITE)
-}
-
 fn node_fields() -> Result<DescriptorFields, DomainError> {
-    let mut fields =
-        advice::scoped_eth_fields(RV64IM_ALL_XBIGINT, ScopedEthRole::Node, HashSuite::Sha3_256)?;
+    // The recursion program pins its static geometry independently of the catalogue.
+    let static_max = 25;
+    let sizes = SizeMasks {
+        trace_bits: exponent_mask(1, NODE_TRACE_MAX_LOG),
+        ram_bits: exponent_mask(RV64IM_ALL_XBIGINT.min_log_ram() as u8, 24),
+        bytecode_bits: exponent_mask(1, static_max - 1),
+        image_bits: exponent_mask(2, 22),
+        static_row_bits: exponent_mask(2, static_max),
+        committed_row_bits: exponent_mask(1, NODE_TRACE_MAX_LOG + 1),
+    };
+    let mut fields = fields(RV64IM_ALL_XBIGINT, sizes, HashSuite::Sha3_256.id())?;
+    fields.program_modes = 2;
+    fields.continuation_scope = ContinuationScope::SingleAdvised;
     fields.statement_caps = StatementCaps::NODE;
     Ok(fields)
 }
@@ -290,39 +210,18 @@ pub fn scoped_eth_block_for(
 }
 
 #[cfg(feature = "test-utils")]
-fn advice_fixture_fields(
-    configuration: Configuration,
-    suite: u16,
-    trace_max: u8,
-) -> Result<DescriptorFields, DomainError> {
-    use crate::advice::MAX_RAM_BITS;
-
-    let sizes = SizeMasks {
-        trace_bits: exponent_mask(1, trace_max),
-        ram_bits: exponent_mask(
-            configuration.min_log_ram() as u8,
-            MAX_RAM_BITS.min(benchmark_record_max(configuration)),
-        ),
-        bytecode_bits: exponent_mask(1, 20),
-        image_bits: exponent_mask(2, 20),
-        static_row_bits: exponent_mask(2, 25),
-        committed_row_bits: exponent_mask(1, 27),
-    };
-    exact_benchmark_fields(configuration, 2, suite, sizes)
-}
-
-#[cfg(feature = "test-utils")]
 mod test_utils;
 #[cfg(feature = "test-utils")]
 pub(super) use test_utils::Named;
 #[cfg(all(test, feature = "test-utils"))]
 pub(super) use test_utils::NAMED;
 #[cfg(feature = "test-utils")]
-pub use test_utils::{catalogue, catalogue_for_suite, named, named_constructors};
+pub use test_utils::{
+    catalogue, catalogue_for_suite, named, named_constructors, registration_vectors,
+};
 
 fn record_domains(
     configuration: Configuration,
-    policy: &RecordPolicy,
     trace_bits: u64,
 ) -> Result<Vec<RecordDomain>, DomainError> {
     let trace_max = trace_bits
@@ -330,15 +229,11 @@ fn record_domains(
         .ok_or(DomainError::RecordDomains)? as u8;
     record_key_slice(configuration)?
         .iter()
-        .map(|&key| record_domain(key, policy, trace_max))
+        .map(|&key| record_domain(key, trace_max))
         .collect()
 }
 
-pub(super) fn record_domain(
-    key: RecordKey,
-    policy: &RecordPolicy,
-    trace_max: u8,
-) -> Result<RecordDomain, DomainError> {
+pub(super) fn record_domain(key: RecordKey, trace_max: u8) -> Result<RecordDomain, DomainError> {
     ADDONS
         .iter()
         .find(|component| {
@@ -347,14 +242,13 @@ pub(super) fn record_domain(
                     .contains(&key.class_id)
         })
         .ok_or(DomainError::RecordDomains)?
-        .record_domain(key, policy, trace_max)
+        .record_domain(key, trace_max)
 }
 
 pub(super) fn fields(
     configuration: Configuration,
     sizes: SizeMasks,
     hash_suite: u16,
-    record_policy: RecordPolicy,
 ) -> Result<DescriptorFields, DomainError> {
     Ok(DescriptorFields {
         format_epoch: FORMAT_EPOCH,
@@ -364,7 +258,7 @@ pub(super) fn fields(
         configuration,
         program_modes: 3,
         sizes,
-        record_domains: record_domains(configuration, &record_policy, sizes.trace_bits)?,
+        record_domains: record_domains(configuration, sizes.trace_bits)?,
         native_policy: NativePolicy::implementation_limit(configuration, sizes)?,
         caps: ResourceCaps {
             tiles: MAX_COMPILATION_TILES,
@@ -382,17 +276,19 @@ mod tests {
     use super::*;
 
     use super::super::route::{RecordForm, Route};
-    use super::super::{tests::metadata, DomainContext};
+    use super::super::{tests::metadata, DomainContext, KECCAK_SLOT};
     use crate::admission::{AdmissionError, DescriptorPolicy, Dimensions};
     use crate::continuation::Role;
     use crate::program::ProgramMode;
+    use crate::stages::link::binary::descriptor::KeccakRecordShape;
     use crate::whir::WhirBits;
+    use binary_jolt_arith::Addon;
     use ContinuationScope::{Advised, SingleAdvised, SingleOnly};
     use Route::{AdvisedChunks, AdvisedSingle, Single, SingleAdvice};
 
     // keep: (a) descriptor admission preserves the catalogue routes and the specified role changes
     #[test]
-    fn field_routes_match_legacy_catalogue_routes() {
+    fn field_routes_match_catalogue_routes() {
         let rows = HashSuite::ALL
             .into_iter()
             .flat_map(|suite| catalogue_for_suite(suite.id()).unwrap());
@@ -406,9 +302,8 @@ mod tests {
             let (route, chunks) = match name {
                 "scoped-eth-block" | "continuation-advice-benchmark" => (AdvisedChunks, true),
                 "node" => (AdvisedSingle, false),
-                "advice-fixture" | "group-benchmark" | "union-benchmark" => (SingleAdvice, false),
-                "integer-continuation-benchmark" => (Single, true),
-                "benchmark" => (Single, !matches!(configuration.mask(), 0 | 12)),
+                "advice-fixture" if configuration.xbigint() => (AdvisedSingle, false),
+                "advice-fixture" => (SingleAdvice, false),
                 "fixture" => (Single, configuration.m() || configuration.xbigint()),
                 _ => unreachable!("unexpected catalogue row {name}"),
             };
@@ -481,76 +376,43 @@ mod tests {
         }
     }
 
-    // keep: (c) equal domain vectors select the same route independently of how they were constructed
+    // keep: (c) every class holds at most one record per cycle, so each committed Zicclsm row can take the advised route
     #[test]
-    fn standard_and_advised_domains_match_at_twenty() {
-        let configuration = RV64IM_ZICCLSM_XKECCAK;
-        let mut standard = fixture_fields(configuration, 2, SHA3_HASH_SUITE).unwrap();
-        let mut advised = standard.clone();
-        let policy = RecordPolicy::Advised { trace_max: 20 };
-        advised.record_domains =
-            record_domains(configuration, &policy, standard.sizes.trace_bits).unwrap();
-        let scopes = [SingleOnly, Advised, SingleAdvised];
-        let routes = [Some(Single), Some(AdvisedChunks), Some(SingleAdvice)];
-        for (scope, route) in scopes.into_iter().zip(routes) {
-            standard.continuation_scope = scope;
-            advised.continuation_scope = scope;
-            assert_eq!(standard.encode(), advised.encode());
-            for fields in [&standard, &advised] {
-                assert_eq!(fields.record_form(), RecordForm::Exact);
-                assert_eq!(fields.classify_route(), route);
+    fn records_follow_the_cycle_law() {
+        for configuration in configurations() {
+            let mut fields = fixture_fields(configuration, 2, SHA3_HASH_SUITE).unwrap();
+            for domain in &fields.record_domains {
+                let cycles = 1_u64 << TRACE_MAX;
+                let cap = if domain.key.component_slot == KECCAK_SLOT {
+                    cycles.min(1 << KeccakRecordShape::MAX_RECORDS)
+                } else {
+                    cycles
+                };
+                assert_eq!(domain.max_real_records, cap, "{configuration}");
             }
+            let expected = if fields.record_domains.is_empty() {
+                RecordForm::Empty
+            } else {
+                RecordForm::Exact
+            };
+            assert_eq!(fields.record_form(), expected);
+            fields.continuation_scope = Advised;
+            assert_eq!(
+                fields.classify_route(),
+                configuration.zicclsm().then_some(AdvisedChunks),
+                "{configuration}"
+            );
         }
     }
 
-    // keep: (e) M-free Xkeccak has no benchmark row, and M rows keep their digest
+    // keep: (a) the production block is the advised row of the full configuration
     #[test]
-    fn mfree_xkeccak_has_no_benchmark_row() {
-        for mask in 0..=RV64IM_ALL_XBIGINT.mask() {
-            let configuration = Configuration::from_mask(mask).unwrap();
-            if configuration.xkeccak() && !configuration.m() {
-                for mode in MODES {
-                    let row = benchmark(configuration, mode);
-                    assert!(
-                        matches!(row, Err(DomainError::NotAdmitted)),
-                        "{configuration}"
-                    );
-                    if mask <= 30 {
-                        assert!(matches!(
-                            named("benchmark", configuration, mode),
-                            Err(DomainError::Context(_))
-                        ));
-                        let sizes = benchmark_sizes(configuration);
-                        let fields =
-                            exact_benchmark_fields(configuration, mode, SHA3_HASH_SUITE, sizes)
-                                .unwrap();
-                        let bytes = fields.encode();
-                        let canonical = DescriptorPolicy::release().admit(&bytes);
-                        assert_eq!(canonical, Err(AdmissionError::RouteUndefined));
-                        assert!(DescriptorPolicy::experimental().admit(&bytes).is_ok());
-                    }
-                }
-            }
-        }
-        // benchmark_20_committed in scripts/fixtures/registration_descriptor.json
-        for (suite, expected) in [
-            (
-                HashSuite::Sha3_256,
-                "fa91962c1bbcd3b5aeef24df0cd213654c16f72c1affe22565ccfe55b7a98ab1",
-            ),
-            (
-                HashSuite::Keccak256,
-                "919b80531f2a215a45d5dfcf02600e2b21cb457eea30d47403a9805941460674",
-            ),
-        ] {
+    fn production_block_is_the_general_advised_row() {
+        for suite in HashSuite::ALL {
+            let block = scoped_eth_block_for(RV64IM_ALL_XBIGINT, suite).unwrap();
             assert_eq!(
-                Named::Benchmark
-                    .row(RV64IM_ZICCLSM_XKECCAK, 2, suite.id())
-                    .unwrap()
-                    .digest()
-                    .0
-                    .to_vec(),
-                super::super::tests::unhex(expected)
+                block.fields(),
+                &advised_fields(RV64IM_ALL_XBIGINT, suite.id()).unwrap()
             );
         }
     }

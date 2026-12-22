@@ -1,8 +1,11 @@
 use std::ops::Range;
 
 use crate::keccak::{LANES, PI, RC, RHO};
+#[cfg(not(target_arch = "aarch64"))]
 use crate::primitives::packed::gf2_64::mul_wide;
-use crate::witness::{transpose64_rows, BLOCK_WORDS};
+#[cfg(not(target_arch = "aarch64"))]
+use crate::witness::transpose64_rows;
+use crate::witness::BLOCK_WORDS;
 
 pub(crate) type State = [u64; LANES];
 
@@ -65,6 +68,14 @@ pub(crate) fn step_back(rows: &mut [u64], round: usize, first: bool) {
         }
         iota &= iota - 1;
     }
+    #[cfg(target_arch = "x86_64")]
+    if x86::apply(state, &correction) {
+        return;
+    }
+    inverse_rows(state, &correction);
+}
+
+fn inverse_rows(state: &mut [SlicedLane], correction: &[SlicedLane; 5]) {
     for row in state.as_chunks_mut::<5>().0 {
         let [lane0, lane1, lane2, lane3, lane4] = row;
         for z in 0..64 {
@@ -123,6 +134,111 @@ pub(crate) fn step_back(rows: &mut [u64], round: usize, first: bool) {
     }
 }
 
+#[cfg(target_arch = "x86_64")]
+#[expect(
+    unsafe_code,
+    reason = "Feature-checked SIMD operations on fixed-size Keccak lanes"
+)]
+mod x86 {
+    use super::{SlicedLane, BLOCK_WORDS};
+    use core::arch::x86_64::{
+        _mm256_andnot_si256, _mm256_loadu_si256, _mm256_storeu_si256, _mm256_xor_si256,
+        _mm512_loadu_si512, _mm512_storeu_si512, _mm512_ternarylogic_epi64, _mm512_xor_si512,
+    };
+
+    pub(super) fn apply(state: &mut [SlicedLane], correction: &[SlicedLane; 5]) -> bool {
+        if is_x86_feature_detected!("avx512f") {
+            // SAFETY: the CPU supports AVX-512F.
+            unsafe { avx512(state, correction) };
+        } else if is_x86_feature_detected!("avx2") {
+            // SAFETY: the CPU supports AVX2.
+            unsafe { avx2(state, correction) };
+        } else {
+            return false;
+        }
+        true
+    }
+
+    macro_rules! inverse_rows {
+        ($state:ident, $correction:ident, $width:literal, $load:ident, $store:ident, $xor:ident, $chi:ident) => {{
+            const { assert!(BLOCK_WORDS.is_multiple_of($width)) }
+            for row in $state.as_chunks_mut::<5>().0 {
+                for z in 0..64 {
+                    for w in (0..BLOCK_WORDS).step_by($width) {
+                        let b: [_; 5] = std::array::from_fn(|x| {
+                            // SAFETY: w starts a complete vector in each fixed-size row.
+                            unsafe {
+                                $xor(
+                                    $load(row[x][z].as_ptr().add(w).cast()),
+                                    $load($correction[x][z].as_ptr().add(w).cast()),
+                                )
+                            }
+                        });
+                        for (x, lane) in row.iter_mut().enumerate() {
+                            let inner = $chi(b[(x + 2) % 5], b[(x + 3) % 5], b[(x + 4) % 5]);
+                            let value = $chi(b[x], b[(x + 1) % 5], inner);
+                            // SAFETY: w starts a complete vector and all five inputs are loaded.
+                            unsafe { $store(lane[z].as_mut_ptr().add(w).cast(), value) };
+                        }
+                    }
+                }
+            }
+        }};
+    }
+
+    #[target_feature(enable = "avx2")]
+    fn avx2(state: &mut [SlicedLane], correction: &[SlicedLane; 5]) {
+        let chi = |a, b, c| _mm256_xor_si256(a, _mm256_andnot_si256(b, c));
+        inverse_rows!(
+            state,
+            correction,
+            4,
+            _mm256_loadu_si256,
+            _mm256_storeu_si256,
+            _mm256_xor_si256,
+            chi
+        );
+    }
+
+    #[target_feature(enable = "avx512f")]
+    fn avx512(state: &mut [SlicedLane], correction: &[SlicedLane; 5]) {
+        let chi = |a, b, c| _mm512_ternarylogic_epi64::<0xd2>(a, b, c);
+        inverse_rows!(
+            state,
+            correction,
+            8,
+            _mm512_loadu_si512,
+            _mm512_storeu_si512,
+            _mm512_xor_si512,
+            chi
+        );
+    }
+
+    // keep: (c) both vector widths must invert chi with the same correction as scalar.
+    #[test]
+    fn inverse_rows_match_scalar() {
+        use crate::primitives::test_rng::Rng;
+        let mut rng = Rng::new(31);
+        let mut lane = || std::array::from_fn(|_| std::array::from_fn(|_| rng.next_u64()));
+        let input: Vec<SlicedLane> = (0..10).map(|_| lane()).collect();
+        let correction = std::array::from_fn(|_| lane());
+        let mut expected = input.clone();
+        super::inverse_rows(&mut expected, &correction);
+        if is_x86_feature_detected!("avx2") {
+            let mut actual = input.clone();
+            // SAFETY: the CPU supports AVX2.
+            unsafe { avx2(&mut actual, &correction) };
+            assert_eq!(actual, expected);
+        }
+        if is_x86_feature_detected!("avx512f") {
+            let mut actual = input;
+            // SAFETY: the CPU supports AVX-512F.
+            unsafe { avx512(&mut actual, &correction) };
+            assert_eq!(actual, expected);
+        }
+    }
+}
+
 #[cfg(not(target_arch = "aarch64"))]
 #[inline]
 fn inverse_chi(b0: u64, b1: u64, b2: u64, b3: u64, b4: u64) -> u64 {
@@ -158,7 +274,7 @@ fn undo_rho_pi(lanes: &mut [SlicedLane]) {
 }
 
 fn inverse_theta(state: &[SlicedLane]) -> [SlicedLane; 5] {
-    let mut parity: [SlicedLane; 5] = std::array::from_fn(|x| {
+    let parity: [SlicedLane; 5] = std::array::from_fn(|x| {
         let [lane0, lane1, lane2, lane3, lane4] = std::array::from_fn(|y| &state[x + 5 * y]);
         std::array::from_fn(|z| {
             std::array::from_fn(|w| {
@@ -166,6 +282,11 @@ fn inverse_theta(state: &[SlicedLane]) -> [SlicedLane; 5] {
             })
         })
     });
+    correct_parity(parity)
+}
+
+#[cfg(not(target_arch = "aarch64"))]
+fn correct_parity(mut parity: [SlicedLane; 5]) -> [SlicedLane; 5] {
     // Only the parity lanes need to be in instance order for the carryless products.
     for lane in &mut parity {
         transpose64_rows(lane);
@@ -185,6 +306,47 @@ fn inverse_theta(state: &[SlicedLane]) -> [SlicedLane; 5] {
     parity
 }
 
+// T is the parity map of theta. In characteristic two, raising T to a power
+// of two just scales its column offsets and lane rotation by that power.
+// T^64 and T^128 have no rotation and shift by ±1 and ±2 respectively, so
+// their product is the identity. Apply T^191 and XOR the original parity
+// to obtain the correction without transposing the sliced lanes.
+#[cfg(target_arch = "aarch64")]
+#[expect(
+    clippy::large_stack_arrays,
+    reason = "Two fixed 20 KiB parity buffers avoid heap allocation per block."
+)]
+fn correct_parity(mut parity: [SlicedLane; 5]) -> [SlicedLane; 5] {
+    fn step<const D: usize>(src: &[SlicedLane; 5], dst: &mut [SlicedLane; 5]) {
+        for x in 0..5 {
+            let (a, b, c) = (&src[x], &src[(x + 5 - D % 5) % 5], &src[(x + D) % 5]);
+            for z in 0..64 {
+                for w in 0..BLOCK_WORDS {
+                    dst[x][z][w] = a[z][w] ^ b[z][w] ^ c[(z + 64 - D) % 64][w];
+                }
+            }
+        }
+    }
+    let mut tmp = [[[0; BLOCK_WORDS]; 64]; 5];
+    let mut scratch = tmp;
+    step::<1>(&parity, &mut tmp);
+    step::<2>(&tmp, &mut scratch);
+    step::<4>(&scratch, &mut tmp);
+    step::<8>(&tmp, &mut scratch);
+    step::<16>(&scratch, &mut tmp);
+    step::<32>(&tmp, &mut scratch);
+    for x in 0..5 {
+        for z in 0..64 {
+            for w in 0..BLOCK_WORDS {
+                parity[x][z][w] ^=
+                    scratch[x][z][w] ^ scratch[(x + 2) % 5][z][w] ^ scratch[(x + 3) % 5][z][w];
+            }
+        }
+    }
+    parity
+}
+
+#[cfg(not(target_arch = "aarch64"))]
 #[inline]
 fn theta_correction(parity: [u64; 5]) -> [u64; 5] {
     // The parity map is T(C)[x] = C[x] + C[x-1] + z C[x+1], with z a lane rotation.

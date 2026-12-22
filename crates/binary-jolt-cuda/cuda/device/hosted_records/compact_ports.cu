@@ -495,6 +495,11 @@ __device__ __forceinline__ bool device_faulted(uint32_t* fault) {
   return fault != nullptr && atomicAdd(fault, 0u) != 0u;
 }
 
+// Another block can latch a fault between lane reads. Exit together before barriers or shuffles.
+__device__ __forceinline__ bool block_faulted(uint32_t* fault) {
+  return __syncthreads_or(threadIdx.x == 0u && device_faulted(fault)) != 0;
+}
+
 __device__ __forceinline__ void device_latch(uint32_t* fault) {
   if (fault != nullptr) atomicOr(fault, 1u);
 }
@@ -2168,9 +2173,52 @@ __global__ void __launch_bounds__(kBlockThreads)
 
 // 4. `port_pingpong_bind`: folds active Bank -> inactive Bank for record_round k >= 2
 //    and advances Tile & SplitEq. Witness columns skip bank access when live == 0.
+__device__ __forceinline__ bjc::F128 load_f128_opt(const bjc::F128* p, bool a16) {
+  if (!a16) return *p;
+  const ulonglong2 q = __ldg(reinterpret_cast<const ulonglong2*>(p));
+  return {q.x, q.y};
+}
+__device__ __forceinline__ void store_f128_opt(bjc::F128* p, bjc::F128 v, bool a16) {
+  if (a16) *reinterpret_cast<ulonglong2*>(p) = {v.lo, v.hi}; else *p = v;
+}
+__device__ __forceinline__ void fold_vec_warp_step(
+    const ulonglong2* s, ulonglong2* d, uint64_t jw, bjc::F128 r, uint64_t zero) {
+  const unsigned lane = threadIdx.x & 31u;
+  const bool odd = (lane & 1u) != 0u;
+  const ulonglong2 q0 = __ldg(s + 2ull * jw + lane), q1 = __ldg(s + 2ull * jw + 32ull + lane);
+  const bjc::F128 f0{q0.x, q0.y}, f1{q1.x, q1.y};
+  const bjc::F128 peer = bjc::shuffle_xor(odd ? f0 : f1, 1);
+  const bjc::F128 out = fold_pair(odd ? peer : f0, odd ? f1 : peer, r, zero);
+  d[jw + ((lane & 1u) << 4) + (lane >> 1)] = {out.lo, out.hi};
+}
+__device__ __forceinline__ void fold_col_vec(
+    const bjc::F128* sc, bjc::F128* dc, uint64_t full_warps, uint64_t dst_rows, uint64_t src_limit,
+    const CompactPingPongBindArgs* a, const CompactColDesc* col, bool a16, bjc::F128 r,
+    uint64_t zero) {
+  const unsigned lane = threadIdx.x & 31u;
+  const uint64_t j_stride = grid_stride();
+  uint64_t jw = uint64_t(blockIdx.x) * blockDim.x + (threadIdx.x & ~31u);
+  if (a16) {
+    const auto* sv = reinterpret_cast<const ulonglong2*>(sc);
+    auto* dv = reinterpret_cast<ulonglong2*>(dc);
+    for (; jw < full_warps; jw += j_stride) fold_vec_warp_step(sv, dv, jw, r, zero);
+  }
+  for (; jw < dst_rows; jw += j_stride) {
+    const uint64_t j = jw + lane;
+    if (j < dst_rows) {
+      const bjc::F128 v0 = load_f128_opt(sc + 2ull * j, a16);
+      const bjc::F128 v1 = (col == nullptr || 2ull * j + 1ull < src_limit)
+                               ? load_f128_opt(sc + 2ull * j + 1ull, a16)
+                               : witness_tail(*col, a->pub_tables, a->meta, a->fold_state);
+      store_f128_opt(dc + j, fold_pair(v0, v1, r, zero), a16);
+    }
+  }
+}
+
+template <bool FlatSmall>
 __global__ void __launch_bounds__(kBlockThreads)
     port_pingpong_bind_kernel(CompactPingPongBindArgs a, uint64_t zero) {
-  if (device_faulted(a.fault)) return;
+  if (block_faulted(a.fault)) return;
   if (a.record_bits < 3u || a.record_bits > kCompactMaxRecordBits || a.record_round < 2u ||
       a.record_round >= a.record_bits || uint64_t(a.live) > (1ull << a.record_bits) ||
       a.meta == nullptr || a.fold_state == nullptr || a.challenge == nullptr ||
@@ -2190,40 +2238,71 @@ __global__ void __launch_bounds__(kBlockThreads)
   }
 
   const bjc::F128 r = *a.challenge;
+  const bool a16 =
+      ((reinterpret_cast<uintptr_t>(a.src_bank) | reinterpret_cast<uintptr_t>(a.dst_bank)) &
+       15u) == 0u;
   bool any_bad = false;
-  const uint64_t j_tid = global_thread();
-  const uint64_t j_stride = grid_stride();
 
-  if (dst_live != 0ull) {
-    for (uint32_t c = blockIdx.y; c < a.num_witness_cols; c += gridDim.y) {
+  if constexpr (FlatSmall) {
+    const uint64_t j_tid = global_thread(), j_stride = grid_stride();
+    const uint64_t witness_total = uint64_t(a.num_witness_cols) * dst_live;
+    for (uint64_t work = j_tid; work < witness_total; work += j_stride) {
+      const uint32_t c = static_cast<uint32_t>(work / dst_live);
+      const uint64_t j = work % dst_live;
       const uint32_t col_idx = a.meta[a.witness_cols_at + c];
-      if (col_idx >= a.num_cols) {
-        any_bad = true;
-        break;
-      }
+      if (col_idx >= a.num_cols) { any_bad = true; break; }
       const CompactColDesc col = load_col_desc(a.meta, a.cols_at, col_idx);
-      if (!valid_bank_column(col, c, false)) {
-        any_bad = true;
-        break;
-      }
-      const uint64_t src_base = uint64_t(col.bank_col) * a.src_witness_stride;
-      const uint64_t dst_base = uint64_t(col.bank_col) * a.dst_witness_stride;
-      const bjc::F128 tail = witness_tail(col, a.pub_tables, a.meta, a.fold_state);
-      for (uint64_t j = j_tid; j < dst_live; j += j_stride) {
-        const bjc::F128 v0 = a.src_bank[src_base + 2ull * j];
-        const bjc::F128 v1 =
-            (2ull * j + 1ull < src_live) ? a.src_bank[src_base + 2ull * j + 1ull] : tail;
-        a.dst_bank[dst_base + j] = fold_pair(v0, v1, r, zero);
+      if (!valid_bank_column(col, c, false)) { any_bad = true; break; }
+      const bjc::F128* sc = a.src_bank + uint64_t(col.bank_col) * a.src_witness_stride;
+      const bjc::F128 v0 = load_f128_opt(sc + 2ull * j, a16);
+      const bjc::F128 v1 = (2ull * j + 1ull < src_live)
+                               ? load_f128_opt(sc + 2ull * j + 1ull, a16)
+                               : witness_tail(col, a.pub_tables, a.meta, a.fold_state);
+      store_f128_opt(a.dst_bank + uint64_t(col.bank_col) * a.dst_witness_stride + j,
+                     fold_pair(v0, v1, r, zero), a16);
+    }
+    const uint64_t pushed_total = uint64_t(a.num_pushed_cols) * dst_pushed;
+    for (uint64_t work = j_tid; work < pushed_total && !any_bad; work += j_stride) {
+      const uint32_t p = static_cast<uint32_t>(work / dst_pushed);
+      const uint64_t j = work % dst_pushed;
+      const bjc::F128* sc = a.src_bank + a.src_pushed_base + uint64_t(p) * a.src_pushed_stride;
+      store_f128_opt(a.dst_bank + a.dst_pushed_base + uint64_t(p) * a.dst_pushed_stride + j,
+                     fold_pair(load_f128_opt(sc + 2ull * j, a16),
+                               load_f128_opt(sc + 2ull * j + 1ull, a16), r, zero), a16);
+    }
+    if (blockIdx.x == 0u) any_bad = (__syncthreads_or(any_bad) != 0);
+  } else {
+    __shared__ CompactColDesc s_col;
+    __shared__ unsigned s_bad;
+    if (dst_live != 0ull) {
+      const uint64_t full_warps = (src_live / 2ull) & ~31ull;
+      for (uint32_t c = blockIdx.y; c < a.num_witness_cols; c += gridDim.y) {
+        if (threadIdx.x == 0u) {
+          s_bad = 0u;
+          const uint32_t col_idx = a.meta[a.witness_cols_at + c];
+          const CompactColDesc col = (col_idx < a.num_cols)
+                                         ? load_col_desc(a.meta, a.cols_at, col_idx)
+                                         : CompactColDesc{};
+          if (col_idx >= a.num_cols || !valid_bank_column(col, c, false)) {
+            s_bad = 1u;
+          } else {
+            s_col = col;
+          }
+        }
+        __syncthreads();
+        if (s_bad != 0u) { any_bad = true; break; }
+        const CompactColDesc col = s_col;
+        fold_col_vec(a.src_bank + uint64_t(col.bank_col) * a.src_witness_stride,
+                     a.dst_bank + uint64_t(col.bank_col) * a.dst_witness_stride, full_warps,
+                     dst_live, src_live, &a, &col, a16, r, zero);
+        if (c + gridDim.y < a.num_witness_cols) __syncthreads();
       }
     }
-  }
-
-  for (uint32_t p = blockIdx.y; p < a.num_pushed_cols && !any_bad; p += gridDim.y) {
-    const uint64_t src_base = a.src_pushed_base + uint64_t(p) * a.src_pushed_stride;
-    const uint64_t dst_base = a.dst_pushed_base + uint64_t(p) * a.dst_pushed_stride;
-    for (uint64_t j = j_tid; j < dst_pushed; j += j_stride) {
-      a.dst_bank[dst_base + j] =
-          fold_pair(a.src_bank[src_base + 2ull * j], a.src_bank[src_base + 2ull * j + 1ull], r, zero);
+    const uint64_t pushed_full = dst_pushed & ~31ull;
+    for (uint32_t p = blockIdx.y; p < a.num_pushed_cols && !any_bad; p += gridDim.y) {
+      fold_col_vec(a.src_bank + a.src_pushed_base + uint64_t(p) * a.src_pushed_stride,
+                   a.dst_bank + a.dst_pushed_base + uint64_t(p) * a.dst_pushed_stride, pushed_full,
+                   dst_pushed, 0ull, &a, nullptr, a16, r, zero);
     }
   }
 
@@ -2285,7 +2364,7 @@ __global__ void __launch_bounds__(kBlockThreads)
 // Each (column, row) owns one destination. The stream orders reads from the opposite bank.
 __global__ void __launch_bounds__(kBlockThreads)
     port_pushed_prebank_kernel(CompactPushedPrebankArgs a, uint64_t zero) {
-  if (device_faulted(a.fault)) return;
+  if (block_faulted(a.fault)) return;
   uint64_t dst_rows = 0ull;
   if (!pushed_prebank_valid(a, &dst_rows)) {
     if (global_thread() == 0) device_latch(a.fault);
@@ -2297,13 +2376,29 @@ __global__ void __launch_bounds__(kBlockThreads)
   bool any_bad = false;
   if (a.is_fold != 0u) {
     const bjc::F128 r = *a.challenge;
+    const uint32_t shift = a.source.lane_bits + a.source.record_bits - 1u - a.round;
+    const uint64_t mask = dst_rows - 1ull;
+    const bool a16 =
+        ((reinterpret_cast<uintptr_t>(a.src_bank) | reinterpret_cast<uintptr_t>(a.dst_bank)) &
+         15u) == 0u;
+    if (a16 && dst_rows >= 32ull) {
+      for (uint64_t w = uint64_t(blockIdx.x) * blockDim.x + (threadIdx.x & ~31u); w < total;
+           w += grid_stride()) {
+        const uint32_t p = static_cast<uint32_t>(w >> shift);
+        fold_vec_warp_step(
+            reinterpret_cast<const ulonglong2*>(a.src_bank + uint64_t(p) * a.src_stride),
+            reinterpret_cast<ulonglong2*>(a.dst_bank + uint64_t(p) * a.dst_stride), w & mask, r,
+            zero);
+      }
+      return;
+    }
     for (uint64_t work = global_thread(); work < total; work += grid_stride()) {
-      const uint32_t p = static_cast<uint32_t>(work / dst_rows);
-      const uint64_t j = work % dst_rows;
-      const uint64_t sbase = uint64_t(p) * a.src_stride;
-      const uint64_t dbase = uint64_t(p) * a.dst_stride;
-      a.dst_bank[dbase + j] =
-          fold_pair(a.src_bank[sbase + 2ull * j], a.src_bank[sbase + 2ull * j + 1ull], r, zero);
+      const uint32_t p = static_cast<uint32_t>(work >> shift);
+      const uint64_t j = work & mask;
+      const bjc::F128* sc = a.src_bank + uint64_t(p) * a.src_stride;
+      store_f128_opt(a.dst_bank + uint64_t(p) * a.dst_stride + j,
+                     fold_pair(load_f128_opt(sc + 2ull * j, a16),
+                               load_f128_opt(sc + 2ull * j + 1ull, a16), r, zero), a16);
     }
     return;
   }
@@ -2450,19 +2545,29 @@ extern "C" int bjg_compact_port_pingpong_bind(
       bjc::compact_ports::active_live_rows(args->live, args->record_round + 1u);
   const uint64_t dst_pushed =
       bjc::compact_ports::pushed_domain_rows(args->record_bits, args->record_round + 1u);
-  const uint64_t row_work =
-      ((args->num_witness_cols != 0u ? dst_live : 0ull) >
-       (args->num_pushed_cols != 0u ? dst_pushed : 0ull))
-          ? (args->num_witness_cols != 0u ? dst_live : 0ull)
-          : (args->num_pushed_cols != 0u ? dst_pushed : 0ull);
-  const unsigned blocks_x = bjg::grid_for(row_work);
+  const uint64_t witness_rows = (args->num_witness_cols != 0u) ? dst_live : 0ull;
+  const uint64_t pushed_rows = (args->num_pushed_cols != 0u) ? dst_pushed : 0ull;
+  const uint64_t row_work = (witness_rows > pushed_rows) ? witness_rows : pushed_rows;
+  const auto queue = static_cast<cudaStream_t>(stream);
+  if (row_work < bjg::kBlockThreads) {
+    const uint64_t wt = uint64_t(args->num_witness_cols) * dst_live;
+    const uint64_t pt = uint64_t(args->num_pushed_cols) * dst_pushed;
+    bjg::compact_ports::port_pingpong_bind_kernel<true>
+        <<<bjg::grid_for(wt > pt ? wt : pt), bjg::kBlockThreads, 0, queue>>>(*args, 0ull);
+    return int(cudaGetLastError());
+  }
+  const uint32_t active_w = (dst_live != 0ull) ? args->num_witness_cols : 0u;
   const uint32_t max_cols =
-      (args->num_witness_cols > args->num_pushed_cols) ? args->num_witness_cols
-                                                       : args->num_pushed_cols;
+      (active_w > args->num_pushed_cols) ? active_w : args->num_pushed_cols;
   const unsigned blocks_y = (max_cols != 0u) ? ((max_cols < 256u) ? max_cols : 256u) : 1u;
+  constexpr uint64_t kVecRows = uint64_t(bjg::kBlockThreads) * 4ull;
+  const uint64_t bx = (row_work + kVecRows - 1ull) / kVecRows;
+  const unsigned blocks_x = (blocks_y >= 32u)
+      ? unsigned(bx < bjg::kMaxBlocks ? (bx == 0ull ? 1ull : bx) : bjg::kMaxBlocks)
+      : bjg::grid_for(row_work);
   const dim3 grid(blocks_x, blocks_y);
-  bjg::compact_ports::port_pingpong_bind_kernel<<<grid, bjg::kBlockThreads, 0,
-                                                  static_cast<cudaStream_t>(stream)>>>(*args, 0ull);
+  bjg::compact_ports::port_pingpong_bind_kernel<false>
+      <<<grid, bjg::kBlockThreads, 0, queue>>>(*args, 0ull);
   return int(cudaGetLastError());
 }
 

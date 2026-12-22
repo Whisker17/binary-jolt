@@ -2,12 +2,9 @@
 //! to a low-coordinate window and shares its class's backward bit weights.
 
 use super::claims::{MixedClaim, SourceGather, SourceId};
-use super::ports::{
-    register_port_gathers_with, OffsetGather, OffsetWeight, PortGatherEndpoint,
-    PortGeometry as ProviderGeometry, PortPrefix, PortProvider,
-};
+use super::ports::{OffsetGather, PortGeometry as ProviderGeometry, PortPrefix, PortProvider};
 use super::reads::ReadPlan;
-use super::weights::{Omega, OmegaTensor, TableBits, MAX_TERMS};
+use super::weights::{Omega, OmegaTensor, PointSlice, TableBits, MAX_TERMS};
 use super::{draw, failure};
 use crate::admission::descriptor::Certificate;
 use crate::error::{BinaryJoltVerifierError, ProofDecodeError};
@@ -21,6 +18,7 @@ use binary_jolt_arith::straddle::{Family, Pair};
 use binary_jolt_arith::FamilyKind;
 use jolt_field::F128;
 use jolt_transcript::FieldTranscript;
+use std::borrow::Cow;
 use std::sync::Arc;
 
 type ResultOf<T> = Result<T, BinaryJoltVerifierError>;
@@ -70,11 +68,12 @@ fn tile_weights(
     bits: &[F128],
     mut mapper: impl FnMut(Family, Pair, &[F128]) -> ResultOf<Maps>,
 ) -> ResultOf<[Omega; 3]> {
-    let mut terms = [Vec::new(), Vec::new(), Vec::new()];
     let mut maps: Vec<Option<Maps>> = vec![None; family.pairs().len()];
     let tiles = entries
         .class_tiles(FamilyKind::from_code(family.kind()).ok_or(SHAPE)?)
         .map_err(|_| SHAPE)?;
+    let mut terms = std::array::from_fn(|_| Vec::with_capacity(tiles.tiles().len()));
+    let point = PointSlice::new(records.to_vec());
     for tile in tiles.tiles() {
         let (RecordType::StraddleLoad(h) | RecordType::StraddleStore(h)) = tile.class_id else {
             return Err(SHAPE.into());
@@ -96,11 +95,13 @@ fn tile_weights(
             .map_err(|e| failure(e.to_string()))?;
         for (term, table) in terms.iter_mut().zip(map.iter()) {
             term.push(
-                OmegaTensor::with_shared_table(
+                OmegaTensor::on_rows(
                     tile.global_start as usize,
-                    low.to_vec(),
+                    point.prefix(low.len()),
                     TableBits::Word,
                     Arc::clone(table),
+                    0,
+                    0,
                 )?
                 .scaled(scale),
             );
@@ -196,26 +197,13 @@ impl ValuePoint {
             m,
             || Ok(lambda),
         )?;
-        let endpoints = [low, high]
-            .into_iter()
-            .zip(ports)
-            .enumerate()
-            .map(|(offset, (omega, &value))| PortGatherEndpoint {
-                source: SourceId::RamPre,
-                value,
-                weights: vec![OffsetWeight {
-                    provider,
-                    offset,
-                    omega,
-                }],
-            })
-            .collect::<Vec<_>>();
-        let mut lanes = [lo, hi].into_iter();
-        let [ram, _] = register_port_gathers_with(&endpoints, || {
-            lanes
-                .next()
-                .ok_or_else(|| failure("missing lane coefficient"))
-        })?;
+        let mut ram = OffsetGather::new(SourceId::RamPre);
+        for (offset, ((omega, coefficient), &value)) in
+            [low, high].into_iter().zip([lo, hi]).zip(ports).enumerate()
+        {
+            ram.value += coefficient * value;
+            ram.add_straddle_weight(provider, offset, coefficient, Cow::Owned(omega))?;
+        }
         Ok(Registration {
             slot: self.slot,
             trace: trace.pop().ok_or(SHAPE)?,

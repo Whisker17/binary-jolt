@@ -74,11 +74,11 @@ structure Dims where
   (`crates/binary-jolt-verifier/src/continuation.rs::Continuation::check_admission`) and these
   dimensions do not. -/
   hRam : Decode.RamExponentAdmitted logKRam
-  /-- The program table has at least two rows and at most $2^{24}$ rows, the bound that
+  /-- The program table has at least two rows and at most $2^{28}$ rows, the bound that
   `TrustedProgram.dimension` carries. Rust rejects a larger table
   (`crates/binary-jolt-arith/src/configuration.rs::Configuration::max_log_bytecode`), and the
-  bound fixes at most 24 rounds for the program-table Sum-check. -/
-  hBytecode : 1 ≤ logKBytecode ∧ logKBytecode ≤ 24
+  bound fixes at most 28 rounds for the program-table Sum-check. -/
+  hBytecode : 1 ≤ logKBytecode ∧ logKBytecode ≤ 28
   /-- The number of bits in each chunk of a RAM address and of a program-table index, low bits
   first. -/
   widths : Protocol.Layout.ChunkWidths

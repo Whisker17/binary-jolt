@@ -62,6 +62,24 @@ pub(crate) fn residual_pair<const AT_ONE: bool>(
     }
 }
 
+#[inline]
+pub(crate) fn residual_block<const AT_ONE: bool>(
+    a: &[[F128; 2]],
+    b: &[[F128; 2]],
+    c: &[[F128; 2]],
+    weights: &[F128],
+) -> [F128; 3] {
+    #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+    if let Some(inner) = crate::simd::residuals::<AT_ONE>(a, b, c, weights) {
+        return inner;
+    }
+    let mut inner = [F128Accumulator::default(); 3];
+    for (row, &weight) in weights.iter().enumerate() {
+        residual_pair::<AT_ONE>(&mut inner, weight, [a[row], b[row], c[row]]);
+    }
+    inner.map(Accumulator::reduce)
+}
+
 /// Dense cycle round `round` over host bank 0 in place after `eq` bound
 /// `challenge`, summing `q(1)` exactly when `eq` vanishes at one. Bank 1 is
 /// unused and left empty.
@@ -131,18 +149,14 @@ fn bind_reduce_at<const AT_ONE: bool>(
             let first = chunk * out_chunk / out_block;
             let num_blocks = out_chunk / out_block;
             for lane in [&mut *ca, &mut *cb, &mut *cc] {
-                F128::fold_adjacent_assign(lane, challenge);
+                crate::simd::fold(lane, challenge);
             }
             let [a, b, c] = [ca, cb, cc].map(|lane| lane[..out_chunk].as_chunks::<2>().0);
             for block in 0..num_blocks {
                 let start = block * lo.len();
-                let mut inner = [F128Accumulator::default(); 3];
-                for (offset, &weight) in lo.iter().enumerate() {
-                    let row = start + offset;
-                    residual_pair::<AT_ONE>(&mut inner, weight, [a[row], b[row], c[row]]);
-                }
+                let inner = residual_block::<AT_ONE>(&a[start..], &b[start..], &c[start..], lo);
                 for (total, value) in total.iter_mut().zip(inner) {
-                    total.fmadd(hi[first + block], value.reduce());
+                    total.fmadd(hi[first + block], value);
                 }
             }
             total

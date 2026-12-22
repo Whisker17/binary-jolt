@@ -82,7 +82,7 @@ fn advised_prefix(statement: &Statement, digest: &[u8], opening: &[u8]) -> Vec<u
 // keep: (e) the union refuses a child whose execution exceeds the trace cap
 #[test]
 fn child_parse_refuses_an_exponent_above_the_cap() {
-    let row = rows::group_benchmark(CONFIGURATION).unwrap();
+    let row = rows::advice_fixture(CONFIGURATION).unwrap();
     let statement = statement(NodeKind::Group, 32);
     let key = fixture_key(&row);
     let mut proof = advised_prefix(&statement, &row.digest().0, &[0]);
@@ -214,12 +214,12 @@ fn child_admission(kind: NodeKind, row: &RegistrationDescriptor) -> Result<(), u
     })
 }
 
-// keep: (e) the Upper loader admits its registered row and rejects a current generic advice key
+// keep: (e) the Upper loader admits its registered row and rejects the configuration's Single key
 #[test]
 fn canonical_upper_rejects_a_foreign_key() {
-    let row = rows::union_benchmark().unwrap();
+    let row = rows::advice_fixture(CONFIGURATION).unwrap();
     assert_eq!(child_admission(NodeKind::Upper, &row), Ok(()));
-    let foreign = rows::advice_fixture(CONFIGURATION).unwrap();
+    let foreign = rows::fixture(CONFIGURATION, 2).unwrap();
     assert_ne!(foreign.digest(), row.digest());
     assert_eq!(child_admission(NodeKind::Upper, &foreign), Err(ADMISSION));
 }
@@ -227,14 +227,14 @@ fn canonical_upper_rejects_a_foreign_key() {
 // keep: (a) the child loader admits a Group under the scoped Group row
 #[test]
 fn counted_group_admits_its_own_row() {
-    let row = rows::group_benchmark(CONFIGURATION).unwrap();
+    let row = rows::advice_fixture(CONFIGURATION).unwrap();
     assert_eq!(child_admission(NodeKind::Group, &row), Ok(()));
 }
 
 // keep: (e) proof framing is checked before replaying a truncated key
 #[test]
 fn child_admission_checks_key_and_proof_epochs() {
-    let row = rows::union_benchmark().unwrap();
+    let row = rows::advice_fixture(CONFIGURATION).unwrap();
     let statement = statement(NodeKind::Upper, 32);
     let native = row.digest().0;
     let current_key = fixture_key(&row);

@@ -283,6 +283,8 @@ impl Encoder<'_, F128> {
             let _ = self.encode_rows_with_tree(rows, builder)?;
             return Ok(());
         }
+        let repeated = self.repeated_rows(rows);
+        let local_layers = repeated.as_ref().map_or(local_layers, |r| r.layers);
         let passes: Vec<Range<usize>> = Self::fused_passes(local_layers..self.c).collect();
         let subtree_log = local_layers
             .max(10)
@@ -302,8 +304,24 @@ impl Encoder<'_, F128> {
         builder.fill_subtrees(top_subtree_log, |subtrees| {
             for coset in 0..num_cosets {
                 let coset_base = coset << self.c;
-                let mut buf = match passes.split_first() {
-                    Some((first, rest)) if (self.lanes << first.start).is_multiple_of(2) => {
+                let mut buf = match (&repeated, passes.split_first()) {
+                    (Some(repeated), _) => {
+                        let _top = tracing::info_span!("ntt.top_layers").entered();
+                        par_init_chunks_exact_reuse(
+                            WhirPart::Leaves,
+                            self.message_len,
+                            coset_buf.take(),
+                            window_positions * self.lanes,
+                            1,
+                            |window, dst| {
+                                let base = coset_base + window * window_positions;
+                                dst.fill_pairs(repeated.head, self.window_packer(repeated, base))
+                            },
+                        )?
+                    }
+                    (None, Some((first, rest)))
+                        if (self.lanes << first.start).is_multiple_of(2) =>
+                    {
                         let _top = tracing::info_span!("ntt.top_layers").entered();
                         let mut buf = self.fused_first_pass_from_rows(
                             rows,

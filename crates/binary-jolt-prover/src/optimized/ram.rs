@@ -150,13 +150,17 @@ impl RamReadCheckingPrepare {
             .map(|(ranges, gamma)| RamPortProtection::new(relation.a(), ranges, gamma))
             .transpose()
             .map_err(BinaryJoltKernelError::from)?;
-        let options = if relation.a() >= 21 {
-            RamOptions {
-                phase_bits: 12,
-                block_entries: 16_384,
-            }
-        } else {
-            RamOptions::default()
+        // Each block stores a full phase checkpoint. Amortize it over
+        // more entries on long traces while retaining enough parallel work.
+        let phase_bits = match relation.a() {
+            13..=16 => 8,
+            17..=20 => 10,
+            _ => 12,
+        };
+        let options = RamOptions {
+            phase_bits,
+            block_entries: (memory.cycles() / (64 * rayon::current_num_threads()))
+                .clamp(4096, 16 << phase_bits),
         };
         let core = if occupied {
             let inc = session.inc_lift(relation.r_bit())?;

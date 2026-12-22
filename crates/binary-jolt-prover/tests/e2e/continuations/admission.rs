@@ -1,6 +1,6 @@
 //! The builder admits each chunk ahead of its proof; the sealer proves from that admission.
 use binary_jolt_arith::{KeccakCall, Variant};
-use binary_jolt_verifier::admission::descriptor::rows;
+use binary_jolt_verifier::admission::descriptor::RegistrationDescriptor;
 
 use super::{keccak::K5, *};
 use crate::bitz::support::chunks::Fixture as ChunkFixture;
@@ -238,7 +238,9 @@ fn stored_chunks_match_fresh_proving_under_each_descriptor_row() {
         .with(Addon::Xkeccak);
     let fixture = Fixture::new(configuration, ProgramMode::Public, 10, 3);
     let p = &fixture.preprocessing;
-    let alternate = rows::benchmark(configuration, 1).unwrap();
+    let mut fields = p.verifier().admission().selected_row().fields().clone();
+    fields.sizes.trace_bits = 1 << fixture.log_t.get();
+    let alternate = RegistrationDescriptor::new(fields).unwrap();
     assert_ne!(Some(alternate.digest()), p.descriptor_digest());
     let other = Preprocessing::new_descriptor(
         p.bytecode().clone(),
@@ -246,7 +248,7 @@ fn stored_chunks_match_fresh_proving_under_each_descriptor_row() {
         MachineConfig::default(),
         (),
         alternate.digest(),
-        &Admission::admit(DescriptorPolicy::experimental(), &alternate.encode()).unwrap(),
+        &Admission::admit(*p.verifier().admission().policy(), &alternate.encode()).unwrap(),
         p.program().metadata().entry_pc,
     )
     .unwrap();

@@ -12,15 +12,11 @@ compile_error!("census-bin requires --features maintained or --features profilin
 #[cfg(feature = "node")]
 mod build_aggregator;
 
-#[cfg(feature = "compact")]
-use binary_jolt_census_layout::CONFIGURATION;
 use binary_jolt_census_layout::HEAP_BYTES;
 #[cfg(any(feature = "maintained", feature = "ledger", feature = "compact"))]
 use binary_jolt_census_layout::LENGTH_WORD_BYTES;
 #[cfg(feature = "compact")]
-use binary_jolt_census_layout::{input_address_with_output, OUTPUT_BYTES};
-#[cfg(feature = "compact")]
-use binary_jolt_verifier::admission::descriptor::rows;
+use binary_jolt_census_layout::{input_address_with_output, LOG_RAM_WORDS, OUTPUT_BYTES};
 #[cfg(feature = "compact")]
 use common::constants::XLEN;
 #[cfg(any(feature = "maintained", feature = "ledger", feature = "compact"))]
@@ -92,13 +88,8 @@ fn configure_guest_linker() -> Result<(), Box<dyn Error>> {
         }
         println!("cargo:rustc-env=BINARY_JOLT_CENSUS_INPUT_BYTES={input_bytes}");
         pinned_symbol("__census_input_bytes", input_bytes);
-        #[cfg(feature = "test-utils")]
-        let descriptor = rows::benchmark(CONFIGURATION, 2)?;
-        #[cfg(not(feature = "test-utils"))]
-        let descriptor = rows::fixture(CONFIGURATION, 2)?;
-        let log_ram_words = descriptor.fields().sizes.ram_bits.ilog2();
         let ram_end = input_address_with_output(input_bytes + LENGTH_WORD_BYTES, OUTPUT_BYTES)
-            + ((XLEN / 8) << log_ram_words);
+            + ((XLEN / 8) << LOG_RAM_WORDS);
         pinned_symbol("__census_ram_end", ram_end);
     }
     println!("cargo:rerun-if-env-changed=BINARY_JOLT_CENSUS_TEST_HEAP_BOUNDARY");

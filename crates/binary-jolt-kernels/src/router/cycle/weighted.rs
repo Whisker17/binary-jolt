@@ -238,12 +238,10 @@ impl WeightedRoles {
                 let f2 = factor(2);
                 let nodes = quadratic_at_nodes(trio);
                 let p1 = linear_at_nodes(f2);
-                cubic = [
-                    trio[0] * f2[0],
-                    trio[2] * f2[1],
-                    nodes[0] * p1[0],
-                    nodes[1] * p1[1],
-                ];
+                cubic = crate::simd::mul(
+                    [trio[0], trio[2], nodes[0], nodes[1]],
+                    [f2[0], f2[1], p1[0], p1[1]],
+                );
             }
             let memory_present = self.active[3] && present(5);
             if memory_present {
@@ -256,12 +254,7 @@ impl WeightedRoles {
             if trio_present || memory_present {
                 let f1 = factor(1);
                 let p0 = linear_at_nodes(f1);
-                result[0] = cubic[0] * f1[0];
-                result[2] = cubic[2] * p0[0];
-                result[3] = cubic[3] * p0[1];
-                if trio_present {
-                    result[1] = cubic[1] * f1[1];
-                }
+                result[..4].copy_from_slice(&crate::simd::mul(cubic, [f1[0], f1[1], p0[0], p0[1]]));
             }
         }
         if self.active[4] && present(6) && present(7) {

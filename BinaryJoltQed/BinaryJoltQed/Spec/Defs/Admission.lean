@@ -239,20 +239,20 @@ private def geometryFailure (reg : Registration) {logT : ℕ}
   else resourceFailure reg.caps placement.rects.length
     (placement.expandedCoefficients logT logKBytecode ram) (placement.pointerReadEntries logT)
 
--- The fixture row admits trace exponents 1 through 20. Byte conversion precedes its mask.
+-- The fixture row admits trace exponents 1 through 28. Byte conversion precedes its mask.
 #guard
   let sizes := (fixtureFields Configuration.rv64i .publicProgram).sizes
   exponentFailure sizes 0 = .dimensions ∧
-    exponentFailure sizes 21 = .descriptor (.dimension "trace") ∧
+    exponentFailure sizes 29 = .descriptor (.dimension "trace") ∧
     exponentFailure sizes 32 = .traceExponentTooLarge 32 ∧
-    dimensionFailure sizes 21 21 26 1 21 = .dimension "bytecode" ∧
-    dimensionFailure sizes 5 2 6 1 21 = .dimension "RAM"
+    dimensionFailure sizes 29 27 30 1 32 = .dimension "bytecode" ∧
+    dimensionFailure sizes 5 2 6 1 32 = .dimension "RAM"
 
 -- The native width check precedes the committed-row mask even when both fail.
 #guard
   let reg := fixtureFields Configuration.rv64i .publicProgram
   let header : Header reg.configuration 1 := ⟨5, 0, []⟩
-  let placement : Placement := ⟨1, 1, 25, none, []⟩
+  let placement : Placement := ⟨1, 1, 32, none, []⟩
   geometryFailure reg header 7 placement = .nativeGeometry ∧
     geometryFailure reg header 5 placement = .dimension "committed rows"
 
@@ -304,7 +304,7 @@ private def domainError (reg : Registration) (records : Full.RecordEntries) : He
     if (records.get ty).isSome then
       .resource (if ty.isInteger then "M records" else "straddle records")
     else .declarations
-  | none => .declarations
+  | none => if Full.mCapacity records > 2 ^ 27 then .resource "M capacities" else .declarations
 
 /-- Report the first failure when the combined record predicate fails. Wire validation
 and the running cycle charge precede the PC. Only arithmetic proofs check the PC before
@@ -459,7 +459,7 @@ theorem Header.classWords_withinTrace {registration : Registration} {logT : ℕ}
       (When.some h x).toOption = some x := by subst b; rfl
   have skip {b : Bool} (h : b = false) {α : Type} :
       (When.none (messageType := α) h).toOption = none := by subst b; rfl
-  apply le_trans _ ((live header.records admitted.1.1.1.1).trans admitted.2)
+  apply le_trans _ ((live header.records admitted.1.1.1.1).trans admitted.2.1)
   apply Nat.add_le_add
   · unfold Header.integerWords
     split

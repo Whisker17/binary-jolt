@@ -19,7 +19,7 @@
         "staged-m"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -68,7 +68,7 @@
         "staged-m"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -116,7 +116,7 @@
         "staged-m"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "public"
       },
       "certification": "scoped",
@@ -166,7 +166,7 @@
         "staged-m"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "public"
       },
       "certification": "scoped",
@@ -215,7 +215,7 @@
         "staged-m"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -268,7 +268,7 @@
         "staged-m"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -321,7 +321,7 @@
         "staged-m"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -374,7 +374,7 @@
         "staged-m"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -427,7 +427,7 @@
         "staged-m"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -524,7 +524,7 @@
         "continuation"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -549,7 +549,7 @@
         "continuation"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -574,7 +574,7 @@
         "continuation"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -599,7 +599,7 @@
         "continuation"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -624,7 +624,7 @@
         "continuation"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",
@@ -649,7 +649,7 @@
         "continuation"
       ],
       "admission": {
-        "constructor": "benchmark",
+        "constructor": "fixture",
         "mode": "committed"
       },
       "certification": "scoped",

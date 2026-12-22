@@ -275,15 +275,13 @@ impl<'a, S: BitsCommitmentProver> ChunkBuilder<'a, S> {
             .replay()
             .ok_or(BinaryJoltProverError::Advice(AdviceError::Replay))?;
         let execution = assembly.advised_genesis(replay.identity(), n_max)?;
-        let mut initial = replay
-            .words()
-            .map(|pair| {
-                if let Some(caps) = &mut self.cut.caps {
-                    caps.seed_advice(pair.0)?;
-                }
-                Ok::<_, ChunkingError>(pair)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut initial = Vec::with_capacity(bytes.len().div_ceil(8) + assembly.initial_ram.len());
+        for pair in replay.words() {
+            if let Some(caps) = &mut self.cut.caps {
+                caps.seed_advice(pair.0)?;
+            }
+            initial.push(pair);
+        }
         initial.extend_from_slice(&assembly.initial_ram);
         if initial.windows(2).any(|pair| pair[0].0 >= pair[1].0) {
             return Err(BinaryJoltProverError::Advice(AdviceError::Replay).into());

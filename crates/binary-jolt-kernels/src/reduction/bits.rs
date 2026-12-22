@@ -589,19 +589,27 @@ mod tests {
         let rows: Vec<BitsRow> = (0..16)
             .map(|i| std::array::from_fn(|j| (0x0123_4567_89ab_cdef_u64).rotate_left(i + j as u32)))
             .collect();
-        let mut tile = [[ZERO; 256]; BITS_LEGS];
-        PackedG::new(8, &weights).tile(&rows, 3, 5, &mut tile);
-        for (column, weights) in tile.iter().zip(weights) {
-            for (cycle, &value) in (3..8).zip(column) {
-                let expected: F128 = weights
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(i, &w)| {
-                        let word = rows[cycle + 8 * (i / SHEET_COLUMNS)][(i / 64) % 4];
-                        (word >> (i % 64) & 1 != 0).then_some(w)
-                    })
-                    .sum();
-                assert_eq!(value, expected);
+        let mut tile = [[F128::from_raw(1); 256]; BITS_LEGS];
+        for active in [[true, true], [true, false], [false, true], [false, false]] {
+            let mut weights = weights.clone();
+            for (leg, live) in weights.iter_mut().zip(active) {
+                if !live {
+                    leg[..64].fill(ZERO);
+                }
+            }
+            PackedG::new(8, &weights).tile(&rows, 3, 5, &mut tile);
+            for (column, weights) in tile.iter().zip(weights) {
+                for (cycle, &value) in (3..8).zip(column) {
+                    let expected: F128 = weights
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, &w)| {
+                            let word = rows[cycle + 8 * (i / SHEET_COLUMNS)][(i / 64) % 4];
+                            (word >> (i % 64) & 1 != 0).then_some(w)
+                        })
+                        .sum();
+                    assert_eq!(value, expected);
+                }
             }
         }
     }

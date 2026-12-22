@@ -4,9 +4,9 @@ on:
   pull_request:
     # Push a new commit after retargeting to start checks for the new base.
     types: [opened, synchronize, reopened]
-    branches: [feat/binary-jolt, 'epoch/**']
+    branches: [main]
   push:
-    branches: [feat/binary-jolt]
+    branches: [main]
 
 permissions:
   contents: read
@@ -53,7 +53,7 @@ jobs:
           PUSH_LINTS_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: |
           if [[ "$BASE_SHA" == 0000000000000000000000000000000000000000 ]]; then
-            BASE_SHA=$(git merge-base origin/feat/binary-jolt "$GITHUB_SHA")
+            BASE_SHA=$(git merge-base origin/main "$GITHUB_SHA")
           elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
             push_base=$(python3 -B -m scripts.ci.push_lints resolve "$BASE_SHA")
             echo "push-base=$push_base" >> "$GITHUB_OUTPUT"
@@ -169,7 +169,7 @@ jobs:
           prefix-key: v0-rust-ubuntu24
           shared-key: proof-suites
           save-if: ${{ matrix.suite == 'wire' && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Build and run the selected proof tests
@@ -218,7 +218,7 @@ jobs:
           prefix-key: v0-rust-ubuntu24
           shared-key: proof-suites
           save-if: false
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Build and run the selected proof tests
@@ -255,7 +255,7 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2
         with:
           cache: false
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Test integer primality
@@ -311,7 +311,7 @@ jobs:
           prefix-key: v0-rust-ubuntu24
           shared-key: proof-suites
           save-if: false
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Run port-call fixtures
@@ -323,7 +323,7 @@ jobs:
           -E 'binary(port_calls) | binary(port_batch) | binary(keccak_port_records) | (package(binary-jolt-isa) & test(/^(decode|layout|ports)::tests::/)) | test(/key::tests::port_call_/) | (package(binary-jolt-verifier) & test(/^ids::tests::ports::/)) | (package(binary-jolt-verifier) & test(/^statement::bigint::ports::/)) | (package(binary-jolt-prover) & test(/^prover::bigint::ports::/))'
 
   epoch-gate:
-    name: Binary Jolt ${{ (github.base_ref || github.ref_name) == 'feat/binary-jolt' && 'feat' || 'epoch' }} gate
+    name: Binary Jolt gate
     runs-on: ubuntu-24.04
     needs: [changes, quick-lints, binary-clippy, binary-proof-tests, binary-mock-cuda-tests, binary-host-tests, epoch-fixtures, port-fixtures]
     if: always()

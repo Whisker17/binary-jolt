@@ -11,7 +11,7 @@ use crate::proof::class_header::ClassFamily;
 use binary_jolt_arith::integer::bigint::BigintClass;
 use binary_jolt_arith::integer::MOpcode;
 use binary_jolt_isa::BigintFlavour;
-use std::sync::LazyLock;
+use std::sync::OnceLock;
 
 /// One integer class, in catalog order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -165,8 +165,11 @@ impl IntegerClass {
 
     /// The arithmetic of the bigint class with flavour index `ordinal`.
     pub fn bigint_arithmetic(ordinal: usize) -> Option<&'static BigintClass> {
-        static CLASSES: LazyLock<Vec<BigintClass>> = LazyLock::new(|| BigintClass::all().collect());
-        CLASSES.get(ordinal)
+        static CLASSES: [OnceLock<BigintClass>; BIGINT_CLASSES] =
+            [const { OnceLock::new() }; BIGINT_CLASSES];
+        let slot = CLASSES.get(ordinal)?;
+        let flavour = BigintFlavour::from_index(ordinal as u8)?;
+        Some(slot.get_or_init(|| BigintClass::new(flavour)))
     }
 
     #[expect(clippy::expect_used, reason = "the fixture pins class zero")]

@@ -38,8 +38,7 @@ def memoryPlan (geometry : PortGeometry) : Read.PortPlan :=
     ⟨some ⟨geometry.recordBits family + 1, 1⟩, false, family == .store⟩
 
 /-- Read the point and the sole port coefficient of a comparison in family order.
-The register coefficients after the last comparison do not enter any port claim.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::draw_comparisons` at `9780f8d31a` -/
+The register coefficients after the last comparison do not enter any port claim. -/
 def comparisonAt : (shapes : List Read.ComparisonShape) → Read.ComparisonOutcome shapes →
     ℕ → List F128 × F128
   | [], _, _ => ([], 0)
@@ -50,8 +49,7 @@ def comparisonAt : (shapes : List Read.ComparisonShape) → Read.ComparisonOutco
 variable {geometry : PortGeometry} {admitted : Admitted} {O : OracleBundle}
   {view : Cycles.TableView admitted O}
 
-/-- The comparison point, port coefficient and protection fold for one accessor.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamPortRead` at `9780f8d31a` -/
+/-- The comparison point, port coefficient and protection fold for one accessor. -/
 def readParameters {addressBits : ℕ} (geometry : PortGeometry) (family : StraddleFamily)
     (draws : Read.PortDraws addressBits (memoryPlan geometry)) (position : ℕ) :
     Straddle.ComparisonDraw (geometry.recordBits family) × F128 :=

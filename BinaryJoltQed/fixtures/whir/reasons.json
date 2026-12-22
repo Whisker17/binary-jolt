@@ -272,9 +272,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": "ff3f061af37d5bb1a6f736c94805bfb9",
+            "actual": "fb390b49a789fc46e4ed332c4ddcd719",
             "error": "FinalCodeMismatch",
-            "expected": "ff3f061af37d5bb1a6f736c94805bfb8",
+            "expected": "fb390b49a789fc46e4ed332c4ddcd718",
             "level": 0,
             "name": "open.whir.final.code",
             "position": 0,
@@ -3132,19 +3132,19 @@
           "expected": {
             "error": "FinalCodeMismatch",
             "level": 0,
-            "position": 258
+            "position": 257
           }
         },
         "op": "last_overflow",
         "rust": {
           "matched": true,
           "observed": {
-            "actual": "526ec4da02466fec1afe8f061073efc9",
+            "actual": "2851225303a5be454228c5dd66b22798",
             "error": "FinalCodeMismatch",
-            "expected": "526ec4da02466fec1afe8f061073efc8",
+            "expected": "2851225303a5be454228c5dd66b22799",
             "level": 0,
             "name": "open.whir.final.code",
-            "position": 258,
+            "position": 257,
             "stage": "open"
           }
         }
@@ -3162,9 +3162,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": "80c5996c1a96a5c44f7ecec30be64f48",
+            "actual": "b8d2b2a0df72df5616eb224a090c8961",
             "error": "FinalCodeMismatch",
-            "expected": "80c5996c1a96a5c44f7ecec30be64f49",
+            "expected": "b8d2b2a0df72df5616eb224a090c8960",
             "level": 0,
             "name": "open.whir.final.code",
             "position": 1,
@@ -3331,7 +3331,7 @@
         "id": "A_12_1_leaf_remove_0",
         "input": {
           "expected": {
-            "at": 117224,
+            "at": 123880,
             "cause": "Truncated",
             "error": "Wire"
           }
@@ -3340,7 +3340,7 @@
         "rust": {
           "matched": true,
           "observed": {
-            "at": 117224,
+            "at": 123880,
             "cause": "Truncated",
             "error": "Wire",
             "level": 0,
@@ -5745,9 +5745,9 @@
         "id": "A_12_1_count_mismatch_0",
         "input": {
           "expected": {
-            "actual": 199,
+            "actual": 212,
             "error": "CountMismatch",
-            "expected": 200,
+            "expected": 213,
             "level": 0,
             "part": "Leaves"
           }
@@ -5756,9 +5756,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 199,
+            "actual": 212,
             "error": "CountMismatch",
-            "expected": 200,
+            "expected": 213,
             "level": 0,
             "name": "open.whir.level.0.count.leaves",
             "part": "Leaves",
@@ -5787,9 +5787,9 @@
         "id": "A_12_1_count_mismatch_1",
         "input": {
           "expected": {
-            "actual": 199,
+            "actual": 196,
             "error": "CountMismatch",
-            "expected": 200,
+            "expected": 197,
             "level": 0,
             "part": "Digests"
           }
@@ -5798,9 +5798,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 199,
+            "actual": 196,
             "error": "CountMismatch",
-            "expected": 200,
+            "expected": 197,
             "level": 0,
             "name": "open.whir.level.0.count.digests",
             "part": "Digests",
@@ -5812,9 +5812,9 @@
         "id": "A_12_1_count_mismatch_2",
         "input": {
           "expected": {
-            "actual": 201,
+            "actual": 198,
             "error": "CountMismatch",
-            "expected": 200,
+            "expected": 197,
             "level": 0,
             "part": "Digests"
           }
@@ -5823,9 +5823,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 201,
+            "actual": 198,
             "error": "CountMismatch",
-            "expected": 200,
+            "expected": 197,
             "level": 0,
             "name": "open.whir.level.0.count.digests",
             "part": "Digests",
@@ -6506,19 +6506,19 @@
           "expected": {
             "error": "FinalCodeMismatch",
             "level": 1,
-            "position": 257
+            "position": 256
           }
         },
         "op": "last_overflow",
         "rust": {
           "matched": true,
           "observed": {
-            "actual": "fb73e30bb9eb0509c13a9bd46f6f872c",
+            "actual": "e5213bf08d4b3196199bfcc5c1f548f5",
             "error": "FinalCodeMismatch",
-            "expected": "fb73e30bb9eb0509c13a9bd46f6f872d",
+            "expected": "e5213bf08d4b3196199bfcc5c1f548f4",
             "level": 1,
             "name": "open.whir.final.code",
-            "position": 257,
+            "position": 256,
             "stage": "open"
           }
         }
@@ -6529,19 +6529,19 @@
           "expected": {
             "error": "FinalCodeMismatch",
             "level": 1,
-            "position": 9
+            "position": 1
           }
         },
         "op": "final_value",
         "rust": {
           "matched": true,
           "observed": {
-            "actual": "749c2f3b2114d60b24dbef9e1ec4acb6",
+            "actual": "a1ec4bb1dc4583d5e3a2483ffe6d3f42",
             "error": "FinalCodeMismatch",
-            "expected": "749c2f3b2114d60b24dbef9e1ec4acb7",
+            "expected": "a1ec4bb1dc4583d5e3a2483ffe6d3f43",
             "level": 1,
             "name": "open.whir.final.code",
-            "position": 9,
+            "position": 1,
             "stage": "open"
           }
         }
@@ -9682,9 +9682,9 @@
         "id": "B_15_1_count_mismatch_0",
         "input": {
           "expected": {
-            "actual": 235,
+            "actual": 230,
             "error": "CountMismatch",
-            "expected": 236,
+            "expected": 231,
             "level": 0,
             "part": "Leaves"
           }
@@ -9693,9 +9693,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 235,
+            "actual": 230,
             "error": "CountMismatch",
-            "expected": 236,
+            "expected": 231,
             "level": 0,
             "name": "open.whir.level.0.count.leaves",
             "part": "Leaves",
@@ -9724,9 +9724,9 @@
         "id": "B_15_1_count_mismatch_1",
         "input": {
           "expected": {
-            "actual": 791,
+            "actual": 768,
             "error": "CountMismatch",
-            "expected": 792,
+            "expected": 769,
             "level": 0,
             "part": "Digests"
           }
@@ -9735,9 +9735,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 791,
+            "actual": 768,
             "error": "CountMismatch",
-            "expected": 792,
+            "expected": 769,
             "level": 0,
             "name": "open.whir.level.0.count.digests",
             "part": "Digests",
@@ -9749,9 +9749,9 @@
         "id": "B_15_1_count_mismatch_2",
         "input": {
           "expected": {
-            "actual": 793,
+            "actual": 770,
             "error": "CountMismatch",
-            "expected": 792,
+            "expected": 769,
             "level": 0,
             "part": "Digests"
           }
@@ -9760,9 +9760,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 793,
+            "actual": 770,
             "error": "CountMismatch",
-            "expected": 792,
+            "expected": 769,
             "level": 0,
             "name": "open.whir.level.0.count.digests",
             "part": "Digests",
@@ -9808,9 +9808,9 @@
         "id": "B_15_1_count_mismatch_3",
         "input": {
           "expected": {
-            "actual": 115,
+            "actual": 117,
             "error": "CountMismatch",
-            "expected": 116,
+            "expected": 118,
             "level": 1,
             "part": "Leaves"
           }
@@ -9819,9 +9819,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 115,
+            "actual": 117,
             "error": "CountMismatch",
-            "expected": 116,
+            "expected": 118,
             "level": 1,
             "name": "open.whir.level.1.count.leaves",
             "part": "Leaves",
@@ -9850,9 +9850,9 @@
         "id": "B_15_1_count_mismatch_4",
         "input": {
           "expected": {
-            "actual": 299,
+            "actual": 292,
             "error": "CountMismatch",
-            "expected": 300,
+            "expected": 293,
             "level": 1,
             "part": "Digests"
           }
@@ -9861,9 +9861,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 299,
+            "actual": 292,
             "error": "CountMismatch",
-            "expected": 300,
+            "expected": 293,
             "level": 1,
             "name": "open.whir.level.1.count.digests",
             "part": "Digests",
@@ -9875,9 +9875,9 @@
         "id": "B_15_1_count_mismatch_5",
         "input": {
           "expected": {
-            "actual": 301,
+            "actual": 294,
             "error": "CountMismatch",
-            "expected": 300,
+            "expected": 293,
             "level": 1,
             "part": "Digests"
           }
@@ -9886,9 +9886,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 301,
+            "actual": 294,
             "error": "CountMismatch",
-            "expected": 300,
+            "expected": 293,
             "level": 1,
             "name": "open.whir.level.1.count.digests",
             "part": "Digests",
@@ -10506,9 +10506,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": "f164a9976c88c3b9209e133be28d54bf",
+            "actual": "6d6c8726c4d8ebe91be8b8150b259a5b",
             "error": "FinalCodeMismatch",
-            "expected": "f164a9976c88c3b9209e133be28d54be",
+            "expected": "6d6c8726c4d8ebe91be8b8150b259a5a",
             "level": 0,
             "name": "open.whir.final.code",
             "position": 0,
@@ -13366,19 +13366,19 @@
           "expected": {
             "error": "FinalCodeMismatch",
             "level": 0,
-            "position": 256
+            "position": 257
           }
         },
         "op": "last_overflow",
         "rust": {
           "matched": true,
           "observed": {
-            "actual": "54e7c6d44e4351f38ec91830103e86ea",
+            "actual": "237c622d32a2d55b0df872115ec3225e",
             "error": "FinalCodeMismatch",
-            "expected": "54e7c6d44e4351f38ec91830103e86eb",
+            "expected": "237c622d32a2d55b0df872115ec3225f",
             "level": 0,
             "name": "open.whir.final.code",
-            "position": 256,
+            "position": 257,
             "stage": "open"
           }
         }
@@ -13389,19 +13389,19 @@
           "expected": {
             "error": "FinalCodeMismatch",
             "level": 0,
-            "position": 0
+            "position": 1
           }
         },
         "op": "final_value",
         "rust": {
           "matched": true,
           "observed": {
-            "actual": "6b2299e183c0931ccdf9b7eba22de4f0",
+            "actual": "a462c2d5d816ffcda38d84403bc495d4",
             "error": "FinalCodeMismatch",
-            "expected": "6b2299e183c0931ccdf9b7eba22de4f1",
+            "expected": "a462c2d5d816ffcda38d84403bc495d5",
             "level": 0,
             "name": "open.whir.final.code",
-            "position": 0,
+            "position": 1,
             "stage": "open"
           }
         }
@@ -13565,7 +13565,7 @@
         "id": "A_12_2_leaf_remove_0",
         "input": {
           "expected": {
-            "at": 121320,
+            "at": 122856,
             "cause": "Truncated",
             "error": "Wire"
           }
@@ -13574,7 +13574,7 @@
         "rust": {
           "matched": true,
           "observed": {
-            "at": 121320,
+            "at": 122856,
             "cause": "Truncated",
             "error": "Wire",
             "level": 0,
@@ -15979,9 +15979,9 @@
         "id": "A_12_2_count_mismatch_0",
         "input": {
           "expected": {
-            "actual": 207,
+            "actual": 210,
             "error": "CountMismatch",
-            "expected": 208,
+            "expected": 211,
             "level": 0,
             "part": "Leaves"
           }
@@ -15990,9 +15990,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 207,
+            "actual": 210,
             "error": "CountMismatch",
-            "expected": 208,
+            "expected": 211,
             "level": 0,
             "name": "open.whir.level.0.count.leaves",
             "part": "Leaves",
@@ -16021,9 +16021,9 @@
         "id": "A_12_2_count_mismatch_1",
         "input": {
           "expected": {
-            "actual": 194,
+            "actual": 196,
             "error": "CountMismatch",
-            "expected": 195,
+            "expected": 197,
             "level": 0,
             "part": "Digests"
           }
@@ -16032,9 +16032,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 194,
+            "actual": 196,
             "error": "CountMismatch",
-            "expected": 195,
+            "expected": 197,
             "level": 0,
             "name": "open.whir.level.0.count.digests",
             "part": "Digests",
@@ -16046,9 +16046,9 @@
         "id": "A_12_2_count_mismatch_2",
         "input": {
           "expected": {
-            "actual": 196,
+            "actual": 198,
             "error": "CountMismatch",
-            "expected": 195,
+            "expected": 197,
             "level": 0,
             "part": "Digests"
           }
@@ -16057,9 +16057,9 @@
         "rust": {
           "matched": true,
           "observed": {
-            "actual": 196,
+            "actual": 198,
             "error": "CountMismatch",
-            "expected": 195,
+            "expected": 197,
             "level": 0,
             "name": "open.whir.level.0.count.digests",
             "part": "Digests",
@@ -16329,6 +16329,6 @@
   },
   "generator": "bjq-fixtures 0.1.0 (BinaryJoltQed/scripts/fixtures); regenerate, do not edit",
   "provenance": {
-    "values_sha256": "526048e96d7b885d6fae9c354640222106106ae0a8a28798b911ef5d4d83e70d"
+    "values_sha256": "31c3d8d427c7854900da5fefba41abacafc14b118f6a17a2f14d590764efbe98"
   }
 }

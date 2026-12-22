@@ -390,6 +390,30 @@ impl<'q, 'x> BlockWitness<'q, 'x> {
         Some(words.as_chunks::<4>().0)
     }
 
+    /// MUL and MULHU put opposite halves of the same unsigned product in
+    /// rd. Compare both supplied limbs as well as the operands before sharing
+    /// the three zerocheck columns, even for a malformed witness.
+    pub(super) fn same_product_columns(&self, other: &Self) -> bool {
+        if self.forms.geometry.log_capacity != other.forms.geometry.log_capacity
+            || self.computed_slots() != other.computed_slots()
+            || !matches!(
+                (self.forms.opcode, other.forms.opcode),
+                (MOpcode::MUL, MOpcode::MULHU) | (MOpcode::MULHU, MOpcode::MUL)
+            )
+        {
+            return false;
+        }
+        let (Some(left), Some(right)) = (self.product_rows(), other.product_rows()) else {
+            return false;
+        };
+        let equal = |(a, b): (&[u64; 4], &[u64; 4])| *a == [b[0], b[1], b[3], b[2]];
+        if left.len() < 1024 {
+            left.iter().zip(right).all(equal)
+        } else {
+            left.par_iter().zip(right).with_min_len(1024).all(equal)
+        }
+    }
+
     /// Only direct products qualify. Supplied records can
     /// have false outputs, so check both product halves with the encoder.
     pub(super) fn constant_operand(&self) -> Option<usize> {

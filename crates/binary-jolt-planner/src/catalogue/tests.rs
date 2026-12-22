@@ -43,7 +43,7 @@ fn entry(id: &str, group: &str) -> Value {
         "configuration": "rv64im",
         "memory_policy": "Cargo.toml",
         "routes": ["staged-m"],
-        "admission": { "constructor": "benchmark", "mode": "committed" },
+        "admission": { "constructor": "fixture", "mode": "committed" },
         "certification": "scoped",
         "fixtures": [],
     })
@@ -199,8 +199,8 @@ fn the_sweep_reaches_every_design_constructor_case() {
         Status::Passed
     );
 
-    let union_row = rows::union_benchmark().unwrap();
-    let missing_row = inventory.identities.remove(&union_row.digest().0).unwrap();
+    let node_row = rows::node().unwrap();
+    let missing_row = inventory.identities.remove(&node_row.digest().0).unwrap();
     inventory.cases -= missing_row.cases.len();
     assert!(matches!(
         identity::private_constructors(&inventory),
@@ -211,12 +211,12 @@ fn the_sweep_reaches_every_design_constructor_case() {
 #[test]
 fn aliases_intern_by_bytes_and_rejections_are_not_defects() {
     let configuration = super::registry::configuration("rv64im").unwrap();
-    let row = rows::benchmark(configuration, 2).unwrap();
+    let row = rows::fixture(configuration, 2).unwrap();
     let mut inventory = Inventory::default();
     inventory.record("a".to_owned(), Ok(row.clone())).unwrap();
     inventory.record("b".to_owned(), Ok(row.clone())).unwrap();
     inventory
-        .record("c".to_owned(), rows::benchmark(configuration, 3))
+        .record("c".to_owned(), rows::fixture(configuration, 3))
         .unwrap();
     assert_eq!(inventory.cases, 3);
     assert_eq!(inventory.identities.len(), 1);
@@ -299,8 +299,8 @@ fn the_block_benchmark_is_checked_under_its_proving_admission() {
     let inventory = identity::sweep().unwrap();
     let block = registry_entry("ethblock-rv64im-zicclsm-xkeccak");
     let row = entries::descriptor(&block).unwrap().unwrap();
-    assert_eq!(block.constructor, Constructor::Named("benchmark"));
-    assert_eq!(row, rows::benchmark(block.configuration, 2).unwrap());
+    assert_eq!(block.constructor, Constructor::Fixture);
+    assert_eq!(row, rows::fixture(block.configuration, 2).unwrap());
     assert!(!row.uses_joint_continuation_budget());
     assert_eq!(
         admission_statuses(&block, &inventory),
@@ -334,11 +334,7 @@ fn the_node_is_checked_under_its_own_row() {
     let row = entries::descriptor(&entry).unwrap().unwrap();
     assert_eq!(entry.constructor, Constructor::Named("node"));
     assert_eq!(row, rows::node().unwrap());
-    let union = rows::union_benchmark().unwrap();
-    let legacy = union.fields().configuration;
-    assert_ne!(row, rows::group_benchmark(legacy).unwrap());
-    assert_ne!(row, union);
-    assert_ne!(row, rows::advice_fixture(legacy).unwrap());
+    assert_ne!(row, rows::fixture(entry.configuration, 2).unwrap());
     assert_eq!(
         admission_statuses(&entry, &inventory),
         [

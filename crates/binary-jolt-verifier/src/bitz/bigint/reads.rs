@@ -3,6 +3,7 @@
 use super::BigintPlacement;
 use binary_jolt_arith::family::{capacity::ranges, segments::Rect};
 use jolt_field::F128;
+use std::sync::Arc;
 
 use crate::bitz::bridge::weights::{OmegaTensor, TableBits};
 use crate::bitz::leaves::{AdviceKind, LeafSchedule, LeavesError, NormalizedLeaves, PieceClass};
@@ -126,7 +127,7 @@ pub(crate) fn advice_claims_with_plan(
                 local = geometry(layout, placement, ordinal, first_bit, bits)?;
                 &local
             };
-            let mut reads = Vec::new();
+            let mut reads = Vec::with_capacity(endpoint.omega.term_count());
             for tensor in endpoint.omega.table_tensors() {
                 if tensor.bits() != bits || !tensor.fits(block.log_capacity) {
                     return Err(LeavesError::Weight);
@@ -258,7 +259,13 @@ impl ReadGeometry {
             let table_log = if self.fixed_log == 0 { low_log } else { 0 };
             let table_rows = 1 << table_log;
             let fixed_bits = self.fixed_log + low_log - table_log;
-            for index in 0..1 << (low_log - table_log) {
+            let count = 1 << (low_log - table_log);
+            let shared = tensor
+                .point_owner(free)
+                .map(Arc::clone)
+                .or_else(|| (count > 1 && !point.is_empty()).then(|| Arc::new(point.to_vec())));
+            reads.reserve(count);
+            for index in 0..count {
                 let first = self.width * (low_start + index * table_rows);
                 let (owner, offset) = tensor.table_owner();
                 let first = offset + first;
@@ -273,7 +280,9 @@ impl ReadGeometry {
                         Window::vertex(fixed_index, fixed_bits).ok_or(LeavesError::Dimension)?,
                     );
                 }
-                if !point.is_empty() {
+                if let Some(owner) = &shared {
+                    windows.push(Window::SharedEq(Arc::clone(owner)));
+                } else if !point.is_empty() {
                     windows.push(Window::Eq(point.to_vec()));
                 }
                 if log < self.log_capacity {

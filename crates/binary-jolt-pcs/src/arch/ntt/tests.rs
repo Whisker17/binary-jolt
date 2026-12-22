@@ -24,7 +24,7 @@ fn prepared_twiddle_matches_field_definition_across_all_variants() {
         F128::from_raw(1u128 << 127),
         f128(),
     ];
-    for len in [0usize, 1, 2, 3, 4, 5, 7, 8, 9, 16, 17] {
+    for len in (0..=33).chain(63..=65).chain(1023..=1025) {
         let init_top: Vec<_> = (0..len).map(|_| f128()).collect();
         let init_bot: Vec<_> = (0..len).map(|_| f128()).collect();
         for twiddle in twiddles {

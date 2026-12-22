@@ -506,7 +506,7 @@
       "--elf",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
       "--input",
-      "$EVAL_GUESTS/sha3-chain-xkeccak/n101/input.bin",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n1278/input.bin",
       "--mem-json",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
       "--config",
@@ -515,7 +515,7 @@
       "data-holes"
     ],
     "outputs": {
-      "expected": "d112d2e82be67ce05cd2f6c3e696ecd3a7b3aeab2dc110892d9e3383cff2aba6"
+      "expected": "d2e2eb134a35e549c61da69bb9b11aabc30698d0f6dd6c337ec85b6da83dbaab"
     }
   },
   {
@@ -524,7 +524,7 @@
       "--elf",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
       "--input",
-      "$EVAL_GUESTS/sha3-chain-xkeccak/n203/input.bin",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n2563/input.bin",
       "--mem-json",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
       "--config",
@@ -533,7 +533,7 @@
       "data-holes"
     ],
     "outputs": {
-      "expected": "ddfd460ea21b51561a966efd65f28f847f11b1d01c36b1628a869fba114fb943"
+      "expected": "6924b5aceca3222327318e50d367d9ef8c39c5c329b253c41dd5a3e8f4b5798f"
     }
   },
   {
@@ -542,7 +542,7 @@
       "--elf",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
       "--input",
-      "$EVAL_GUESTS/sha3-chain-xkeccak/n407/input.bin",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n5133/input.bin",
       "--mem-json",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
       "--config",
@@ -551,7 +551,7 @@
       "data-holes"
     ],
     "outputs": {
-      "expected": "f6947383c98fe817d8323bfd5213793db3f7674ddf17f7cff34bd29af758745f"
+      "expected": "9505546eae1878ad70c20bf32705b3cc36ab37c93ac61f6f10f7ee76d1695607"
     }
   },
   {
@@ -560,7 +560,7 @@
       "--elf",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
       "--input",
-      "$EVAL_GUESTS/sha3-chain-xkeccak/n816/input.bin",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n10273/input.bin",
       "--mem-json",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
       "--config",
@@ -569,7 +569,7 @@
       "data-holes"
     ],
     "outputs": {
-      "expected": "98a898f44a880d69c139c2636d505b7bdd8035c632ea703916ae6d372f920c82"
+      "expected": "1c167bde79898df5bfcd8c79f3a825e8ab544c73d1faff834cdc6fc8ed1debe3"
     }
   },
   {
@@ -578,7 +578,7 @@
       "--elf",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
       "--input",
-      "$EVAL_GUESTS/sha3-chain-xkeccak/n1632/input.bin",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n20553/input.bin",
       "--mem-json",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
       "--config",
@@ -587,7 +587,7 @@
       "data-holes"
     ],
     "outputs": {
-      "expected": "f8a0daa26f8aa4b43889f85dba852ff16d757eccbd28cfe785dc063714888964"
+      "expected": "f998a99e4534881de0c819c809c013205acec652526d5c0fb7905736980a6c71"
     }
   },
   {
@@ -596,7 +596,7 @@
       "--elf",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
       "--input",
-      "$EVAL_GUESTS/sha3-chain-xkeccak/n3266/input.bin",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n41114/input.bin",
       "--mem-json",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
       "--config",
@@ -605,7 +605,7 @@
       "data-holes"
     ],
     "outputs": {
-      "expected": "c424ff4dbacef2f1ee75c408b5a5823c96e720474b73e16a8eb50f701bbdafc1"
+      "expected": "175ad5f70e4173eddf31bf623e70fd1d4bd64b9eb08942ad098bbbac23942e3b"
     }
   },
   {
@@ -614,7 +614,7 @@
       "--elf",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
       "--input",
-      "$EVAL_GUESTS/sha3-chain-xkeccak/n6532/input.bin",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n82234/input.bin",
       "--mem-json",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
       "--config",
@@ -623,7 +623,7 @@
       "data-holes"
     ],
     "outputs": {
-      "expected": "5e1e0d132c298893aa1bd8a0f3875265fc878337d635d33dd4682e2488874953"
+      "expected": "abc247d74354dbad75181dc693a0a4a69a4b62bf902afe0a4a77a334e8167f4c"
     }
   },
   {
@@ -632,7 +632,7 @@
       "--elf",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
       "--input",
-      "$EVAL_GUESTS/sha3-chain-xkeccak/n13065/input.bin",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n164476/input.bin",
       "--mem-json",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
       "--config",
@@ -641,7 +641,7 @@
       "data-holes"
     ],
     "outputs": {
-      "expected": "bb40fe1351968d9f6e00791b1973d4e3641d8a4f1a7701e7e83ef8545678d1d8"
+      "expected": "86a0c86e3a619a0845508aed5d5d2c7a6f01a2b902ce0429efbc097b325eaac3"
     }
   },
   {
@@ -650,7 +650,7 @@
       "--elf",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
       "--input",
-      "$EVAL_GUESTS/sha3-chain-xkeccak/n26132/input.bin",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n328958/input.bin",
       "--mem-json",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
       "--config",
@@ -659,7 +659,7 @@
       "data-holes"
     ],
     "outputs": {
-      "expected": "121f6c3f72bd698850937057230f886b9f303537b6009aaa99db8367f72b3a45"
+      "expected": "ad3a920b00d626326336640ad247acb6b38b9f18822537628d14124279c571f0"
     }
   },
   {
@@ -668,7 +668,7 @@
       "--elf",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
       "--input",
-      "$EVAL_GUESTS/sha3-chain-xkeccak/n52264/input.bin",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n657923/input.bin",
       "--mem-json",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
       "--config",
@@ -677,7 +677,7 @@
       "data-holes"
     ],
     "outputs": {
-      "expected": "56b8553e33b47df30128695c0d9b0f31927d5d371fdfc007428696607f9d88d3"
+      "expected": "e773ae6edac687177c99a4ea5f4e8b3e2b7037c63a5b3f404bdfd5209cad2927"
     }
   },
   {
@@ -686,7 +686,7 @@
       "--elf",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.elf",
       "--input",
-      "$EVAL_GUESTS/sha3-chain-xkeccak/n104530/input.bin",
+      "$EVAL_GUESTS/sha3-chain-xkeccak/n1315853/input.bin",
       "--mem-json",
       "$EVAL_GUESTS/sha3-chain-xkeccak/program.json",
       "--config",
@@ -695,7 +695,7 @@
       "data-holes"
     ],
     "outputs": {
-      "expected": "7bc106f8be231dde35fd5c51a64d1fea2afda4d2eed750a933a1ea16d47e9955"
+      "expected": "1de38b5e90e0756b6b9e52d20586aba516a786215537d1ad4c35ba63fc5cb33b"
     }
   },
   {

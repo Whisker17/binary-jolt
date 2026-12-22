@@ -159,7 +159,7 @@ and outputs and panic flag. Separate the evidence that the program already
 carries from the conditions that the instance must satisfy.
 
 **Before admission**, [`ProgramMetadata`](../BinaryJoltQed/Spec/Defs/Program/Metadata.lean)
-requires `1 ≤ logKBytecode ≤ 24` and a four-byte-aligned entry PC.
+requires `1 ≤ logKBytecode ≤ 28` and a four-byte-aligned entry PC.
 [`ConfiguredProgram`](../BinaryJoltQed/Spec/Defs/Program.lean) extends it.
 Each row array must have the declared length. The PC range must be aligned
 and must not wrap. Packed rows must satisfy the configured encoding, every

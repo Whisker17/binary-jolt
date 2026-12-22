@@ -251,7 +251,7 @@ impl OuterPreflight {
                 "source collection and witness model exceeds the hard 48 GiB RSS limit".into(),
             );
         }
-        let row = rows::benchmark(CONFIGURATION, 2)?;
+        let row = rows::fixture(CONFIGURATION, 2)?;
         if row.fields().sizes.ram_bits & (1_u64 << log_K_ram) == 0 {
             return Err(format!("existing benchmark descriptor refuses RAM exponent {log_K_ram}; no admission was extended").into());
         }

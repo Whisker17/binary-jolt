@@ -46,6 +46,10 @@ fn compact_every_8(x: u64) -> u8 {
 
 #[inline(always)]
 fn nibble_bit_sums(b: &[F128; 16]) -> [F128; 4] {
+    #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+    if let Some(bits) = crate::simd::marginals(b) {
+        return bits;
+    }
     let mut t8 = [ZERO; 8];
     let mut s3 = b[8];
     for i in 1..8 {
@@ -61,6 +65,10 @@ fn nibble_bit_sums(b: &[F128; 16]) -> [F128; 4] {
 
 #[inline(always)]
 fn byte_bit_sums(b: &[F128; 256]) -> [F128; 8] {
+    #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+    if let Some(bits) = crate::simd::marginals(b) {
+        return bits;
+    }
     let mut t128 = [ZERO; 128];
     let mut s7 = b[128];
     t128[0] = b[128];

@@ -83,8 +83,7 @@ def Family.pair (family : Family) (flag : Fin family.flagCount) : Reduce.Ports.S
   family.pairs.get flag
 
 /-- Whether the pair of a flag has a value form: every store pair, and every load pair whose
-kind does not discard its result.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/straddle/words.rs::value_form` at `9780f8d31a` -/
+kind does not discard its result. -/
 abbrev Family.hasValue (family : Family) (flag : Fin family.flagCount) : Prop :=
   family = Family.store ∨ (family.pair flag).kind.discards = false
 

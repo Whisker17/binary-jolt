@@ -7,7 +7,7 @@ import BinaryJoltQed.Verifier.Defs.Limits
 
 A registered row is a registration that the verifier accepts. This module gives the two
 canonical fixture rows for public RV64I programs, one for each hash suite. Both rows use the
-registered WHIR parameter set and allow traces of at most $2^{20}$ cycles. The production
+registered WHIR parameter set and allow traces of at most $2^{28}$ cycles. The production
 block rows have separate descriptors.
 
 The generator reads both rows from
@@ -40,11 +40,11 @@ namespace BinaryJoltQed.Verifier
 `crates/binary-jolt-verifier/src/admission/descriptor/mod.rs::SizeMasks` allows.
 `crates/binary-jolt-verifier/src/admission/descriptor/rows.rs::fixture_for` -/
 def rv64iLimits : Limits where
-  ram := ⟨5, 20⟩
-  bytecode := ⟨1, 20⟩
-  image := ⟨2, 20⟩
-  staticRows := ⟨2, 25⟩
-  committedRows := ⟨1, 25⟩
+  ram := ⟨5, 31⟩
+  bytecode := ⟨1, 28⟩
+  image := ⟨2, 26⟩
+  staticRows := ⟨2, 29⟩
+  committedRows := ⟨1, 32⟩
   ioWordsMax := 4194304
   adviceBytesMax := 33554432
 
@@ -52,8 +52,8 @@ def rv64iLimits : Limits where
 with SHA3-256, whatever the suite.
 `crates/binary-jolt-verifier/src/admission/descriptor/mod.rs::RegistrationDescriptor` -/
 def whirDigest : HashSuite → Digest
-  | .sha3 => #v[23, 25, 28, 40, 59, 100, 31, 129, 113, 11, 69, 222, 115, 67, 251, 249, 197, 136, 253, 211, 65, 249, 7, 66, 121, 103, 79, 175, 52, 15, 79, 147]
-  | .keccak => #v[212, 156, 78, 122, 153, 82, 204, 83, 11, 82, 0, 96, 135, 93, 115, 11, 197, 114, 166, 170, 29, 84, 87, 80, 142, 248, 223, 245, 6, 245, 121, 142]
+  | .sha3 => #v[136, 142, 221, 62, 130, 142, 27, 173, 106, 134, 81, 84, 17, 159, 184, 153, 0, 64, 114, 84, 143, 195, 242, 63, 198, 183, 135, 152, 253, 53, 69, 203]
+  | .keccak => #v[253, 99, 248, 189, 213, 25, 152, 181, 215, 244, 205, 113, 153, 172, 122, 203, 6, 108, 242, 169, 199, 92, 48, 95, 134, 76, 145, 57, 184, 73, 97, 8]
 
 /-- The registration of the public RV64I row for `suite`.
 `crates/binary-jolt-verifier/src/admission/descriptor/rows.rs::fixture_for` -/
@@ -61,7 +61,7 @@ def whirRow (suite : HashSuite) : Registration where
   digest := whirDigest suite
   suite := suite
   parameterSet := 5
-  traceMax := 20
+  traceMax := 28
   limits := some rv64iLimits
 
 end BinaryJoltQed.Verifier

@@ -141,15 +141,15 @@ fn verify_commit(s: usize, root: Digest, samples: &[F128]) -> WhirVerifierState 
     state
 }
 
-fn certificate_cases(rows: &[Value]) -> impl Iterator<Item = (Identity, usize, &Value)> {
-    assert_eq!(rows.len(), 27);
-    let mut identities = vec![Identity::new(
-        Configuration::RV64I,
-        ProgramMode::Committed,
-        1,
-    )];
+fn certificate_identities() -> (Vec<Identity>, Vec<Identity>) {
+    let default = Identity::new(Configuration::RV64I, ProgramMode::Committed, 1);
+    let mut all = vec![default];
+    // Run the full WHIR opening loop once per distinct family (default RV64I plus
+    // one joint continuation identity per hash suite), while verifying transcript
+    // prefix binding for every admitted identity separately.
+    let mut representative = vec![default];
     for suite in HashSuite::ALL {
-        let before = identities.len();
+        let before = all.len();
         for (_, row) in rows::catalogue_for_suite(suite.id()).unwrap() {
             if row.uses_joint_continuation_budget() {
                 let fields = row.fields();
@@ -158,15 +158,17 @@ fn certificate_cases(rows: &[Value]) -> impl Iterator<Item = (Identity, usize, &
                     .find(|&mode| fields.program_modes == 1 << mode as u8)
                     .unwrap();
                 let set = u8::try_from(fields.parameter_set).unwrap();
-                identities
-                    .push(Identity::new(fields.configuration, mode, set).with_hash_suite(suite));
+                let identity =
+                    Identity::new(fields.configuration, mode, set).with_hash_suite(suite);
+                if all.len() == before {
+                    representative.push(identity);
+                }
+                all.push(identity);
             }
         }
-        assert!(identities.len() > before, "{suite:?}");
+        assert!(all.len() > before, "{suite:?}");
     }
-    identities
-        .into_iter()
-        .flat_map(move |identity| (3..=29).zip(rows).map(move |(s, row)| (identity, s, row)))
+    (all, representative)
 }
 
 fn certificate_prefix(
@@ -333,7 +335,24 @@ fn nested_snapshot_reports_absolute_offsets() {
 fn u4_snapshot_phase_windows_match_every_certified_row() {
     let manifest = manifest();
     let rows = manifest["snapshots"].as_array().unwrap();
-    for (identity, s, row) in certificate_cases(rows) {
+    assert_eq!(rows.len(), 27);
+    let (all_identities, representative) = certificate_identities();
+    // Verify transcript prefix binding for every admitted identity both with and
+    // without snapshot sample answers (s < 12 and s >= 12).
+    for &s in &[3_usize, 12_usize] {
+        let schedule = Schedule::snapshot(s).unwrap();
+        let first = &schedule.levels()[0];
+        let root = zero_tree(first.leaf_bytes, first.d)[first.d];
+        let samples = (s >= 12).then_some([F128::zero(); 2]);
+        let snapshot = SnapshotIdentity::new((s + 2) as u8, root, samples).unwrap();
+        for &identity in &all_identities {
+            let _ = certificate_prefix(identity, snapshot);
+        }
+    }
+    for (identity, s, row) in representative
+        .into_iter()
+        .flat_map(|identity| (3..=29).zip(rows).map(move |(s, row)| (identity, s, row)))
+    {
         assert_eq!(int(row, "s"), s);
         let schedule = Schedule::snapshot(s).unwrap();
         assert_row(&schedule, row, &format!("s={s}"));
@@ -586,7 +605,13 @@ fn u4_snapshot_authenticates_the_sample_selected_projection() {
 fn u4_snapshot_rejects_root_without_a_sample_selected_candidate() {
     let manifest = manifest();
     let rows = manifest["snapshots"].as_array().unwrap();
-    for (identity, s, row) in certificate_cases(rows).filter(|&(_, s, _)| s >= 12) {
+    assert_eq!(rows.len(), 27);
+    let (_, representative) = certificate_identities();
+    for (identity, s, row) in representative.into_iter().flat_map(|identity| {
+        (12..=29)
+            .zip(&rows[9..])
+            .map(move |(s, row)| (identity, s, row))
+    }) {
         let schedule = Schedule::snapshot(s).unwrap();
         let first = &schedule.levels()[0];
         let root = zero_tree(first.leaf_bytes, first.d)[first.d];

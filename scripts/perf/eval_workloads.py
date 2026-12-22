@@ -55,10 +55,10 @@ MUL_CHAIN_COMMIT = "8b57719"
 # Hashes per chain: SHA-256 takes 3,575 cycles per hash plus 349, so n fills 2^k cycles.
 SHA2_SCALING = {16: 18, 17: 36, 18: 73, 19: 146, 20: 293, 21: 586, 22: 1173, 23: 2346,
                 24: 4692, 25: 9385, 26: 18771}
-# Hashes per chain on sha3-chain-xkeccak: 642 cycles per hash, plus 314, plus 5 per byte of the
+# Hashes per chain on sha3-chain-xkeccak: 51 cycles per hash, plus 313, plus 5 per byte of the
 # count's varint after the first.
-SHA3X_SCALING = {16: 101, 17: 203, 18: 407, 19: 816, 20: 1632, 21: 3266, 22: 6532, 23: 13065,
-                 24: 26132, 25: 52264, 26: 104530}
+SHA3X_SCALING = {16: 1278, 17: 2563, 18: 5133, 19: 10273, 20: 20553, 21: 41114, 22: 82234,
+                 23: 164476, 24: 328958, 25: 657923, 26: 1315853}
 SCALING = range(16, 27)
 # Recoveries per ecrecover-xbigint batch by log size: the most whose trace fits 2^k cycles.
 # Release admission covers Xbigint traces through 2^22; one recovery takes about 186,000 cycles.
@@ -178,7 +178,7 @@ def program(guest, nullstar_mode="--program", arg="-", config=None, decode=None,
 def workloads():
     sha2 = lambda n: {"expected": chain(sha256, n)}
     sha3 = lambda n: {"expected": chain(keccak256, n)}
-    sha3x = chains(keccak256, [*SHA3X_SCALING.values()])
+    sha3x = chains(keccak256, [*SHA3X_SCALING.values(), 6532])
     xkeccak = lambda n: program("sha3-chain-xkeccak", None, config="rv64im-zicclsm-xkeccak",
                                 decode="data-holes", inputs=f"n{n}")
     ecdsa = lambda guest, inputs: program(guest, config="rv64im-zicclsm-xkeccak-xbigint",

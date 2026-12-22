@@ -25,44 +25,29 @@ const MIN_TASK: usize = 1024;
 
 #[cfg(all(
     feature = "arch",
-    target_arch = "aarch64",
-    target_feature = "neon",
-    target_feature = "aes",
-    target_endian = "little"
+    any(
+        target_arch = "x86_64",
+        all(
+            target_arch = "aarch64",
+            target_feature = "neon",
+            target_feature = "aes",
+            target_endian = "little"
+        )
+    )
 ))]
-mod factor {
-    use crate::arch::PreparedFactor;
-    use jolt_field::F128;
-
-    #[derive(Clone, Copy)]
-    pub(super) struct Factor(PreparedFactor);
-
-    impl Factor {
-        #[inline(always)]
-        pub(super) fn new(v: F128) -> Self {
-            Self(PreparedFactor::new(v))
-        }
-        #[inline(always)]
-        pub(super) fn mul(self, rhs: F128) -> F128 {
-            self.0.mul(rhs)
-        }
-        #[inline(always)]
-        pub(super) fn mul_add(self, addend: F128, rhs: F128) -> F128 {
-            self.0.mul_add(addend, rhs)
-        }
-        #[inline(always)]
-        pub(super) fn mul_add2(addend: F128, f0: Self, r0: F128, f1: Self, r1: F128) -> F128 {
-            PreparedFactor::mul_add2(addend, f0.0, r0, f1.0, r1)
-        }
-    }
-}
+use crate::arch::PreparedFactor as Factor;
 
 #[cfg(not(all(
     feature = "arch",
-    target_arch = "aarch64",
-    target_feature = "neon",
-    target_feature = "aes",
-    target_endian = "little"
+    any(
+        target_arch = "x86_64",
+        all(
+            target_arch = "aarch64",
+            target_feature = "neon",
+            target_feature = "aes",
+            target_endian = "little"
+        )
+    )
 )))]
 mod factor {
     use super::ProductAccumulator;
@@ -81,8 +66,10 @@ mod factor {
             self.0 * rhs
         }
         #[inline(always)]
-        pub(super) fn mul_add(self, addend: F128, rhs: F128) -> F128 {
-            addend + self.0 * rhs
+        pub(super) fn mul_add_slice(self, dst: &mut [F128], src: &[F128]) {
+            for (out, &value) in dst.iter_mut().zip(src) {
+                *out += self.0 * value;
+            }
         }
         #[inline(always)]
         pub(super) fn mul_add2(addend: F128, f0: Self, r0: F128, f1: Self, r1: F128) -> F128 {
@@ -94,6 +81,18 @@ mod factor {
     }
 }
 
+#[cfg(not(all(
+    feature = "arch",
+    any(
+        target_arch = "x86_64",
+        all(
+            target_arch = "aarch64",
+            target_feature = "neon",
+            target_feature = "aes",
+            target_endian = "little"
+        )
+    )
+)))]
 use factor::Factor;
 
 struct AffineSums<'a> {
@@ -443,110 +442,75 @@ impl FirstAffine {
                 let slab_base = slab_w * half;
                 let bridge_h = Factor::new(high[slab_base >> low_bits]);
                 let s_hi_idx = slab_base >> 7;
-                enum SlabSamples<'s> {
-                    Zero,
-                    One {
-                        h0: Factor,
-                        l0: &'s [[F128; 2]],
-                    },
-                    Two {
-                        h0: Factor,
-                        h1: Factor,
-                        l0: &'s [[F128; 2]],
-                        l1: &'s [[F128; 2]],
-                    },
-                }
-                let slab_samples = match sample_tables {
-                    [Some((l0, h0)), Some((l1, h1))] => SlabSamples::Two {
-                        h0: Factor::new(h0[s_hi_idx]),
-                        h1: Factor::new(h1[s_hi_idx]),
-                        l0: l0.as_chunks::<2>().0,
-                        l1: l1.as_chunks::<2>().0,
-                    },
-                    [Some((l0, h0)), None] => SlabSamples::One {
-                        h0: Factor::new(h0[s_hi_idx]),
-                        l0: l0.as_chunks::<2>().0,
-                    },
-                    _ => SlabSamples::Zero,
+                let weights = {
+                    // Slabs divide the low table and the 128 pairs in each sample table.
+                    let start = slab_base & low_mask;
+                    let mut inputs = [F128::from_raw(0); 128];
+                    bridge_h
+                        .mul_add_slice(&mut inputs[..slab_rows], &low[start..start + slab_rows]);
+                    let mut pairs = [[F128::from_raw(0); 2]; 128];
+                    for (dst, &input) in pairs.iter_mut().zip(&inputs[..slab_rows]) {
+                        let [delta, w1] = phi.evaluate(input);
+                        *dst = [delta + w1, w1];
+                    }
+                    for (lo, hi) in sample_tables.into_iter().flatten() {
+                        Factor::new(hi[s_hi_idx])
+                            .mul_add_slice(pairs[..slab_rows].as_flattened_mut(), lo);
+                    }
+                    pairs
                 };
                 weight_slab.fill_chunks(half, |local_w, weight_group| {
                     let w = slab_w + local_w;
                     let base = w * half;
-                    let low_slice = &low[base & low_mask..(base & low_mask) + half];
-                    let s_off = base & 127;
-                    let eval_weights = |u: usize| -> [F128; 2] {
-                        let [delta, mut w1] = phi.evaluate(bridge_h.mul(low_slice[u]));
-                        let mut w0 = delta + w1;
-                        match slab_samples {
-                            SlabSamples::Two { h0, h1, l0, l1 } => {
-                                let [s00, s01] = l0[s_off + u];
-                                let [s10, s11] = l1[s_off + u];
-                                w0 = Factor::mul_add2(w0, h0, s00, h1, s10);
-                                w1 = Factor::mul_add2(w1, h0, s01, h1, s11);
-                            }
-                            SlabSamples::One { h0, l0 } => {
-                                let [s00, s01] = l0[s_off + u];
-                                w0 = h0.mul_add(w0, s00);
-                                w1 = h0.mul_add(w1, s01);
-                            }
-                            SlabSamples::Zero => {}
-                        }
-                        [w0, w1]
-                    };
-
+                    let pairs = &weights[local_w * half..(local_w + 1) * half];
                     let row_group = &rows[base..base + half];
                     if w == 0 {
-                        return weight_group.fill_iter(row_group.iter().enumerate().map(
-                            |(u, row)| {
-                                let [w0, w1] = eval_weights(u);
-                                let f0 = pack(row[0], row[1]);
-                                let f1 = pack(row[2], row[3]);
-                                acc.sums[0].fmadd(f0, w0);
-                                acc.sums[1].fmadd(f0 + f1, w0 + w1);
-                                [w0, w1]
-                            },
-                        ));
+                        for (row, &[w0, w1]) in row_group.iter().zip(pairs) {
+                            let f0 = pack(row[0], row[1]);
+                            let f1 = pack(row[2], row[3]);
+                            acc.sums[0].fmadd(f0, w0);
+                            acc.sums[1].fmadd(f0 + f1, w0 + w1);
+                        }
+                        return weight_group.copy_from_slice(pairs);
                     }
                     let prev_group = &rows[(w - 1) * half..base];
                     let z = w.trailing_zeros() as usize;
-                    if z == 0 {
-                        weight_group.fill_iter(row_group.iter().zip(prev_group).enumerate().map(
-                            |(u, (row, prev))| {
-                                let [w0, w1] = eval_weights(u);
-                                let f0 = pack(row[0], row[1]);
-                                let f1 = pack(row[2], row[3]);
-                                let n = pack(prev[2], prev[3]) + f1;
-                                acc.sums[0].fmadd(f0, w0);
-                                acc.sums[1].fmadd(f0 + f1, w0 + w1);
-                                acc.sums[2].fmadd(n, w0);
-                                acc.sums[3].fmadd(n, w1);
-                                [w0, w1]
-                            },
-                        ))
+                    let partner_w = w + ((1usize << z) - 1);
+                    let partner_group = &rows[partner_w * half..(partner_w + 1) * half];
+                    let (main, overflow) = acc.sums.split_at_mut(2);
+                    let scaled_pair = if z == 0 {
+                        overflow
                     } else {
-                        let partner_w = w + ((1usize << z) - 1);
-                        let partner_group = &rows[partner_w * half..(partner_w + 1) * half];
                         acc.touched |= 1usize << z;
-                        let scaled_pair = &mut acc.scaled[z];
-                        weight_group.fill_iter(
-                            row_group
-                                .iter()
-                                .zip(prev_group)
-                                .zip(partner_group)
-                                .enumerate()
-                                .map(|(u, ((row, prev), partner))| {
-                                    let [w0, w1] = eval_weights(u);
-                                    let f0 = pack(row[0], row[1]);
-                                    let f1 = pack(row[2], row[3]);
-                                    let n = pack(prev[2], prev[3]) + pack(partner[2], partner[3]);
-                                    acc.sums[0].fmadd(f0, w0);
-                                    acc.sums[1].fmadd(f0 + f1, w0 + w1);
-                                    scaled_pair[0].fmadd(n, w0);
-                                    scaled_pair[1].fmadd(n, w1);
-                                    [w0, w1]
-                                }),
-                        )
+                        &mut acc.scaled[z]
+                    };
+                    #[cfg(all(feature = "arch", target_arch = "x86_64"))]
+                    {
+                        if let Some([p, q, r, s]) =
+                            crate::arch::bridge_sums(row_group, prev_group, partner_group, pairs)
+                        {
+                            main[0].add(p);
+                            main[1].add(q);
+                            scaled_pair[0].add(r);
+                            scaled_pair[1].add(s);
+                            return weight_group.copy_from_slice(pairs);
+                        }
                     }
+                    for (((row, prev), partner), &[w0, w1]) in row_group
+                        .iter()
+                        .zip(prev_group)
+                        .zip(partner_group)
+                        .zip(pairs)
+                    {
+                        let f0 = pack(row[0], row[1]);
+                        let f1 = pack(row[2], row[3]);
+                        let n = pack(prev[2], prev[3]) + pack(partner[2], partner[3]);
+                        main[0].fmadd(f0, w0);
+                        main[1].fmadd(f0 + f1, w0 + w1);
+                        scaled_pair[0].fmadd(n, w0);
+                        scaled_pair[1].fmadd(n, w1);
+                    }
+                    weight_group.copy_from_slice(pairs)
                 })
             },
         )?;
@@ -581,21 +545,23 @@ impl FirstAffine {
         let base = w * half;
         let row_group = &rows[base..base + half];
         if w == 0 {
+            let factor = Factor::new(a);
             return out.fill_iter(row_group.iter().map(|row| {
                 let f0 = pack(row[0], row[1]);
                 let f1 = pack(row[2], row[3]);
-                f0 + a * (f0 + f1)
+                f0 + factor.mul(f0 + f1)
             }));
         }
         let prev_group = &rows[(w - 1) * half..base];
         let z = w.trailing_zeros() as usize;
-        let bs = scaled[z];
+        let bs = Factor::new(scaled[z]);
+        let a = Factor::new(a);
         if z == 0 {
             out.fill_iter(row_group.iter().zip(prev_group).map(|(row, prev)| {
                 let f0 = pack(row[0], row[1]);
                 let f1 = pack(row[2], row[3]);
                 let po = pack(prev[2], prev[3]);
-                add_products(f0, [[a, f0 + f1], [bs, po + f1]])
+                Factor::mul_add2(f0, a, f0 + f1, bs, po + f1)
             }))
         } else {
             let partner_w = w + ((1usize << z) - 1);
@@ -606,7 +572,7 @@ impl FirstAffine {
                     let f1 = pack(row[2], row[3]);
                     let po = pack(prev[2], prev[3]);
                     let qo = pack(partner[2], partner[3]);
-                    add_products(f0, [[a, f0 + f1], [bs, po + qo]])
+                    Factor::mul_add2(f0, a, f0 + f1, bs, po + qo)
                 },
             ))
         }

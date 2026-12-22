@@ -64,7 +64,7 @@ private theorem metadata_extent : (metadataRows program).extent = program.rows.e
     simp [metadataRows, size]
   simp only [same, flag]
 
-/-- A PC in a table of at most $2^{24}$ entries crosses at most one high-word boundary. -/
+/-- A PC in a table of at most $2^{28}$ entries crosses at most one high-word boundary. -/
 private theorem pc_window (k : Fin (2 ^ program.logKBytecode)) :
     ∃ digit : Fin 4, highWord ((program.rows.toRows program.pcBase program.logKBytecode).pc k) =
       pcWindow program.pcBase.toBitVec digit.val := by

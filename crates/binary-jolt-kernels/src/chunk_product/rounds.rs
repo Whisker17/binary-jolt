@@ -82,32 +82,18 @@ pub(super) fn product_points<const N: usize, const S: usize>(
     let groups = count.div_ceil(2);
     let mut left = factor_points::<N, S>(factors, 0, count);
     let mut right = [ZERO; S];
-    if groups > 1 {
-        right = factor_points::<N, S>(factors, 1, count);
-        if groups > 2 {
-            for i in 0..N + 2 {
-                left[i] *= right[i];
+    for group in 1..groups {
+        if group > 1 {
+            let (rows, tail) = left[..N + 2].as_chunks_mut::<4>();
+            let (rhs, rest) = right[..N + 2].as_chunks::<4>();
+            for (a, b) in rows.iter_mut().zip(rhs) {
+                *a = crate::simd::mul(*a, *b);
             }
-            right = factor_points::<N, S>(factors, 2, count);
-            if groups > 3 {
-                for i in 0..N + 2 {
-                    left[i] *= right[i];
-                }
-                right = factor_points::<N, S>(factors, 3, count);
-                if groups > 4 {
-                    for i in 0..N + 2 {
-                        left[i] *= right[i];
-                    }
-                    right = factor_points::<N, S>(factors, 4, count);
-                    for group in 5..groups {
-                        for i in 0..N + 2 {
-                            left[i] *= right[i];
-                        }
-                        right = factor_points::<N, S>(factors, group, count);
-                    }
-                }
+            for (a, &b) in tail.iter_mut().zip(rest) {
+                *a *= b;
             }
         }
+        right = factor_points::<N, S>(factors, group, count);
     }
     (left, right, groups)
 }

@@ -1,8 +1,10 @@
 //! WHIR phase tracing and opening release events.
 
 use binary_jolt_verifier::{grinding::GrindBits, whir::error::WhirPhase};
+use std::cell::Cell;
+use tracing::level_filters::LevelFilter;
 use tracing::span::EnteredSpan;
-use tracing::Span;
+use tracing::{Level, Span};
 
 /// Timed operations from the specification's Performance table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,24 +45,63 @@ pub enum Event {
     Released(ReleasePoint),
 }
 
+struct PhaseGuard<'a, F: FnMut(Event)> {
+    observer: &'a mut F,
+    phase: Phase,
+}
+
+impl<F: FnMut(Event)> Drop for PhaseGuard<'_, F> {
+    fn drop(&mut self) {
+        (self.observer)(Event::End(self.phase));
+    }
+}
+
 pub(crate) fn run<R>(
     observer: &mut impl FnMut(Event),
     phase: Phase,
     operation: impl FnOnce() -> R,
 ) -> R {
     observer(Event::Start(phase));
-    let result = operation();
-    observer(Event::End(phase));
-    result
+    let _guard = PhaseGuard { observer, phase };
+    operation()
+}
+
+thread_local! {
+    // bind and begin_kept can start later rounds before their caller drops the site.
+    static BEFORE_ROUNDS: Cell<Option<EnteredSpan>> = const { Cell::new(None) };
+}
+
+pub(crate) enum Site {
+    Scoped { _span: EnteredSpan },
+    BeforeRounds { previous: Option<EnteredSpan> },
+}
+
+impl Drop for Site {
+    fn drop(&mut self) {
+        if let Self::BeforeRounds { previous } = self {
+            drop(BEFORE_ROUNDS.replace(previous.take()));
+        }
+    }
 }
 
 /// PCS-owned coordinates distinguish repeated work in instrumented profiles.
 /// Absent rounds and grinding difficulties are omitted, rather than encoded as zero.
-pub(crate) fn site(phase: &'static str, level: usize, round: Option<usize>) -> EnteredSpan {
-    match round {
-        Some(round) => tracing::info_span!("whir.site", phase, level, round).entered(),
-        None => tracing::info_span!("whir.site", phase, level).entered(),
+pub(crate) fn site(phase: &'static str, level: usize, round: Option<usize>) -> Option<Site> {
+    let span = if let Some(round) = round {
+        tracing::info_span!("whir.site", phase, level, round)
+    } else {
+        tracing::info_span!("whir.site", phase, level)
+    };
+    if span.is_disabled() {
+        return None;
     }
+    let entered = span.entered();
+    Some(match (phase, round) {
+        ("fold", Some(0)) | ("induction", None) => Site::BeforeRounds {
+            previous: BEFORE_ROUNDS.replace(Some(entered)),
+        },
+        _ => Site::Scoped { _span: entered },
+    })
 }
 
 pub(crate) fn grinding_site(
@@ -96,19 +137,53 @@ impl Phase {
 /// The production observer: each phase enters its tracing span on the calling thread.
 /// Spans are outside the protocol and transcript; without a subscriber they cost a
 /// disabled-callsite check.
-#[derive(Default)]
-pub(crate) struct Spans(Vec<(Phase, EnteredSpan)>);
+pub(crate) struct Spans {
+    phases: Vec<(Phase, EnteredSpan)>,
+    outer_site: Option<EnteredSpan>,
+}
+
+impl Default for Spans {
+    fn default() -> Self {
+        // A Rayon worker can start another opening while it waits inside a fold.
+        let outer_site = if LevelFilter::current() >= Level::INFO {
+            BEFORE_ROUNDS.take()
+        } else {
+            None
+        };
+        Self {
+            phases: Vec::new(),
+            outer_site,
+        }
+    }
+}
 
 impl Spans {
     pub(crate) fn observe(&mut self, event: Event) {
         match event {
-            Event::Start(phase) => self.0.push((phase, phase.span().entered())),
-            Event::End(phase) => {
-                if let Some(open) = self.0.iter().rposition(|(each, _)| *each == phase) {
-                    drop(self.0.remove(open));
+            Event::Start(phase) => {
+                if phase == Phase::LaterRounds && LevelFilter::current() >= Level::INFO {
+                    // Close before creating the span so tracing selects the right parent.
+                    drop(BEFORE_ROUNDS.take());
+                }
+                let span = phase.span();
+                if !span.is_disabled() {
+                    self.phases.push((phase, span.entered()));
                 }
             }
+            Event::End(phase) => {
+                drop(self.phases.pop_if(|(open, _)| *open == phase));
+            }
             Event::Released(_) => {}
+        }
+    }
+}
+
+impl Drop for Spans {
+    fn drop(&mut self) {
+        // Early returns can leave several phases open. Vec drops from the front.
+        while self.phases.pop().is_some() {}
+        if let Some(outer) = self.outer_site.take() {
+            BEFORE_ROUNDS.set(Some(outer));
         }
     }
 }
@@ -120,9 +195,10 @@ impl Spans {
     reason = "test subscriber asserts the qualification metadata contract"
 )]
 mod tests {
-    use super::{grinding_site, site};
+    use super::{grinding_site, run, site, Event as PhaseEvent, Phase, Spans};
     use binary_jolt_verifier::{grinding::GrindBits, whir::error::WhirPhase};
     use std::fmt::Debug;
+    use std::panic::catch_unwind;
     use std::sync::{Arc, Mutex};
     use tracing::field::{Field, Visit};
     use tracing::level_filters::LevelFilter;
@@ -154,9 +230,18 @@ mod tests {
         }
     }
 
+    type Recorded = Vec<(&'static str, Fields, usize)>;
+
+    #[derive(Default)]
+    struct Stack {
+        active: Vec<Id>,
+        mismatch: bool,
+    }
+
     struct Capture {
         level: LevelFilter,
-        spans: Arc<Mutex<Vec<Fields>>>,
+        spans: Arc<Mutex<Recorded>>,
+        stack: Arc<Mutex<Stack>>,
     }
 
     impl Subscriber for Capture {
@@ -169,11 +254,11 @@ mod tests {
         }
 
         fn new_span(&self, attributes: &Attributes<'_>) -> Id {
-            assert_eq!(attributes.metadata().name(), "whir.site");
+            let depth = self.stack.lock().unwrap().active.len();
             let mut fields = Fields::default();
             attributes.record(&mut fields);
             let mut spans = self.spans.lock().unwrap();
-            spans.push(fields);
+            spans.push((attributes.metadata().name(), fields, depth));
             Id::from_u64(spans.len() as u64)
         }
 
@@ -183,22 +268,80 @@ mod tests {
 
         fn record_follows_from(&self, _: &Id, _: &Id) {}
         fn event(&self, _: &Event<'_>) {}
-        fn enter(&self, _: &Id) {}
-        fn exit(&self, _: &Id) {}
+        fn enter(&self, id: &Id) {
+            self.stack.lock().unwrap().active.push(id.clone());
+        }
+        fn exit(&self, id: &Id) {
+            // Defer assertions until after unwinding to avoid a second panic.
+            let mut stack = self.stack.lock().unwrap();
+            stack.mismatch |= stack.active.pop().as_ref() != Some(id);
+        }
+    }
+
+    fn capture(operation: impl FnOnce()) -> Recorded {
+        let spans = Arc::default();
+        let stack = Arc::default();
+        let capture = |level| Capture {
+            level,
+            spans: Arc::clone(&spans),
+            stack: Arc::clone(&stack),
+        };
+        // With a single dispatcher, tracing caches the first caller's thread-local
+        // interest. Register OFF first so the cache considers both dispatchers.
+        let _inactive = Dispatch::new(capture(LevelFilter::OFF));
+        tracing::subscriber::with_default(capture(LevelFilter::TRACE), operation);
+        let stack = stack.lock().unwrap();
+        assert!(!stack.mismatch && stack.active.is_empty());
+        let mut recorded = spans.lock().unwrap();
+        std::mem::take(&mut *recorded)
+    }
+
+    // keep: (b) The first fold and retained induction can start later rounds before returning.
+    #[test]
+    fn sites_and_phases_exit_in_stack_order() {
+        let spans = capture(|| {
+            for (name, round) in [("fold", Some(0)), ("induction", None)] {
+                let mut phases = Spans::default();
+                let first = site(name, 0, round);
+                run(&mut |e| phases.observe(e), Phase::BridgeFirstFold, || {
+                    let mut nested = Spans::default();
+                    nested.observe(PhaseEvent::Start(Phase::LaterRounds));
+                    nested.observe(PhaseEvent::Start(Phase::ProofOfWork));
+                });
+                phases.observe(PhaseEvent::Start(Phase::LaterRounds));
+                drop(site("fold", 0, None));
+                drop(first);
+                phases.observe(PhaseEvent::Start(Phase::ProofOfWork));
+                let bits = GrindBits::new(4).unwrap();
+                drop(grinding_site(WhirPhase::Fold, 0, 1, bits));
+                phases.observe(PhaseEvent::End(Phase::ProofOfWork));
+                phases.observe(PhaseEvent::End(Phase::LaterRounds));
+            }
+        });
+        let depths: Vec<_> = spans.iter().map(|(_, _, depth)| *depth).collect();
+        assert_eq!(depths, [0, 1, 2, 3, 0, 1, 1, 2].repeat(2));
+    }
+
+    // keep: (b) A failed bridge fold must exit its phase before the enclosing site.
+    #[test]
+    fn phase_exits_before_site_on_unwind() {
+        let spans = capture(|| {
+            let result = catch_unwind(|| {
+                let mut phases = Spans::default();
+                let _site = site("fold", 0, Some(0));
+                run(&mut |e| phases.observe(e), Phase::BridgeFirstFold, || {
+                    panic!("failed fold");
+                });
+            });
+            assert!(result.is_err());
+        });
+        assert_eq!(spans.len(), 2);
     }
 
     // keep: (a) tracing consumers receive distinct WHIR site fields
     #[test]
     fn qualification_site_metadata_distinguishes_levels_rounds_and_grinding() {
-        let spans = Arc::default();
-        let capture = |level| Capture {
-            level,
-            spans: Arc::clone(&spans),
-        };
-        // With a single dispatcher, tracing caches the first caller's thread-local
-        // interest. Register OFF first so the cache considers both dispatchers.
-        let _inactive = Dispatch::new(capture(LevelFilter::OFF));
-        tracing::subscriber::with_default(capture(LevelFilter::TRACE), || {
+        let captured = capture(|| {
             // Another test can reach the round-bearing callsite before this thread.
             std::thread::spawn(|| drop(site("final_tail", 3, Some(0))))
                 .join()
@@ -219,8 +362,13 @@ mod tests {
                 GrindBits::new(4).unwrap(),
             ));
         });
-        let captured = spans.lock().unwrap();
-        let observed: Vec<_> = captured.iter().map(|fields| &fields.0).collect();
+        let observed: Vec<_> = captured
+            .iter()
+            .map(|(name, fields, _)| {
+                assert_eq!(*name, "whir.site");
+                &fields.0
+            })
+            .collect();
         let expected = [
             ("fold", 1, None, None),
             ("fold", 2, None, None),

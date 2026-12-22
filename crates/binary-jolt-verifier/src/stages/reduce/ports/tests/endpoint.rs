@@ -30,6 +30,25 @@ fn random_compile(family: &PortFamily, seed: u128) -> Compiled {
     compile(family, &points, &lane, seed)
 }
 
+// keep: (e) equal port layouts still require independent and complete mirror draws
+#[test]
+fn shared_heads_preserve_per_port_certificates() {
+    let family = xbigint_family();
+    let points = random_points(&family, 17);
+    let lane: Vec<_> = random_fields(18).take(family.lane_bits()).collect();
+    let mut draws = mirrors(&family, 19);
+    let reads = PortReads::compile(&family, &points, &lane, Some(&draws)).unwrap();
+    let first = reads.certificate(0).unwrap().constant();
+    let second = reads.certificate(1).unwrap().constant();
+    assert_ne!(first, second);
+    draws.swap(0, 1);
+    let swapped = PortReads::compile(&family, &points, &lane, Some(&draws)).unwrap();
+    assert_eq!(swapped.certificate(0).unwrap().constant(), second);
+    assert_eq!(swapped.certificate(1).unwrap().constant(), first);
+    draws[1].clear();
+    assert!(PortReads::compile(&family, &points, &lane, Some(&draws)).is_err());
+}
+
 // keep: (a) standalone word endpoint honors the supplied bit point and checks its width
 #[test]
 fn endpoint_uses_supplied_bit_point() {
@@ -428,6 +447,31 @@ fn multi_segment_functional_is_one_read_per_segment_in_order() {
     let segments: Vec<_> = padding.reads.iter().map(|read| read.segment).collect();
     assert_eq!(segments, family.padding_segments(0));
     assert_eq!(segments.len(), 2);
+}
+
+// keep: (d) packed blocks crossing digits give the same reads in any storage order
+#[test]
+fn packed_affine_blocks_match_reordered_segments() {
+    for start in [0, 3] {
+        let mut family = mulmod_family(reference_base(), &[]);
+        for (port, base) in family.segments.bases.iter_mut().enumerate() {
+            base.chunks = (0..5)
+                .map(|i| start + i * 15..start + (i + 1) * 15)
+                .collect();
+            base.blocks = blocks(2 + 5 * port, &[1, 16, 32, 25], 75);
+            for block in &mut base.blocks {
+                block.columns.start += start;
+                block.columns.end += start;
+            }
+        }
+        family.check().unwrap();
+        let packed = random_compile(&family, 0x37d9).fields;
+        for base in &mut family.segments.bases {
+            base.blocks.reverse();
+        }
+        family.check().unwrap();
+        assert_eq!(packed, random_compile(&family, 0x37d9).fields);
+    }
 }
 
 // keep: (d) each port sends one G_π field reading every padding segment of its base in order, and none without one

@@ -39,17 +39,17 @@ fn check_registration(
 ) -> Result<(), Box<dyn Error>> {
     let fields = row.fields();
     let masks = SizeMasks {
-        trace_bits: exponent_mask(1, 20),
-        ram_bits: exponent_mask(5, 20),
-        bytecode_bits: exponent_mask(1, 20),
-        image_bits: exponent_mask(2, 20),
-        static_row_bits: exponent_mask(2, 25),
-        committed_row_bits: exponent_mask(1, 25),
+        trace_bits: exponent_mask(1, 28),
+        ram_bits: exponent_mask(5, 31),
+        bytecode_bits: exponent_mask(1, 28),
+        image_bits: exponent_mask(2, 26),
+        static_row_bits: exponent_mask(2, 29),
+        committed_row_bits: exponent_mask(1, 32),
     };
     let native = NativePolicy {
         digit_width_max: 6,
         digit_count_max: 12,
-        native_sheets_max: 1 << 24,
+        native_sheets_max: 1 << 31,
     };
     let caps = ResourceCaps {
         tiles: 1 << 16,
@@ -105,7 +105,7 @@ pub fn render_registration() -> Result<String, Box<dyn Error>> {
 
 A registered row is a registration that the verifier accepts. This module gives the two
 canonical fixture rows for public RV64I programs, one for each hash suite. Both rows use the
-registered WHIR parameter set and allow traces of at most $2^{20}$ cycles. The production
+registered WHIR parameter set and allow traces of at most $2^{28}$ cycles. The production
 block rows have separate descriptors.
 
 The generator reads both rows from

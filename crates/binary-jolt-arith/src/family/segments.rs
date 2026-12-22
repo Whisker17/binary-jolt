@@ -257,6 +257,15 @@ impl Site {
         })
     }
 
+    pub(super) fn single(used: usize, log_t: usize) -> Self {
+        Self {
+            log_sheets: 0,
+            log_t,
+            spare: Placement::single_spare(used, log_t),
+            spare_area: ((SHEET_COLUMNS - used) as u64) << log_t,
+        }
+    }
+
     /// A lower bound on [`Placement::committed_sheets`] for segments covering `area` cells,
     /// or `None` when placing them must exceed [`MAX_LOG_ROWS`]. Placed rectangles are
     /// disjoint inside the spare rectangles and the rectangles that growth adds; growing
@@ -391,6 +400,7 @@ impl Placement {
             let mut free = FreeRects::new(spare);
             let mut start = 0;
             for (group, mut present) in order.present.into_iter().enumerate() {
+                let last_group = group == 1 || order.present[1] == 0;
                 while present != 0 {
                     let key = present.trailing_zeros() as usize;
                     present &= present - 1;
@@ -419,7 +429,8 @@ impl Placement {
                                 free.insert(rect);
                             }
                         };
-                        match free.carve(rect, size, run, &mut rects, &mut visit) {
+                        let remaining = last_group.then_some(order.indices.len() - end + run.len());
+                        match free.carve(rect, size, run, remaining, &mut rects, &mut visit) {
                             ControlFlow::Continue(count) => run = &run[count..],
                             ControlFlow::Break(reason) => return Ok(ControlFlow::Break(reason)),
                         }
@@ -553,33 +564,42 @@ impl Placement {
         Ok(())
     }
 
+    fn single_spare(mut column: usize, log_t: usize) -> Vec<Rect> {
+        let mut spare = Vec::with_capacity((SHEET_COLUMNS - column).count_ones() as usize);
+        while column < SHEET_COLUMNS {
+            let log_columns = column.trailing_zeros().min(LOG_SHEET_COLUMNS as u32);
+            spare.push(Rect {
+                column,
+                row: 0,
+                log_columns,
+                log_rows: log_t as u32,
+            });
+            column += 1 << log_columns;
+        }
+        spare
+    }
+
     /// The initial free list: the trace sheets' spare columns `[used, 256·P_T)`
     /// and any sheet-padding gap, split greedily from the lowest column into
     /// maximal aligned power-of-two runs inside one sheet, each `T` rows high.
     pub fn spare(layout: &Layout, log_t: usize) -> Vec<Rect> {
         let end = layout.columns();
-        let single = layout.log_sheets() == 0;
+        if layout.log_sheets() == 0 {
+            return Self::single_spare(layout.used_columns(), log_t);
+        }
         // `O = [0, 66) ∪ Direct`. Only layouts spanning sheets can have a gap inside O.
         let direct = layout.direct_columns();
         let mut out = Vec::new();
-        let mut c = if single {
-            layout.used_columns()
-        } else {
-            layout.jalr_low_bit() + 1
-        };
+        let mut c = layout.jalr_low_bit() + 1;
         while c < end {
-            if !single && direct.contains(&c) {
+            if direct.contains(&c) {
                 c += 1;
                 continue;
             }
             let sheet_end = (c / SHEET_COLUMNS + 1) * SHEET_COLUMNS;
-            let last = if single {
-                sheet_end
-            } else {
-                (c..sheet_end)
-                    .find(|column| direct.contains(column))
-                    .unwrap_or(sheet_end)
-            };
+            let last = (c..sheet_end)
+                .find(|column| direct.contains(column))
+                .unwrap_or(sheet_end);
             while c < last {
                 let k = if last == sheet_end {
                     c.trailing_zeros().min(LOG_SHEET_COLUMNS as u32)

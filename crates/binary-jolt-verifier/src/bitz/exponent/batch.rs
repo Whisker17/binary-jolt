@@ -13,7 +13,7 @@ use crate::{
         plan::{Levels, TreeShape, PARTIAL_ROW_LOG},
     },
     chains::Chains,
-    field::add_product,
+    field::{add_product, horner_step},
     points::{eq_index, equality_table, fill_family_equality_table},
     transcript::{absorb, Fields128},
 };
@@ -389,7 +389,7 @@ impl<'a> Batch<'a> {
                 |complete, base, odd| {
                     if let Some(entry) = entries.next() {
                         let parity = if odd { parity } else { F128::from_raw(0) };
-                        *entry = add_product(parity, *entry, base + ONE);
+                        *entry = horner_step(*entry, base + ONE, parity);
                     } else {
                         *complete = false;
                     }

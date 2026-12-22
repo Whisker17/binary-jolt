@@ -23,8 +23,8 @@ impl CycleFill {
             .map_or(&[][..], |pair| pair.increments_from(start));
         for (pair, target) in output.iter_mut().enumerate() {
             let cycle = start + 2 * pair;
-            let low = self.next_row::<true>(cycle, &mut value, &mut increments);
-            let high = self.next_row::<true>(cycle + 1, &mut value, &mut increments);
+            let low = self.next_pair_row(cycle, &mut value, &mut increments);
+            let high = self.next_pair_row(cycle + 1, &mut value, &mut increments);
             *target = [
                 bind_pair([low[0], high[0]], challenge),
                 bind_pair([low[1], high[1]], challenge),

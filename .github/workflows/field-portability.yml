@@ -5,7 +5,7 @@ on:
     - cron: "43 5 * * *"
   workflow_dispatch:
   push:
-    branches: [feat/binary-jolt]
+    branches: [main]
     paths:
       - ".github/workflows/field-portability.yml"
       - "crates/binary-jolt-kernels/**"
@@ -14,6 +14,7 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
   pull_request:
+    branches: [main]
     paths:
       - ".github/workflows/field-portability.yml"
       - "crates/binary-jolt-kernels/**"
@@ -96,7 +97,7 @@ jobs:
       - name: Prepare the locked upstream workspace
         run: scripts/ci/checkout-jolt.sh "$RUNNER_TEMP/locked-jolt"
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Require native x86_64 carry-less multiply
@@ -158,7 +159,7 @@ jobs:
       - name: Prepare the locked upstream workspace
         run: scripts/ci/checkout-jolt.sh "$RUNNER_TEMP/locked-jolt"
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Require native AArch64 polynomial multiply

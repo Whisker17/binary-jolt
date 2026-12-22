@@ -21,7 +21,7 @@ use crate::round::outer::{
     at_one, message, DenseChunks, OuterCycles, OuterDense, OuterRequest, Permitted, RowPrefix,
 };
 use crate::round::{
-    merge, residual_pair, sealed::Sealed, CallAuthority, Member, RoundCall, RoundEngine,
+    merge, residual_block, sealed::Sealed, CallAuthority, Member, RoundCall, RoundEngine,
     RoundError, Step, TerminalCall,
 };
 use crate::router::cycle::CycleSupport;
@@ -443,20 +443,15 @@ fn irregular_sums(irregular: &[Irregular], rho: &[F128]) -> [F128; 3] {
         .par_iter()
         .map(|Irregular { weight, rows, .. }| {
             let [a, b, c] = rows;
-            let mut inner = [F128Accumulator::default(); 3];
-            for (((a, b), c), &w) in a
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .zip(b.as_chunks::<2>().0)
-                .zip(c.as_chunks::<2>().0)
-                .zip(rho)
-            {
-                residual_pair::<true>(&mut inner, w, [*a, *b, *c]);
-            }
+            let inner = residual_block::<true>(
+                a.as_chunks::<2>().0,
+                b.as_chunks::<2>().0,
+                c.as_chunks::<2>().0,
+                rho,
+            );
             let mut sums = [F128Accumulator::default(); 3];
             for (sum, value) in sums.iter_mut().zip(inner) {
-                sum.fmadd(*weight, value.reduce());
+                sum.fmadd(*weight, value);
             }
             sums
         })
@@ -468,9 +463,7 @@ fn bind_rows(irregular: &mut [Irregular], r: F128) {
     irregular.par_iter_mut().for_each(|Irregular { rows, .. }| {
         for table in rows {
             let half = table.len() / 2;
-            for i in 0..half {
-                table[i] = table[2 * i] + r * (table[2 * i] + table[2 * i + 1]);
-            }
+            crate::simd::fold(table, r);
             table.truncate(half);
         }
     });

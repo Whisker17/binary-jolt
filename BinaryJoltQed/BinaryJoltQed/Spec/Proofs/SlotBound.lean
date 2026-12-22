@@ -109,7 +109,7 @@ theorem headerTotal {registration : Registration} {t : ℕ} (header : Header reg
     rw [Finset.sum_image (fun _ _ _ _ eq => Full.RecordType.m.inj eq)]
     rfl
   rw [hit]
-  apply le_trans _ admitted.2
+  apply le_trans _ admitted.2.1
   rw [← chargeTypes admitted.1.1.1]
   exact Finset.sum_le_sum_of_ne_zero (fun ty _ hn => by
     rw [List.mem_toFinset]

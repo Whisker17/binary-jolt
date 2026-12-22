@@ -12,7 +12,7 @@ closure used to replace a header by the honest one.
 ## Main definitions
 
 * `Registration.ValidPublic` checks the implementation limits and certificate coverage.
-* `CanonicalMask3` selects the two full public RV64IM_Zicclsm domains.
+* `CanonicalMask3` selects the full public RV64IM_Zicclsm domain.
 * `Header` carries the trace and RAM exponents, final PC and the epoch-5 record entries.
 * `recordsAdmitted` checks the record entries against the record domains.
 
@@ -186,61 +186,47 @@ def catalogueDomain (maximum : ℕ) : RecordDomain where
   maxRealRecords := 2 ^ maximum
   allowAbsent := true
 
-/-- The test-fixture row of the certificate for an in-scope configuration and a program
-mode, `fixture_fields(configuration, mode, suite)`. Its trace exponents run from 1 to 20, its RAM
-exponents from `min_log_ram = 5` to 20, its program-table exponents from 1 to 20, its image
-exponents from 2 to 20, its static-row exponents from 2 to 25 and its committed-row exponents
-from 1 to 25. Every M class has record policy `Standard { regular_max: 20 }` and each Zicclsm
-family `port_cap(20)` records, both the catalogue domain of 20. With M the native policy allows
-one sheet and at most `MAX_CHUNKS = 12` digits of at most 5 bits; without M it allows $2^{24}$
-sheets and digits of at most `MAX_EXECUTION_CHUNK_BITS = 6` bits. The resource caps are
-$2^{16}$ tiles, $2^{24}$ expanded coefficients and $2^{20}$ pointer-read entries; the statement
-caps are `StatementCaps::MAX`; the scope is single executions only. The domains of a class or
-family the configuration does not enable are never read.
+/-- The row of the certificate for an in-scope configuration and a program mode,
+`fixture_fields(configuration, mode, suite)`. Every row except the Node row follows this size law.
+Its trace exponents run from 1 to 28, its RAM exponents from `min_log_ram = 5` to the continuation
+chunk bound 31, its program-table exponents from 1 to 28, its image exponents from 2 to 26, its
+static-row exponents from 2 to 29 and its committed-row exponents from 1 to the placement ceiling
+32. Each M class and each Zicclsm family has the catalogue domain of 28. The M classes
+together reserve at most $2^{27}$ slots. With M the native policy allows one sheet and at most
+`MAX_CHUNKS = 12` digits of at most 5 bits; without M it allows $2^{31}$ sheets, the committed-row
+bound over the smallest trace, and digits of at most `MAX_EXECUTION_CHUNK_BITS = 6` bits. The
+resource caps are $2^{16}$ tiles, $2^{24}$ expanded coefficients and $2^{20}$ pointer-read entries;
+the statement caps are `StatementCaps::MAX`; the scope is single executions only. The domains of a
+class or family the configuration does not enable are never read.
 `crates/binary-jolt-verifier/src/admission/descriptor/rows.rs::fixture_fields`,
+`crates/binary-jolt-verifier/src/admission/descriptor/rows.rs::general_sizes`,
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::Component::record_domain`,
 `crates/binary-jolt-verifier/src/admission/descriptor/mod.rs::NativePolicy::implementation_limit`,
 `crates/binary-jolt-verifier/src/admission/descriptor/mod.rs::ResourceCaps` -/
 def fixtureFields (configuration : Configuration) (mode : ProgramMode) : Registration where
   configuration := configuration
   programModes := (· = mode)
   sizes :=
-    { traceBits := exponentMask 1 20
-      ramBits := exponentMask 5 20
-      bytecodeBits := exponentMask 1 20
-      imageBits := exponentMask 2 20
-      staticRowBits := exponentMask 2 25
-      committedRowBits := exponentMask 1 25 }
-  integerDomain _ := catalogueDomain 20
-  straddleDomain _ := catalogueDomain 20
+    { traceBits := exponentMask 1 28
+      ramBits := exponentMask 5 31
+      bytecodeBits := exponentMask 1 28
+      imageBits := exponentMask 2 26
+      staticRowBits := exponentMask 2 29
+      committedRowBits := exponentMask 1 32 }
+  integerDomain _ := catalogueDomain 28
+  straddleDomain _ := catalogueDomain 28
   nativePolicy :=
     if configuration.m then { digitWidthMax := 5, digitCountMax := 12, nativeSheetsMax := 1 }
-    else { digitWidthMax := 6, digitCountMax := 12, nativeSheetsMax := 2 ^ 24 }
+    else { digitWidthMax := 6, digitCountMax := 12, nativeSheetsMax := 2 ^ 31 }
   caps := { tiles := 2 ^ 16, expandedCoefficients := 2 ^ 24, pointerReadEntries := 2 ^ 20 }
   statementCaps := StatementCaps.max
   continuationScope := .singleOnly
 
-/-- The larger public domain. Traces have up to $2^{26}$ cycles, each M class has at most
-$2^{24}$ reserved slots, and straddle tables may span the trace. The committed table may grow to
-$2^{32}$ rows. The certificate includes this domain for masks 0, 1 and 3.
-`crates/binary-jolt-verifier/src/admission/descriptor/rows.rs::benchmark_sizes`,
-`crates/binary-jolt-verifier/src/admission/descriptor/soundness_generated.rs::domains` -/
-def benchmarkFields (configuration : Configuration) : Registration :=
-  let fixture := fixtureFields configuration .publicProgram
-  { fixture with
-    sizes := { fixture.sizes with
-      traceBits := exponentMask 1 26
-      committedRowBits := exponentMask 1 32 }
-    integerDomain := fun _ => catalogueDomain 24
-    straddleDomain := fun _ => catalogueDomain 26
-    nativePolicy := { fixture.nativePolicy with
-      nativeSheetsMax := if configuration.m then 1 else 2 ^ 31 } }
-
-/-- The two full public mask-3 domains. A covered restriction can have holes in its masks,
-so the honest-header closure statements quantify only over these full domains.
+/-- The full public mask-3 domain. A covered restriction can have holes in its masks,
+so the honest-header closure statements quantify only over the full domain.
 `crates/binary-jolt-verifier/src/admission/descriptor/soundness_generated.rs::domains` -/
 def CanonicalMask3 (registration : Registration) : Prop :=
-  registration = fixtureFields Configuration.rv64imZicclsm .publicProgram ∨
-    registration = benchmarkFields Configuration.rv64imZicclsm
+  registration = fixtureFields Configuration.rv64imZicclsm .publicProgram
 
 /-- A size mask is nonempty and contains only certified exponents.
 `crates/binary-jolt-verifier/src/admission/descriptor/soundness.rs::Domain::contains` -/
@@ -257,8 +243,8 @@ def RecordDomain.ValidWithin (domain limit : RecordDomain) : Prop :=
     0 < domain.maxRealRecords ∧ domain.maxRealRecords ≤ 2 ^ domain.keyLogRowsMax ∧
     domain.maxRealRecords ≤ limit.maxRealRecords ∧ (domain.allowAbsent → limit.allowAbsent)
 
-/-- The descriptor is valid for a public, unpadded single execution. The largest certified
-domain for each configuration subsumes the fixture. A restricted descriptor must still pass
+/-- The descriptor is valid for a public, unpadded single execution. The certified domain of
+each configuration is its public fixture row. A restricted descriptor must still pass
 the implementation limits, including the native sheet limit from its own size masks.
 Single-execution rows with M permit chunk roles, so every record type must allow absence.
 `crates/binary-jolt-verifier/src/admission/descriptor/route.rs::DescriptorFields::permits_chunk_roles`,
@@ -268,8 +254,7 @@ Single-execution rows with M permit chunk roles, so every record type must allow
 `crates/binary-jolt-verifier/src/admission/descriptor/policy.rs::DescriptorPolicy::admit_row` -/
 def Registration.ValidPublic (registration : Registration) : Prop :=
   let configuration := registration.configuration
-  let limit := if configuration.zicclsm && !configuration.m then
-      fixtureFields configuration .publicProgram else benchmarkFields configuration
+  let limit := fixtureFields configuration .publicProgram
   let sizes := registration.sizes
   let policy := registration.nativePolicy
   configuration.InScope = true ∧ registration.programModes .publicProgram = true ∧
@@ -380,8 +365,8 @@ def RecordDomain.admitsType (domain : RecordDomain) (records : Full.RecordEntrie
 valid entries in strictly increasing type order (each capacity positive and below $2^{32}$, and
 each M count at most its capacity). `check_capacities` then requires that each type of the
 registration passes its domain, that no entry names another type, and that the capacities
-together charge at most the $2^{\mathrm{logT}}$ cycles. A present M class may have no live
-record.
+together charge at most the $2^{\mathrm{logT}}$ cycles. M classes jointly reserve at most $2^{27}$ slots,
+including any unused slots.
 `crates/binary-jolt-verifier/src/format.rs::RecordBlock::read_checked`,
 `crates/binary-jolt-arith/src/family/capacity/entries.rs::RecordEntries::new`,
 `crates/binary-jolt-verifier/src/admission/descriptor/capacity.rs::RegistrationDescriptor::check_capacities`,
@@ -393,10 +378,66 @@ def recordsAdmitted (registration : Registration) (logT : ℕ) (records : Full.R
       (registration.domainOf type).admitsType records type) &&
     (registration.recordTypes.filter fun type => (records.get type).isSome).length ==
       records.length &&
-    decide (Full.capacityCharge records ≤ 2 ^ logT)
+    decide (Full.capacityCharge records ≤ 2 ^ logT ∧ Full.mCapacity records ≤ 2 ^ 27)
 
 /-- The exponents of the binary expansion of `n`, largest first.
 `crates/binary-jolt-arith/src/family/capacity.rs::spans` -/
 def dyadicSpans (n : ℕ) : List ℕ := ((List.range (Nat.size n)).filter n.testBit).reverse
 
 end BinaryJoltQed.Spec
+
+/-! ### The epoch-1 header -/
+
+namespace BinaryJoltQed.Spec.Epoch1
+
+open Bytecode Verifier
+
+/-- The epoch-1 proof header for configuration `configuration` and trace exponent `logT`: the
+RAM exponent, the final PC and the epoch-1 record entries. Every public class carries a live
+count, possibly zero, beside its capacity.
+`crates/binary-jolt-verifier/src/proof/execution_header/stream.rs::read_header`,
+`crates/binary-jolt-verifier/src/format.rs::RecordBlock::read_checked` -/
+structure Header (configuration : Configuration) (logT : ℕ) where
+  /-- The RAM word-address exponent `log_K_ram`. -/
+  logKRam : UInt8
+  /-- The program counter that the prover claims after the last cycle. -/
+  finalPc : UInt64
+  /-- The record entries in strictly increasing type order. -/
+  records : Full.Epoch1.RecordEntries
+
+/-- The trace exponent of the header. -/
+abbrev Header.logT {configuration : Configuration} {trace : ℕ}
+    (_header : Header configuration trace) : ℕ := trace
+
+/-- The live record count of each M class, zero when the class is absent. -/
+def Header.integerCount {configuration : Configuration} {logT : ℕ}
+    (header : Header configuration logT) (mClass : Fin mClassCount) : ℕ :=
+  header.records.liveCount (.m mClass)
+
+/-- The declared capacity of each M class, zero when the class is absent. -/
+def Header.integerCapacity {configuration : Configuration} {logT : ℕ}
+    (header : Header configuration logT) (mClass : Fin mClassCount) : ℕ :=
+  header.records.capacityOf (.m mClass)
+
+/-- The live population of a family: the sum of its class counts.
+`crates/binary-jolt-arith/src/family/dyadic_tiles.rs::DyadicTiledTable::live` -/
+def Header.familyLive {configuration : Configuration} {logT : ℕ}
+    (header : Header configuration logT) (kind : Full.FamilyKind) : ℕ :=
+  Full.Epoch1.familyLive header.records kind
+
+/-- The reservation of a family: the sum of its class capacities. Slots between the live
+population and the reservation are stored inactive.
+`crates/binary-jolt-arith/src/family/capacity/entries.rs::RecordEntries::family_capacity` -/
+def Header.familyReserved {configuration : Configuration} {logT : ℕ}
+    (header : Header configuration logT) (kind : Full.FamilyKind) : ℕ :=
+  Full.Epoch1.familyCapacity header.records kind
+
+/-- The epoch-1 record entries pass admission at trace exponent `logT`: the header reader's
+checks and the registration's capacity checks.
+`crates/binary-jolt-verifier/src/format.rs::RecordBlock::read_checked`,
+`crates/binary-jolt-verifier/src/admission/descriptor/capacity.rs::RegistrationDescriptor::check_capacities` -/
+def recordsAdmitted (registration : Full.Epoch1.Registration) (logT : ℕ)
+    (records : Full.Epoch1.RecordEntries) : Bool :=
+  records.valid && registration.capacitiesAdmitted logT records
+
+end BinaryJoltQed.Spec.Epoch1

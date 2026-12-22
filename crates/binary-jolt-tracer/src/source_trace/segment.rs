@@ -13,7 +13,8 @@ use super::{port_scratch, CallRecords, SourceCpu, SourceProgram};
 #[cfg(feature = "transpile-experimental")]
 use crate::transpile::TranspileError;
 use common::jolt_device::MemoryLayoutError;
-use step::{Live, StepMemory};
+use step::Live;
+pub(crate) use step::StepMemory;
 use thiserror::Error;
 
 pub(super) mod ram_version;
@@ -303,7 +304,16 @@ impl TerminalEffect {
     }
 }
 
-pub(super) trait StepObserver: StepMemory {
+pub(crate) trait StepObserver: StepMemory {
+    fn after_binary(&self, _pc: u64) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn before_port(&self, _pc: u64) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn reserve_call<T>(&self, _records: &mut Vec<T>) -> Result<(), Self::Error> {
+        Ok(())
+    }
     fn row_end(&mut self, _next_pc: u64) {}
     fn terminal(&mut self, _effect: TerminalEffect, _panicked: bool) {}
 
@@ -354,7 +364,7 @@ impl SourceProgram {
         clippy::too_many_arguments,
         reason = "the loop shares the serial, scout and schedule memory modes"
     )]
-    pub(super) fn run_steps_mode<const RECORD: bool, M: StepObserver>(
+    pub(crate) fn run_steps_mode<const RECORD: bool, M: StepObserver>(
         &self,
         cpu: &mut SourceCpu,
         dimensions: &mut ExecutionDimensions,

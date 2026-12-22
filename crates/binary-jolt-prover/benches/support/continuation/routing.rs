@@ -40,7 +40,7 @@ pub(super) fn scoped_policy(options: &Options) -> DescriptorPolicy {
     )
 }
 
-pub(super) struct Routing {
+pub(crate) struct Routing {
     pub cap: u32,
     profile: Option<RunProfile>,
     rule: DeclarationRule,

@@ -11,6 +11,8 @@ mod native;
 mod plan;
 pub use plan::NativeBasePlan;
 mod producer;
+mod replay;
+pub(super) use replay::NodeReplay;
 pub(super) mod release;
 mod segment_cache;
 pub use checkpoint::NativeBaseCheckpoint;

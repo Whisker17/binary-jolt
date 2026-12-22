@@ -595,10 +595,23 @@ impl SessionResources<'_> {
             stream.set_host_quiet(true);
         }
     }
+
+    pub(crate) fn clear_early_prebuild(&self) {
+        EarlyPrebuildSlot::clear(&self.early_prebuild);
+    }
 }
 
 impl Drop for SessionResources<'_> {
     fn drop(&mut self) {
+        if let Some(slot) = Arc::get_mut(&mut self.early_prebuild) {
+            drop(
+                slot.get_mut()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .take(),
+            );
+        } else {
+            self.clear_early_prebuild();
+        }
         #[cfg(feature = "cuda")]
         {
             if let Some(gate) = self
@@ -653,12 +666,13 @@ impl CudaSession<'_> {
         Arc::clone(&self.snapshots)
     }
 
-    pub(crate) fn early_prebuild_slot(&self) -> Arc<Mutex<Option<EarlyPrebuildSlot>>> {
-        Arc::clone(&self.early_prebuild)
+    pub(crate) fn early_prebuild_slot(&self) -> Weak<Mutex<Option<EarlyPrebuildSlot>>> {
+        Arc::downgrade(&self.early_prebuild)
     }
 
     pub(crate) fn working_inputs(&self, shape: &Shape) -> Option<Arc<StreamInputs>> {
         let mut inputs = shape.stream_inputs()?;
+        inputs.set_single_cut();
         inputs.share_statics(&self.program_statics);
         inputs.share_scratch(&self.host_scratch);
         Some(Arc::new(inputs))

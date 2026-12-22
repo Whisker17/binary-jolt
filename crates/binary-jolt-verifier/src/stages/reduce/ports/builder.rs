@@ -11,7 +11,7 @@ use crate::stages::link::record::{
     ColumnScope, ProductTerm, RecordCheck, RecordCheckError, RecordGeometry, RecordRelation,
 };
 use jolt_field::{One, Zero, F128};
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU16, NonZeroUsize};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -145,7 +145,7 @@ impl MemberPlan {
         for term in &self.terms {
             match term {
                 Product::Single(_, range) => {
-                    let mut product = coeffs.next().ok_or(RecordCheckError::Terms {
+                    let mut product = coeffs.next().ok_or_else(|| RecordCheckError::Terms {
                         expected: self.compact_term_count(),
                         actual: coefficients.len(),
                     })?;
@@ -164,7 +164,7 @@ impl MemberPlan {
                         .get(run.port)
                         .copied()
                         .ok_or(RecordCheckError::Size)?;
-                    let mut prefix_val = coeffs.next().ok_or(RecordCheckError::Terms {
+                    let mut prefix_val = coeffs.next().ok_or_else(|| RecordCheckError::Terms {
                         expected: self.compact_term_count(),
                         actual: coefficients.len(),
                     })?;
@@ -176,10 +176,11 @@ impl MemberPlan {
                         prefix_val *= value_at(column)?;
                     }
                     if let Some(protected) = &run.protected {
-                        let mut prot_val = coeffs.next().ok_or(RecordCheckError::Terms {
-                            expected: self.compact_term_count(),
-                            actual: coefficients.len(),
-                        })?;
+                        let mut prot_val =
+                            coeffs.next().ok_or_else(|| RecordCheckError::Terms {
+                                expected: self.compact_term_count(),
+                                actual: coefficients.len(),
+                            })?;
                         for &column in self
                             .factors
                             .get(protected.clone())
@@ -283,7 +284,7 @@ impl ColumnLayout {
     const CARRY_DIGITS: usize = 33;
     const CHUNK: usize = 4 + 2 * Self::CARRY_DIGITS;
 
-    pub(super) fn new(family: &PortFamily, ports: &[PortShape]) -> Self {
+    pub(super) fn new(family: &PortFamily, ports: &[Arc<PortShape>]) -> Self {
         let words = family.word_functionals();
         let masks = 1 + (1 << family.lane_bits());
         let flags = words.len() + 4 + masks;
@@ -383,7 +384,7 @@ pub(super) struct Builder<'a> {
     lanes: usize,
     reads: &'a ReadPlan,
     columns: Vec<PortColumn>,
-    indices: Vec<Option<NonZeroUsize>>,
+    indices: Vec<Option<NonZeroU16>>,
     openings: Vec<Option<NonZeroUsize>>,
     scopes: Vec<(ColumnScope, Range<u8>)>,
     factors: Vec<usize>,
@@ -435,12 +436,23 @@ impl<'a> Builder<'a> {
             return next;
         }
         let next = self.columns.len();
-        let number = NonZeroUsize::new(next + 1);
         if let Some(index) = slot.and_then(|slot| self.indices.get_mut(slot)) {
             if let Some(previous) = *index {
-                return previous.get() - 1;
+                return usize::from(previous.get()) - 1;
             }
-            *index = number;
+            if let Ok(number) = u16::try_from(next + 1) {
+                *index = NonZeroU16::new(number);
+            } else {
+                // Wider plans retain first-use order beyond the compact index.
+                let limit = usize::from(u16::MAX);
+                if let Some(offset) = self
+                    .columns
+                    .get(limit..)
+                    .and_then(|tail| tail.iter().position(|c| c == column))
+                {
+                    return limit + offset;
+                }
+            }
         }
         self.push_column(*column, slot.and_then(|slot| NonZeroUsize::new(slot + 1)));
         next

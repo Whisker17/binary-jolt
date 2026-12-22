@@ -212,6 +212,12 @@ impl<'a> BitLeaves<'a> {
         table[0] = ONE;
         for (i, &base) in self.bases.iter().skip(z * rows).take(rows).enumerate() {
             let bit = 1 << i;
+            #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+            if bit >= 4 {
+                let (low, high) = table.split_at_mut(bit);
+                crate::simd::scale(&mut high[..bit], low, base);
+                continue;
+            }
             table[bit] = base;
             for subset in 1..bit {
                 table[bit | subset] = table[subset] * base;
@@ -283,6 +289,24 @@ impl BlockStreams {
             Some(first) => first * per_word..((last_word + 1) * per_word).min(self.columns),
             None => 0..0,
         }
+    }
+
+    /// The high column bit is redundant only if every lane agrees across
+    /// both halves. Require complete bands so partial storage stays on the
+    /// ordinary zero-padded path.
+    pub(super) fn repeats_half(&self, block: usize, arity: usize) -> bool {
+        let band_columns = (64 / self.bits) << self.band_log;
+        if self.bands < 2 || self.bands * band_columns != self.columns {
+            return false;
+        }
+        let half = self.bands / 2;
+        let band_words = self.blocks << self.band_log;
+        let width = arity << self.band_log;
+        let (low, high) = self.words.split_at(half * band_words);
+        (0..half).all(|band| {
+            let start = band * band_words + (block << self.band_log);
+            low[start..start + width] == high[start..start + width]
+        })
     }
 
     /// Visits maximal contiguous column-pair ranges whose backing words are
@@ -523,7 +547,21 @@ impl<'a> ProductForest<'a> {
                     if compact && leaves.column_log >= BUILD_TILE_LOG {
                         let mut words = vec![0; leaves.columns() * (leaves.rows() / 64)];
                         let parents = word_levels(&leaves, &tables, &mut words, |word, _| word);
+                        let groups = words
+                            .par_chunks_exact(leaves.columns())
+                            .map(|group| {
+                                let (lo, hi) = group.split_at(group.len() / 2);
+                                let repeated = lo == hi;
+                                let distinct = if repeated { lo } else { group };
+                                let columns = distinct
+                                    .iter()
+                                    .rposition(|&word| word != 0)
+                                    .map_or(0, |last| last + 1);
+                                WordGroup { repeated, columns }
+                            })
+                            .collect();
                         bank = Some(WordBank {
+                            groups,
                             words,
                             tables,
                             column_log: leaves.column_log,
@@ -664,7 +702,14 @@ pub(super) fn weighted_roots(
 pub(super) struct WordBank {
     pub(super) words: Vec<u64>,
     tables: Vec<F128>,
-    column_log: u32,
+    pub(super) column_log: u32,
+    pub(super) groups: Vec<WordGroup>,
+}
+
+pub(super) struct WordGroup {
+    pub(super) repeated: bool,
+    /// End of the nonzero prefix, excluding any repeated half.
+    pub(super) columns: usize,
 }
 
 impl WordBank {

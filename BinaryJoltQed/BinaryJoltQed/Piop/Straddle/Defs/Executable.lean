@@ -85,8 +85,7 @@ def evaluateLink (terms : List (F128 × LinkSource)) (weight : F128)
 /-- One family's hosted output claims in order: the shared code and address cells for the first
 occupied family only, then the family's weight. A load reuses the native increment as its
 last claim.
-`crates/binary-jolt-verifier/src/stages/router/cycles/straddle.rs::LinkDraws::output_slots`,
-`crates/binary-jolt-verifier/src/stages/router/cycles/straddle.rs::link_outputs` at `9780f8d31a` -/
+`crates/binary-jolt-verifier/src/stages/router/cycles/straddle.rs::LinkDraws::output_slots` -/
 def linkOutputSlots (family : Family) (first : Bool) (openings : LinkOpenings) : List F128 :=
   (if first then [openings.code, openings.address] else []) ++ [openings.weight] ++
     match family with
@@ -236,8 +235,7 @@ def linkDrawReplay (config : PortConfig) (bitPoint : Fin 6 → F128)
   Verifier.Stages.absorbValues (List.ofFn targets)
   pure ⟨bitPoint, links, targets⟩
 
-/-- Replay one comparison, absorbing the supplied target before the next family can draw.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamReadPorts::draw_comparisons` at `9780f8d31a` -/
+/-- Replay one comparison, absorbing the supplied target before the next family can draw. -/
 def comparisonReplay (recordBits : ℕ) (target : F128) :
     FS StageError (ComparisonVector recordBits × F128) := do
   let point ← drawF (recordBits + 1)

@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::fmt::Debug;
 
-use binary_jolt_arith::{Addon, Configuration, CycleFacts, TraceExponent};
+use binary_jolt_arith::{Configuration, CycleFacts, TraceExponent};
 use binary_jolt_isa::DecodeMode;
 use binary_jolt_prover::plane::BinaryJoltWitness;
 use binary_jolt_prover::prover::ProverPreprocessing;
@@ -47,12 +47,7 @@ pub(super) fn trace_elf(
     let init_mem = fixture_memory();
     let program = preprocess_with_configuration(elf, init_mem, DecodeMode::Strict, configuration)
         .map_err(debug)?;
-    let row = if configuration == Configuration::RV64I.with(Addon::M) && log_t > 20 {
-        rows::benchmark(configuration, 2)
-    } else {
-        rows::fixture(configuration, 2)
-    }
-    .map_err(debug)?;
+    let row = rows::fixture(configuration, 2).map_err(debug)?;
     let admission =
         Admission::admit(DescriptorPolicy::experimental(), &row.encode()).map_err(debug)?;
     let machine = MachineConfig {

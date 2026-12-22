@@ -2,13 +2,13 @@ use binary_jolt_arith::integer::bigint::BigintClass;
 use binary_jolt_arith::integer::{View, Width};
 use binary_jolt_isa::BigintFlavour;
 use jolt_field::{Field, Zero, F128};
-use std::ops::Range;
+use std::{ops::Range, sync::Arc};
 
 use super::{CompiledClaim, LeavesError, Piece, PieceClass, PieceWeight};
 use crate::bitz::bridge::bigint::ram_offsets;
 use crate::bitz::bridge::claims::SourceId;
 use crate::bitz::bridge::weights::{
-    dummy_mass, Omega, OmegaTensor, TableBits, COMPACT_TENSOR_LOG_LIMIT,
+    dummy_mass, Omega, OmegaTensor, PointSlice, TableBits, COMPACT_TENSOR_LOG_LIMIT,
 };
 use crate::bitz::exponent::claims::{BitClaim, ClaimKind, TensorTerm};
 use crate::bitz::piop::{Block, ClassKind, IntegerLayout, Rectangle};
@@ -290,7 +290,7 @@ fn window_log(bits: TableBits, low_log: usize) -> Option<usize> {
 /// consumed its low record bits. All fixed offset coordinates are absorbed
 /// into `fixed`; bit coordinates above the row table remain per-bit factors.
 struct RectangleWeight<'a> {
-    rows: &'a [F128],
+    rows: &'a Arc<Vec<F128>>,
     rectangle: &'a Rectangle,
     low_log: usize,
     point: &'a [F128],
@@ -301,7 +301,7 @@ struct RectangleWeight<'a> {
 
 impl<'a> RectangleWeight<'a> {
     fn new(
-        rows: &'a [F128],
+        rows: &'a Arc<Vec<F128>>,
         columns: &'a [F128],
         rectangle: &'a Rectangle,
         log_height: usize,
@@ -351,83 +351,67 @@ impl<'a> RectangleWeight<'a> {
             .ok_or(LeavesError::Dimension)
     }
 
-    fn bigint_windows(
+    fn bigint_window(
         &self,
         local_first: usize,
         bits: TableBits,
         dummy_word: u64,
         suffix: &mut DummySuffix,
-        rank_start: usize,
+        (rank_start, point): (usize, &PointSlice),
         target: &mut Omega,
     ) -> Result<(), LeavesError> {
         let width = bits.width();
-        let window_log = window_log(bits, self.low_log).ok_or(LeavesError::Weight)?;
-        let records = 1 << window_log;
+        let records = 1 << self.low_log;
         let stride = 1 << self.rectangle.log_width;
         let mask = self.rows.len() - 1;
         let base = (self.rectangle.offset as usize + local_first) & mask;
-        let mut dummy_weights = [F128::zero(); 2];
-        let [next, current] = &mut dummy_weights;
-
-        // Aligned words inside one row page share all of their column factors.
-        let scale = if width <= self.rows.len() {
-            let split_log = self.low_log - window_log;
-            let count = 1 << split_log;
+        // The chunk is no wider than its rectangle, so width * records
+        // fits in the row table or is one word spanning smaller pages.
+        const _: () = assert!(R_LOG_LIMIT <= COMPACT_TENSOR_LOG_LIMIT);
+        let (table, row, scale) = if width > self.rows.len() {
+            let mut values = Vec::with_capacity(width);
+            for bit in (0..width).step_by(self.rows.len()) {
+                let scale = self.bit_scale(local_first + bit)?;
+                values.extend(self.rows.iter().map(|&row| scale * row));
+            }
+            (Arc::new(values), 0, self.fixed)
+        } else {
             let scale = self.fixed * self.bit_scale(local_first)?;
-            let weights = WindowWeights {
-                rank_start,
-                bits,
-                point: self.point,
-                scale,
-                split_log,
-            };
-            for window in 0..count {
+            if (records == 1 || stride == width) && base.is_multiple_of(records * width) {
+                (Arc::clone(self.rows), base / width, scale)
+            } else {
                 let mut values = Vec::with_capacity(records * width);
-                for record in window * records..(window + 1) * records {
+                for record in 0..records {
                     let start = (base + record * stride) & mask;
                     let row = self
                         .rows
                         .get(start..start + width)
                         .ok_or(LeavesError::Weight)?;
                     values.extend_from_slice(row);
-                    if dummy_word != 0 {
-                        let weight = if record < suffix.live_low {
-                            &mut *next
-                        } else {
-                            &mut *current
-                        };
-                        *weight += bigint_dummy_weight(row, dummy_word)?;
-                    }
                 }
-                weights.push(target, window, values)?;
+                (Arc::new(values), 0, scale)
             }
-            scale
-        } else {
-            // The word spans row pages, so no record coordinate is in the table.
-            let mut values = Vec::with_capacity(width);
-            for bit in (0..width).step_by(self.rows.len()) {
-                let scale = self.bit_scale(local_first + bit)?;
-                values.extend(self.rows.iter().map(|&row| scale * row));
-            }
-            let weight = if suffix.live_low == 0 { current } else { next };
-            *weight = bigint_dummy_weight(&values, dummy_word)?;
-            let scale = self.fixed;
-            WindowWeights {
-                rank_start,
-                bits,
-                point: self.point,
-                scale,
-                split_log: 0,
-            }
-            .push(target, 0, values)?;
-            scale
         };
+        let mut tensor =
+            OmegaTensor::on_rows(rank_start, point.clone(), bits, table, row, self.low_log)
+                .map_err(|_| LeavesError::Weight)?;
+        tensor.coefficient = scale;
         if dummy_word != 0 {
+            let mut dummy_weights = [F128::zero(); 2];
+            let [next, current] = &mut dummy_weights;
+            for (record, row) in tensor.bit_tables().enumerate() {
+                let weight = if record < suffix.live_low {
+                    &mut *next
+                } else {
+                    &mut *current
+                };
+                *weight += bigint_dummy_weight(row, dummy_word)?;
+            }
             for (total, weight) in suffix.weights.iter_mut().zip(dummy_weights) {
                 *total = add_product(*total, scale, weight);
             }
         }
-        Ok(())
+        target.push_tensor(tensor).map_err(|_| LeavesError::Weight)
     }
 }
 
@@ -596,7 +580,7 @@ impl WindowWeights<'_> {
 
 fn original(
     layout: &IntegerLayout,
-    rows: &[F128],
+    rows: &Arc<Vec<F128>>,
     columns: &[F128],
     pieces: &mut [Piece],
 ) -> Result<F128, LeavesError> {
@@ -617,6 +601,7 @@ fn original(
         }
     }
     let mut constant = F128::zero();
+    let mut tables = Vec::new();
     for rectangle in layout.rectangles() {
         let block = layout
             .blocks()
@@ -641,10 +626,9 @@ fn original(
         let live = usize::try_from(block.records).map_err(|_| LeavesError::Dimension)?;
         let weights = RectangleWeight::new(rows, columns, rectangle, block.log_capacity)?;
         let mut suffix = DummySuffix::new(live, weights.low_log);
-        let mut tables: Vec<Table> = Vec::new();
         rect::fill_m_rectangle(opcode, rectangle, &weights, &mut suffix, &mut tables)?;
         constant = add_product(constant, weights.fixed, suffix.evaluate(weights.point)?);
-        for table in tables {
+        for table in tables.drain(..) {
             let piece = pieces
                 .iter_mut()
                 .find(|piece| piece.class == table.class)
@@ -662,7 +646,7 @@ fn bigint_original(
     rectangle: &Rectangle,
     block: &Block,
     rank_start: usize,
-    rows: &[F128],
+    rows: &Arc<Vec<F128>>,
     columns: &[F128],
     pieces: &mut [Piece],
 ) -> Result<F128, LeavesError> {
@@ -670,6 +654,7 @@ fn bigint_original(
     let dummy = class.dummy();
     let weights = RectangleWeight::new(rows, columns, rectangle, block.log_capacity)?;
     let mut suffix = DummySuffix::new(block.records as usize, weights.low_log);
+    let point = PointSlice::new(weights.point.to_vec());
     for chunk in BigintChunk::for_rectangle(class, rectangle) {
         let chunk = chunk?;
         let bits = chunk.bits();
@@ -689,12 +674,12 @@ fn bigint_original(
             }
         };
         let target = chunk.weight(pieces.get_mut(index).ok_or(LeavesError::Weight)?)?;
-        weights.bigint_windows(
+        weights.bigint_window(
             local_first,
             bits,
             dummy_word,
             &mut suffix,
-            rank_start,
+            (rank_start, &point),
             target,
         )?;
     }
@@ -746,7 +731,8 @@ fn claim<R: AsRef<[F128]> + Into<Vec<F128>>, C: AsRef<[F128]> + Into<Vec<F128>>>
             return Err(LeavesError::Dimension);
         }
         if term.table == 0 {
-            constant += original(layout, rows, columns, &mut pieces)?;
+            let rows = Arc::new(term.rows.into());
+            constant += original(layout, &rows, columns, &mut pieces)?;
         } else {
             let piece = pieces
                 .iter_mut()

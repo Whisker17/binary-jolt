@@ -18,7 +18,7 @@ which makes each packed bit equal to `Protocol.packedSheet`. `openStaticAll_eq` 
 needs no `Represents`, only that the bytecode table's indices fit in `USize`.
 `openStaticAll_spec` gives the spec's opening under `Represents` and `BytecodeFits`. The claim and
 static openings index `eq` tables of up to $2^b$ entries with `USize`, which is why they take
-`BytecodeFits`; `Verifier/Fetched.lean` derives it from admission ($b\le24$). Of the supporting
+`BytecodeFits`; `Verifier/Fetched.lean` derives it from admission ($b\le28$). Of the supporting
 lemmas, `next_testBit` gives the next weight at a Boolean cycle as the `eq` weight of the cycle
 before, as `claimWeights` reads it from the router table.
 `BooleanTable.extension_ofTwo_sum` is `BooleanTable.extension_ofTwo` (`Exec/Bridge.lean`) at a
@@ -38,8 +38,8 @@ open Protocol.BooleanTable (ofOne ofTwo)
 /-- The bytecode tables fit `USize` indexing: $2^b<$ `USize.size`. -/
 def BytecodeFits (w : ChunkWidths) : Prop := 2 ^ logKBytecode w < USize.size
 
-/-- Rust's bound $b\le24$ (`TrustedProgram.dimension`) gives `BytecodeFits`. -/
-theorem bytecodeFits_of_le {w : ChunkWidths} (hb : logKBytecode w ≤ 24) : BytecodeFits w :=
+/-- Rust's bound $b\le28$ (`TrustedProgram.dimension`) gives `BytecodeFits`. -/
+theorem bytecodeFits_of_le {w : ChunkWidths} (hb : logKBytecode w ≤ 28) : BytecodeFits w :=
   Nat.lt_of_lt_of_le
     (Nat.lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) hb) (by norm_num)) USize.le_size
 

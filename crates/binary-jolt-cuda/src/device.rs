@@ -105,6 +105,7 @@ use ffi::{
     DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, ERROR_MEMORY_ALLOCATION, EVENT_DISABLE_TIMING,
     HOST_ALLOC_DEFAULT, STREAM_NON_BLOCKING, SUCCESS,
 };
+use upload::UploadLock;
 use whir::{AUX_CODEWORD, CODEWORD};
 
 #[cfg(all(test, feature = "test-utils", not(feature = "cuda")))]
@@ -671,7 +672,7 @@ pub(crate) struct DeviceInner {
     pub strict_teardown: bool,
     pub teardown_faulted: AtomicBool,
     released: bool,
-    pub upload_next: Mutex<usize>,
+    upload_next: UploadLock,
     pub uploads: [UploadSlot; 2],
     upload_capacities: [usize; 2],
     #[cfg(feature = "cuda")]
@@ -1316,10 +1317,7 @@ impl Device {
         }
         inner.plan = plan;
         inner.whir_transfer_bytes = whir_transfer;
-        *inner
-            .upload_next
-            .get_mut()
-            .unwrap_or_else(PoisonError::into_inner) = 0;
+        inner.upload_next = UploadLock::default();
         Ok(())
     }
 
@@ -1382,7 +1380,7 @@ impl DeviceInner {
             strict_teardown: false,
             teardown_faulted: AtomicBool::new(false),
             released: false,
-            upload_next: Mutex::new(0),
+            upload_next: UploadLock::default(),
             uploads: [UploadSlot::default(), UploadSlot::default()],
             upload_capacities: [0, 0],
             #[cfg(feature = "cuda")]

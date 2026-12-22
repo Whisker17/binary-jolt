@@ -14,6 +14,10 @@ const NIBBLE_POSITIONS: usize = SHEET_COLUMNS / 4;
 
 #[inline(always)]
 fn nibble_bit_sums(b: &[F128; 16]) -> [F128; 4] {
+    #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+    if let Some(bits) = crate::simd::marginals(b) {
+        return bits;
+    }
     let mut t8 = [ZERO; 8];
     let mut s3 = b[8];
     for i in 1..8 {
@@ -133,10 +137,32 @@ impl ColumnPassPlan {
                         if high == ZERO {
                             continue;
                         }
+                        if block[1..] == block[..block.len() - 1] {
+                            // The low equality weights sum to one.
+                            for (lane, &word) in block[0].iter().enumerate() {
+                                let mut bits = word;
+                                while bits != 0 {
+                                    totals[64 * lane + bits.trailing_zeros() as usize].add(high);
+                                    bits &= bits - 1;
+                                }
+                            }
+                            continue;
+                        }
                         buckets.fill([ZERO; 16]);
+                        let mut sparse = [ZERO; SHEET_COLUMNS];
                         for (row, &low) in block.iter().zip(low) {
                             for (word_slot, &word) in row.iter().enumerate() {
                                 if word == 0 {
+                                    continue;
+                                }
+                                // One-hot digits need fewer updates by set bit than by nibble.
+                                if word.count_ones() <= 6 {
+                                    let mut bits = word;
+                                    while bits != 0 {
+                                        sparse[64 * word_slot + bits.trailing_zeros() as usize] +=
+                                            low;
+                                        bits &= bits - 1;
+                                    }
                                     continue;
                                 }
                                 let base = word_slot * 16;
@@ -168,7 +194,7 @@ impl ColumnPassPlan {
                             let bits = nibble_bit_sums(table);
                             let base = nib * 4;
                             for (bit, sum) in bits.into_iter().enumerate() {
-                                totals[base + bit].fmadd(high, sum);
+                                totals[base + bit].fmadd(high, sum + sparse[base + bit]);
                             }
                         }
                     }

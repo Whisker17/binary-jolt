@@ -1,3 +1,6 @@
+use super::versions::{
+    check_m_capacity, xbigint_single_class_cap, IntegerRecordBudget, MAX_M_RECORDS,
+};
 use super::{
     contains, DomainError, RecordDomain, RecordKey, RegistrationDescriptor, GF128_SLOT,
     INTEGER_SLOT, KECCAK_SLOT, ZBC_SLOT, ZICCLSM_SLOT,
@@ -33,12 +36,13 @@ impl Declaration {
     }
 }
 
-/// Honest per-chunk capacity from [`RegistrationDescriptor::record_limits`].
+/// Necessary per-chunk scalar capacity bounds from [`RegistrationDescriptor::record_limits`]
+/// before joint checks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecordLimits {
-    /// The largest live count of each record domain, in descriptor order.
+    /// Necessary scalar bound on each record domain, in descriptor order.
     pub domains: Vec<(RecordKey, u64)>,
-    /// The largest total of the M classes' live counts.
+    /// Necessary scalar bound on the total of the M classes' capacities.
     pub m_records: u64,
 }
 
@@ -230,6 +234,8 @@ impl RegistrationDescriptor {
         if declarations.len() != fields.record_domains.len() {
             return Err(DomainError::Declarations);
         }
+        let mut integer_budget = IntegerRecordBudget::default();
+        let mut complete_integer = true;
         let mut keccak_rows = [None; 2];
         for (declaration, domain) in declarations.iter().zip(&fields.record_domains) {
             if declaration.key != domain.key
@@ -238,6 +244,9 @@ impl RegistrationDescriptor {
                 return Err(DomainError::Declarations);
             }
             if !includes(domain.key) {
+                if domain.key.component_slot == INTEGER_SLOT {
+                    complete_integer = false;
+                }
                 continue;
             }
             let keccak = domain.key.component_slot == KECCAK_SLOT;
@@ -255,10 +264,20 @@ impl RegistrationDescriptor {
                     dimensions.trace_bits,
                 )?;
             }
+            if let Some(records) = declaration.present {
+                if let Some(ty) = domain.key.record_type() {
+                    integer_budget.add_record(ty, records.real_records)?;
+                }
+            }
             if keccak {
                 keccak_rows = [declaration.present, declaration.sponge]
                     .map(|slot| slot.map(|records| records.log_rows));
             }
+        }
+        if complete_integer {
+            integer_budget.check_complete(fields.configuration)?;
+        } else {
+            integer_budget.check_m_projection()?;
         }
         Ok(keccak_rows)
     }
@@ -305,19 +324,28 @@ impl RegistrationDescriptor {
         domain.present_log_rows & super::exponent_mask(0, trace.min(top.ilog2() as u8))
     }
 
-    /// Per-type capacities before joint checks.
+    /// Necessary per-type scalar bounds before joint checks.
     pub fn record_limits(&self, trace_bits: u8) -> Result<RecordLimits, DomainError> {
         Self::check_trace_exponent(trace_bits)?;
         let cycles = 1_u64 << trace_bits;
+        let xbigint = self.fields.configuration.xbigint();
         let domains = self
             .fields
             .record_domains
             .iter()
-            .map(|domain| (domain.key, domain.max_real_records.min(cycles)))
-            .collect();
+            .map(|domain| {
+                let cap = domain.max_real_records.min(cycles);
+                let cap = if xbigint {
+                    xbigint_single_class_cap(domain.key, cap)?
+                } else {
+                    cap
+                };
+                Ok((domain.key, cap))
+            })
+            .collect::<Result<Vec<_>, DomainError>>()?;
         Ok(RecordLimits {
             domains,
-            m_records: cycles,
+            m_records: cycles.min(MAX_M_RECORDS),
         })
     }
 
@@ -413,6 +441,7 @@ impl RegistrationDescriptor {
         if total > trace_rows {
             return Err(DomainError::Resource(LIVE_CYCLES));
         }
+        check_m_capacity(total)?;
         let counts = catalog_counts(counts);
         for domain in self
             .fields()

@@ -1,10 +1,13 @@
 use super::{
-    add_evals, fold_row, leaves::WordBank, pattern::PatternRows, Endpoint, ProductTreeError,
-    RoundSums, ONE, ZERO,
+    add_evals, fold_row,
+    leaves::WordBank,
+    pattern::PatternRows,
+    sparse::{constant_evals, ColumnWeights, SparseColumns},
+    Endpoint, MaterializedLayer, ProductTreeError, RoundSums, ONE, ZERO,
 };
 use crate::fold::DenseFoldPlan;
 use crate::round::bind_pair;
-use crate::round::eq::{bind_eq, split_eq};
+use crate::round::eq::{bind_eq, eq_table, split_eq};
 use jolt_field::{Field, F128};
 use jolt_poly::GruenSplitEqPolynomial;
 use rayon::prelude::*;
@@ -236,11 +239,7 @@ impl DenseLayer {
         } else {
             self.values
                 .par_chunks_exact_mut(plan.chunk_stride())
-                .try_for_each(|chunk| {
-                    plan.bind_chunk(&mut chunk[..prefix], |low, high| {
-                        bind_pair(low, high, challenge)
-                    })
-                })
+                .try_for_each(|chunk| plan.bind_field_chunk::<A>(&mut chunk[..prefix], challenge))
                 .map_err(shape)?;
             [ZERO; 4]
         };
@@ -272,11 +271,39 @@ impl WordBank {
     ) -> Result<[F128; 4], ProductTreeError> {
         let _span = tracing::info_span!("bitz.product_tree_dense", sparse = false).entered();
         let eq = split_eq(point, None)?;
-        let message = DenseMessage::new(&eq, endpoint);
+        let mut message = DenseMessage::new(&eq, endpoint);
         let stride = message.stride(2, self.words.len());
+        let half = (1 << self.column_log) / 2;
+        let mut outer;
+        // If the high column bit selects whole tiles, merge its outer
+        // weights and visit just the first copy of each repeated group.
+        if stride <= half && self.groups.iter().any(|g| g.repeated) {
+            outer = message.outer.to_vec();
+            let blocks = half / (2 * message.inner.len());
+            for (group, info) in outer.chunks_exact_mut(2 * blocks).zip(&self.groups) {
+                if info.repeated {
+                    let (lo, hi) = group.split_at_mut(blocks);
+                    crate::simd::xor_assign(lo, hi);
+                }
+            }
+            message.outer = &outer;
+        }
         Ok((0..self.words.len() / stride)
             .into_par_iter()
             .map(|tile| {
+                let start = tile * stride;
+                if stride <= half {
+                    let group = &self.groups[start >> self.column_log];
+                    if start & half != 0 && group.repeated {
+                        return [ZERO; 4];
+                    }
+                    if start % (2 * half) >= group.columns {
+                        // Each complete inner equality block has mass one.
+                        let blocks = stride / (2 * message.inner.len());
+                        let weights = &message.outer[tile * blocks..][..blocks];
+                        return constant_evals(4, weights.iter().copied().sum());
+                    }
+                }
                 message.tile_of::<4>(tile, stride / 2, |pair, sums, weight| {
                     let row = tile * stride + 2 * pair;
                     sums.add_pair_of(weight, self.children(row), self.children(row + 1), endpoint);
@@ -290,7 +317,7 @@ impl WordBank {
         challenge: F128,
         point: &[F128],
         endpoint: Option<Endpoint>,
-    ) -> Result<(DenseLayer, [F128; 4]), ProductTreeError> {
+    ) -> Result<(MaterializedLayer, [F128; 4]), ProductTreeError> {
         let fold = |row: usize| {
             let low = self.children(2 * row);
             let high = self.children(2 * row + 1);
@@ -299,7 +326,30 @@ impl WordBank {
             }
             fold_row(low, high, challenge)
         };
-        DenseLayer::from_rows_of::<4>(point, endpoint, |row| [fold(row), fold(row + 1)], fold)
+        let pair = |row| [fold(row), fold(row + 1)];
+        // Sparse folds parallelize over groups rather than over column tiles.
+        if self.groups.len() >= rayon::current_num_threads()
+            && self.groups.iter().filter(|g| g.repeated).count() * 4 >= self.groups.len()
+        {
+            let column_log = self.column_log as usize - 1;
+            let columns = ColumnWeights::new(eq_table(&point[1..column_log], None), true);
+            let groups = eq_table(&point[column_log..], None);
+            let ranges = self
+                .groups
+                .iter()
+                .map(|g| (0..g.columns.div_ceil(2), g.repeated));
+            let (layer, evals) = SparseColumns::from_rows_of::<4>(
+                (columns, groups),
+                column_log,
+                ranges,
+                pair,
+                fold,
+                endpoint,
+            );
+            return Ok((MaterializedLayer::Sparse(layer), evals));
+        }
+        let (layer, evals) = DenseLayer::from_rows_of::<4>(point, endpoint, pair, fold)?;
+        Ok((MaterializedLayer::Dense(layer), evals))
     }
 }
 

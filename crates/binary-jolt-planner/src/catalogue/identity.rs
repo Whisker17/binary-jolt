@@ -5,9 +5,7 @@ use std::collections::btree_map::Entry as Slot;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-use binary_jolt_verifier::admission::descriptor::{
-    rows, ContinuationScope, DomainError, RegistrationDescriptor,
-};
+use binary_jolt_verifier::admission::descriptor::{rows, DomainError, RegistrationDescriptor};
 use binary_jolt_verifier::admission::{Admission, AdmissionError, DescriptorPolicy};
 
 use super::stage::Outcome;
@@ -136,16 +134,6 @@ pub fn sweep() -> Result<Inventory, CatalogueError> {
 pub fn check_admission(row: &RegistrationDescriptor) -> Result<Outcome, CatalogueError> {
     let bytes = row.encode();
     let release = DescriptorPolicy::release();
-    if row.fields().configuration.mask() == 0
-        && row.fields().continuation_scope == ContinuationScope::SingleAdvised
-    {
-        if Admission::admit(release, &bytes) != Err(AdmissionError::RouteUndefined) {
-            return Err(CatalogueError::Admission(
-                "uncovered native advice route admitted".to_owned(),
-            ));
-        }
-        return Ok(Outcome::passed("uncovered native advice route refused"));
-    }
     let (admission, reason) = match Admission::admit(release, &bytes) {
         Ok(admission) => (admission, "release resolves the admitted digest"),
         Err(AdmissionError::ContinuationNotCertified) if row.uses_joint_continuation_budget() => {

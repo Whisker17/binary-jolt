@@ -180,13 +180,14 @@ impl FreeRects {
 
     #[expect(
         clippy::indexing_slicing,
-        reason = "the run limits the batch count and provides original segment indices"
+        reason = "the bin supplies a valid width and the run supplies original segment indices"
     )]
     pub(super) fn carve<B>(
         &mut self,
         rect: Rect,
         size: u32,
         indices: &[usize],
+        descending_remaining: Option<usize>,
         rects: &mut [Rect],
         visit: &mut impl FnMut(Rect, &[usize]) -> ControlFlow<B>,
     ) -> ControlFlow<B, usize> {
@@ -200,8 +201,16 @@ impl FreeRects {
         let height = size - width;
         // Each row split keeps its width and lowers its size, so it wins
         // ahead of the other rectangles eligible when this run took its bin.
-        let count = if width == log_columns {
-            (1u64 << (log_rows - height)).min(indices.len() as u64) as usize
+        let capacity = 1u64 << (log_rows - height);
+        // A narrower tile takes one row. If every remaining request fits
+        // in one row at this width, the allocator will never choose any
+        // narrower side piece. Each populated height h guarantees 2^h rows.
+        let skip_sides = width == log_columns
+            || descending_remaining.is_some_and(|remaining| {
+                capacity + self.populated[log_columns as usize] >= remaining as u64
+            });
+        let count = if skip_sides {
+            capacity.min(indices.len() as u64) as usize
         } else {
             1
         };
@@ -217,6 +226,9 @@ impl FreeRects {
             rects[j] = tile;
             tile.row += 1u64 << height;
         }
+        if descending_remaining == Some(count) {
+            return ControlFlow::Continue(count);
+        }
         let mut next_row = tile.row;
         let end = row + (1u64 << log_rows);
         while next_row < end {
@@ -229,13 +241,15 @@ impl FreeRects {
             });
             next_row += 1u64 << h;
         }
-        for w in width..log_columns {
-            self.insert(Rect {
-                column: column + (1 << w),
-                row,
-                log_columns: w,
-                log_rows: height,
-            });
+        if !skip_sides {
+            for w in width..log_columns {
+                self.insert(Rect {
+                    column: column + (1 << w),
+                    row,
+                    log_columns: w,
+                    log_rows: height,
+                });
+            }
         }
         ControlFlow::Continue(count)
     }

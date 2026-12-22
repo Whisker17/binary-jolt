@@ -61,14 +61,14 @@ impl StaticGeometry {
     pub(crate) const MAX_LOG_IMAGE_WORDS: usize = 26;
     /// Largest admitted `b_s`. The Johnson static table certifies `b_s <= 29`;
     /// this bound is the single runtime gate.
-    pub(crate) const MAX_SCHEDULED_LOG_ROWS: usize = 25;
+    pub(crate) const MAX_SCHEDULED_LOG_ROWS: usize = 29;
 
     /// One-sheet `rv64i` geometry.
     pub fn new(log_K_bytecode: usize, log_image_words: usize) -> Result<Self, KeyError> {
         Self::configured(Configuration::RV64I, log_K_bytecode, log_image_words)
     }
-    /// Geometry of a configuration's static table: `b + 1 ≤ 25`, the scheduled
-    /// static rows, so `b ≤ 24`.
+    /// Geometry of a configuration's static table: `b + 1 ≤ 29`, the scheduled
+    /// static rows, so `b ≤ 28`.
     pub fn configured(
         configuration: Configuration,
         log_K_bytecode: usize,
@@ -620,7 +620,7 @@ mod static_geometry_tests {
     // keep: (e) rejects invalid commitment dimensions before sizing
     #[test]
     fn constructor_checks_geometry_before_sizing() {
-        for (b, m) in [(0, 2), (25, 2), (usize::MAX, 2)] {
+        for (b, m) in [(0, 2), (29, 2), (usize::MAX, 2)] {
             assert_eq!(StaticGeometry::new(b, m), Err(KeyError::BytecodeDimension));
         }
         for m in [0, 1, 27, usize::MAX] {

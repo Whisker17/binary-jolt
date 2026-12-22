@@ -32,16 +32,9 @@ else
     echo "pre-push: typos not installed; skipping typos"
 fi
 
-# The diff-scoped style rules need the branch the PR targets; CI uses feat/binary-jolt in the fork
-# and main upstream.
-base=""
-for candidate in "$remote/feat/binary-jolt" "$remote/main"; do
-    if git rev-parse --verify --quiet "$candidate" >/dev/null; then
-        base="$candidate"
-        break
-    fi
-done
-if [ -n "$base" ]; then
+# The diff-scoped style rules need the branch the PR targets.
+base="$remote/main"
+if git rev-parse --verify --quiet "$base" >/dev/null; then
     run "check_style_invariants.py --base $base" python3 scripts/check_style_invariants.py --base "$base"
 else
     run "check_style_invariants.py" python3 scripts/check_style_invariants.py

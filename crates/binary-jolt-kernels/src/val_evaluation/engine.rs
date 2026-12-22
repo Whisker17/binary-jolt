@@ -187,9 +187,7 @@ impl LtState {
     }
 
     fn bind_table(values: &mut Vec<F128>, challenge: F128) {
-        for row in 0..values.len() / 2 {
-            values[row] = bind_value((values[2 * row], values[2 * row + 1]), challenge);
-        }
+        crate::simd::fold(values, challenge);
         values.truncate(values.len() / 2);
     }
 

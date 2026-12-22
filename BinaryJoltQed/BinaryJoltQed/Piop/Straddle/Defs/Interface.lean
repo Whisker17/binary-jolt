@@ -117,8 +117,7 @@ coefficient of the single port. -/
 abbrev ComparisonVector (recordBits : ℕ) := (Fin (recordBits + 1) → F128) × F128
 
 /-- The draws and targets already absorbed when the verifier has finished `count` comparisons.
-The next family cannot change an earlier target.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamReadPorts::draw_comparisons` at `9780f8d31a` -/
+The next family cannot change an earlier target. -/
 structure ComparisonPrefix (config : PortConfig) (count : ℕ) where
   /-- The claims from the cycle router. -/
   router : RouterClaims config

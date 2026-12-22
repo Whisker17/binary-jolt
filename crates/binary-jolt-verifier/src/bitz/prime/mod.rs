@@ -14,6 +14,7 @@ pub use certificate::record_prime_advice;
 #[cfg(not(target_os = "zkvm"))]
 pub(crate) use certificate::recording as recording_prime_advice;
 pub use certificate::with_certified_prime;
+pub(crate) use certificate::MAX_ADVICE_BYTES;
 mod meter;
 pub use meter::strong_test_products;
 #[cfg(any(test, feature = "prover"))]

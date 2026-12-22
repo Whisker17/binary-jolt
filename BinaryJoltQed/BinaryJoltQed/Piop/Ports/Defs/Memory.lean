@@ -117,8 +117,7 @@ def PortRecord.ViewsRam (ram : Ram) (record : PortRecord) (input output : ℕ �
 
 /-- **Committed comparison**: every old word that the record commits is the RAM word at its
 index. `ram` is RAM before the record's cycle. Only straddle records commit old words. For the
-other kinds this holds trivially, and `PortRecord.ViewsRam` states their reads.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamPortComparison` at `9780f8d31a` -/
+other kinds this holds trivially, and `PortRecord.ViewsRam` states their reads. -/
 def PortRecord.ComparesRam (ram : Ram) (record : PortRecord) : Prop :=
   ∀ entry ∈ record.committedOld, entry.2 = ram entry.1
 
@@ -168,8 +167,7 @@ def ViewsHistory (ram : ℕ → Ram) (records : List PortRecord)
   ∀ r : Fin records.length, records[r].HasViews = true →
     records[r].ViewsRam (ram records[r].cycle) (input r) (output r)
 
-/-- Every record's committed old words match RAM as it is before the record's cycle.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamPortComparison` at `9780f8d31a` -/
+/-- Every record's committed old words match RAM as it is before the record's cycle. -/
 def ComparesHistory (ram : ℕ → Ram) (records : List PortRecord) : Prop :=
   ∀ record ∈ records, record.ComparesRam (ram record.cycle)
 

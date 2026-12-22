@@ -97,6 +97,17 @@ impl ProductChunk {
         mut write: impl FnMut(usize, Self),
     ) {
         let p = crate::kernels::products(a, b, c);
+        #[cfg(target_arch = "x86_64")]
+        {
+            if is_x86_feature_detected!("avx512vbmi") {
+                // SAFETY: VBMI includes the AVX-512 byte permute and masked stores.
+                return unsafe { x86::pack_vbmi(&p, write) };
+            }
+            if is_x86_feature_detected!("avx2") {
+                // SAFETY: the CPU supports AVX2.
+                return unsafe { x86::pack_avx2(&p, write) };
+            }
+        }
         for (q, chunk) in p.as_chunks::<QUARTER>().0.iter().enumerate() {
             write(q, Self::pack(chunk));
         }
@@ -137,15 +148,78 @@ impl ProductChunk {
     }
 }
 
+#[cfg(target_arch = "x86_64")]
+mod x86 {
+    use super::{ProductChunk, PACKS, QUARTER, QUARTER_WORDS};
+    use core::arch::x86_64::{
+        _mm256_blend_epi32, _mm256_castsi256_si128, _mm256_loadu_si256,
+        _mm256_permutevar8x32_epi32, _mm256_setr_epi32, _mm256_shuffle_epi8, _mm256_storeu_si256,
+        _mm512_loadu_si512, _mm512_mask_storeu_epi64, _mm512_permutexvar_epi8, _mm_storeu_si128,
+    };
+
+    const _: () = assert!(QUARTER == 8 && QUARTER_WORDS == 6);
+
+    #[inline]
+    #[target_feature(enable = "avx512vbmi")]
+    pub(super) fn pack_vbmi(p: &[u64; PACKS], mut write: impl FnMut(usize, ProductChunk)) {
+        const INDEX: [u8; 64] = {
+            let mut index = [0; 64];
+            let mut i = 0;
+            while i < 48 {
+                index[i] = (i / 6 * 8 + i % 6) as u8;
+                i += 1;
+            }
+            index
+        };
+        for (q, chunk) in p.as_chunks::<QUARTER>().0.iter().enumerate() {
+            let mut out = ProductChunk::ZERO;
+            // SAFETY: each load reads 64 bytes. The mask writes only the six output words.
+            unsafe {
+                let index = _mm512_loadu_si512(INDEX.as_ptr().cast());
+                let words = _mm512_loadu_si512(chunk.as_ptr().cast());
+                _mm512_mask_storeu_epi64(
+                    out.0.as_mut_ptr().cast(),
+                    0x3f,
+                    _mm512_permutexvar_epi8(index, words),
+                );
+            }
+            write(q, out);
+        }
+    }
+
+    #[inline]
+    #[target_feature(enable = "avx2")]
+    pub(super) fn pack_avx2(p: &[u64; PACKS], mut write: impl FnMut(usize, ProductChunk)) {
+        // Each lane holds three packed dwords and one gap after the byte shuffle.
+        const INDEX: [[u8; 16]; 2] = [[0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 0, 0, 0, 0]; 2];
+        let first = _mm256_setr_epi32(0, 1, 2, 4, 5, 6, 0, 0);
+        let last = _mm256_setr_epi32(2, 4, 5, 6, 0, 0, 0, 1);
+        for (q, chunk) in p.as_chunks::<QUARTER>().0.iter().enumerate() {
+            let mut out = ProductChunk::ZERO;
+            // SAFETY: the inputs span two 32-byte vectors. The stores cover 32 + 16 bytes.
+            unsafe {
+                let index = _mm256_loadu_si256(INDEX.as_ptr().cast());
+                let lo = _mm256_loadu_si256(chunk.as_ptr().cast());
+                let hi = _mm256_loadu_si256(chunk.as_ptr().add(4).cast());
+                let head = _mm256_permutevar8x32_epi32(_mm256_shuffle_epi8(lo, index), first);
+                let tail = _mm256_permutevar8x32_epi32(_mm256_shuffle_epi8(hi, index), last);
+                let dst = out.0.as_mut_ptr();
+                _mm256_storeu_si256(dst.cast(), _mm256_blend_epi32::<0xc0>(head, tail));
+                _mm_storeu_si128(dst.add(4).cast(), _mm256_castsi256_si128(tail));
+            }
+            write(q, out);
+        }
+    }
+}
+
 const BUCKETS: usize = 1 << DIGIT_BITS;
 const BATCH: usize = 8;
 
 // Each record starts with the destination bucket followed by word offsets into a quarter.
 // Grouping records by length moves the irregular loop bounds out of the block traversal.
-#[derive(Default)]
 struct Digit {
-    initial: [Vec<u16>; BATCH + 1],
-    extra: Vec<u16>,
+    records: Vec<u16>,
+    ends: [usize; BATCH + 2],
 }
 
 impl Digit {
@@ -165,20 +239,40 @@ impl Digit {
             starts[value] -= 1;
             order[starts[value]] = (p * QUARTER_WORDS) as u16;
         }
-        let mut plan = Self::default();
-        for v in 1..BUCKETS {
+        let buckets = (1..BUCKETS).map(|v| {
             let positions = &order[starts[v]..starts[v + 1]];
-            let n = positions.len();
-            let (extra, head) = positions.split_at(n.saturating_sub(1) / BATCH * BATCH);
-            let initial = &mut plan.initial[head.len()];
-            initial.push(v as u16);
-            initial.extend_from_slice(head);
-            for chunk in extra.as_chunks::<BATCH>().0 {
-                plan.extra.push(v as u16);
-                plan.extra.extend_from_slice(chunk);
+            let split = positions.len().saturating_sub(1) / BATCH * BATCH;
+            let (extra, head) = positions.split_at(split);
+            (v as u16, head, extra.as_chunks::<BATCH>().0)
+        });
+
+        // Runs 0..=BATCH initialize each bucket once. The last run adds the
+        // remaining full batches, after every bucket has been initialized.
+        let mut ends = [0; BATCH + 2];
+        for (_, head, extra) in buckets.clone() {
+            ends[head.len()] += head.len() + 1;
+            ends[BATCH + 1] += extra.len() * (BATCH + 1);
+        }
+        let mut len = 0;
+        for end in &mut ends {
+            let count = *end;
+            *end = len;
+            len += count;
+        }
+        let mut records = vec![0; len];
+        for (bucket, head, extra) in buckets {
+            let mut push = |run: usize, offsets: &[u16]| {
+                let start = ends[run];
+                ends[run] += offsets.len() + 1;
+                records[start] = bucket;
+                records[start + 1..ends[run]].copy_from_slice(offsets);
+            };
+            push(head.len(), head);
+            for chunk in extra {
+                push(BATCH + 1, chunk);
             }
         }
-        plan
+        Self { records, ends }
     }
 
     #[inline(always)]
@@ -188,11 +282,8 @@ impl Digit {
         sums: &mut [ProductChunk; BUCKETS],
     ) {
         const { assert!(WIDTH >= 2 && WIDTH <= BATCH + 1 && (!UPDATE || WIDTH == BATCH + 1)) }
-        let records = if UPDATE {
-            &self.extra
-        } else {
-            &self.initial[WIDTH - 1]
-        };
+        let i = if UPDATE { BATCH + 1 } else { WIDTH - 1 };
+        let records = &self.records[self.ends[i - 1]..self.ends[i]];
         let base = payloads.as_ptr();
         for record in records.as_chunks::<WIDTH>().0 {
             let (dst, offsets) = record.split_first().unwrap();
@@ -210,7 +301,7 @@ impl Digit {
     }
 
     fn fill(&self, payloads: &[ProductChunk; BITS], sums: &mut [ProductChunk; BUCKETS]) {
-        for &v in &self.initial[0] {
+        for &v in &self.records[..self.ends[0]] {
             sums[usize::from(v)] = ProductChunk::ZERO;
         }
         macro_rules! initial {
@@ -281,6 +372,18 @@ mod tests {
         ProductChunk::products(&a, &b, &c, |q, chunk| chunks[q] = chunk);
         for (chunk, values) in chunks.iter().zip(p.as_chunks::<QUARTER>().0) {
             assert_eq!(chunk.0, ProductChunk::pack(values).0);
+        }
+        #[cfg(target_arch = "x86_64")]
+        {
+            let check = |q: usize, chunk: ProductChunk| assert_eq!(chunk.0, chunks[q].0);
+            if is_x86_feature_detected!("avx2") {
+                // SAFETY: the CPU supports AVX2.
+                unsafe { x86::pack_avx2(&p, check) };
+            }
+            if is_x86_feature_detected!("avx512vbmi") {
+                // SAFETY: the CPU supports VBMI.
+                unsafe { x86::pack_vbmi(&p, check) };
+            }
         }
     }
 

@@ -15,7 +15,7 @@ pub fn bind_pair(low: F128, high: F128, challenge: F128) -> F128 {
 
 pub fn fold_adjacent(table: &mut Vec<F128>, challenge: F128) -> Result<(), DenseFoldError> {
     fold_chunks::<1, _>(table, |_, chunk| {
-        F128::fold_adjacent_assign(chunk, challenge);
+        crate::simd::fold(chunk, challenge);
     })
 }
 
@@ -36,6 +36,25 @@ fn accumulate<const AT_ONE: bool>(
     }
 }
 
+#[inline]
+pub(crate) fn chunk_sums<const AT_ONE: bool>(
+    left: &[F128],
+    right: &[F128],
+) -> [F128Accumulator; 3] {
+    let mut sums = [F128Accumulator::default(); 3];
+    #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+    if let Some(values) = crate::simd::pair_sums::<AT_ONE>(left, right) {
+        for (sum, value) in sums.iter_mut().zip(values) {
+            sum.add(value);
+        }
+        return sums;
+    }
+    for (&left, &right) in left.as_chunks::<2>().0.iter().zip(right.as_chunks::<2>().0) {
+        accumulate::<AT_ONE>(&mut sums, left, right);
+    }
+    sums
+}
+
 pub(crate) fn sums<const AT_ONE: bool>(
     left: &[F128],
     right: &[F128],
@@ -43,13 +62,7 @@ pub(crate) fn sums<const AT_ONE: bool>(
 ) -> [F128Accumulator; 3] {
     left.par_chunks(chunk)
         .zip(right.par_chunks(chunk))
-        .map(|(left, right)| {
-            let mut sums = [F128Accumulator::default(); 3];
-            for (&left, &right) in left.as_chunks::<2>().0.iter().zip(right.as_chunks::<2>().0) {
-                accumulate::<AT_ONE>(&mut sums, left, right);
-            }
-            sums
-        })
+        .map(|(left, right)| chunk_sums::<AT_ONE>(left, right))
         .reduce(|| [F128Accumulator::default(); 3], merge)
 }
 
@@ -69,18 +82,9 @@ pub(crate) fn bind_in_place_and_sum(
         .par_chunks_exact_mut(chunk)
         .zip(right.par_chunks_exact_mut(chunk))
         .map(|(left, right)| {
-            let mut sums = [F128Accumulator::default(); 3];
-            F128::fold_adjacent_assign(left, r);
-            F128::fold_adjacent_assign(right, r);
-            for (&a, &b) in left[..chunk / 2]
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .zip(right[..chunk / 2].as_chunks::<2>().0)
-            {
-                accumulate::<false>(&mut sums, a, b);
-            }
-            sums
+            crate::simd::fold(left, r);
+            crate::simd::fold(right, r);
+            chunk_sums::<false>(&left[..chunk / 2], &right[..chunk / 2])
         })
         .reduce(|| [F128Accumulator::default(); 3], merge);
     plan.compact(left)?;

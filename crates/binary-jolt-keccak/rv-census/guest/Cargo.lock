@@ -258,7 +258,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "common"
 version = "0.2.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "allocative",
  "ark-serialize",
@@ -476,7 +476,7 @@ checksum = "92ecc6618181def0457392ccd0ee51198e065e016d1d527a7ac1b6dc7c1f09d2"
 [[package]]
 name = "jolt-algebra"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "cc",
  "jolt-platform",
@@ -491,7 +491,7 @@ dependencies = [
 [[package]]
 name = "jolt-claim-expr"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "jolt-algebra",
  "serde",
@@ -501,7 +501,7 @@ dependencies = [
 [[package]]
 name = "jolt-claims"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "jolt-claim-expr",
  "jolt-field",
@@ -521,7 +521,7 @@ dependencies = [
 [[package]]
 name = "jolt-claims-derive"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -531,7 +531,7 @@ dependencies = [
 [[package]]
 name = "jolt-crypto"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "jolt-field",
  "jolt-poly",
@@ -543,7 +543,7 @@ dependencies = [
 [[package]]
 name = "jolt-field"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "jolt-algebra",
 ]
@@ -551,7 +551,7 @@ dependencies = [
 [[package]]
 name = "jolt-lookup-tables"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "jolt-field",
  "jolt-riscv",
@@ -562,7 +562,7 @@ dependencies = [
 [[package]]
 name = "jolt-openings"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "jolt-crypto",
  "jolt-field",
@@ -577,12 +577,12 @@ dependencies = [
 [[package]]
 name = "jolt-platform"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 
 [[package]]
 name = "jolt-poly"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "jolt-field",
  "jolt-transcript",
@@ -597,7 +597,7 @@ dependencies = [
 [[package]]
 name = "jolt-program"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "ark-serialize",
  "common",
@@ -610,7 +610,7 @@ dependencies = [
 [[package]]
 name = "jolt-protocol-traits"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "derive_more",
  "jolt-claim-expr",
@@ -626,7 +626,7 @@ dependencies = [
 [[package]]
 name = "jolt-r1cs"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "jolt-field",
  "serde",
@@ -636,7 +636,7 @@ dependencies = [
 [[package]]
 name = "jolt-riscv"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "ark-serialize",
  "serde",
@@ -647,7 +647,7 @@ dependencies = [
 [[package]]
 name = "jolt-sumcheck"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "jolt-crypto",
  "jolt-field",
@@ -663,7 +663,7 @@ dependencies = [
 [[package]]
 name = "jolt-transcript"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "getrandom",
  "jolt-field",
@@ -678,7 +678,7 @@ dependencies = [
 [[package]]
 name = "jolt-utils"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "num-traits",
 ]
@@ -686,7 +686,7 @@ dependencies = [
 [[package]]
 name = "jolt-verifier"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "ark-serialize",
  "bincode",
@@ -714,7 +714,7 @@ dependencies = [
 [[package]]
 name = "jolt-verifier-derive"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -724,7 +724,7 @@ dependencies = [
 [[package]]
 name = "jolt-zk"
 version = "0.1.0"
-source = "git+https://github.com/a16z/jolt?branch=extension-points#ccebea2bf8d68f6b33ce63babed78f459d224c0a"
+source = "git+https://github.com/a16z/jolt?branch=extension-points#853ab6046d25580d841d7cd7e934d0b0322ebd94"
 dependencies = [
  "jolt-claim-expr",
  "jolt-claims",

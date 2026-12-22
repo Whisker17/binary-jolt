@@ -163,8 +163,7 @@ def linkCountMember (input : PortInput geometry) : PortMember O geometry family 
 
 /-- **`LinkTable_P`**: $\sum_g \mathrm{eq}(u_P, g) \sum_h F_h(g) \bigl(\alpha_K c_{k_h} +
 \alpha_A (\mathrm{lift}_b(o_h) + \mathrm{lift}_b(8A)) + \alpha_V Q_h\bigr)$, the value term only
-for a pair with a value form, target $z_P$. Its degree is $3$ in each record variable.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/straddle/members.rs::PortFamily::plan_link_table` at `9780f8d31a` -/
+for a pair with a value form, target $z_P$. Its degree is $3$ in each record variable. -/
 def linkTableMember (input : PortInput geometry) : PortMember O geometry family :=
   columnMember (geometry.recordBits family) (fun _ => 3) (fun _ => by decide)
     (Fin family.flagCount ⊕ Unit ⊕ {flag // family.hasValue flag})
@@ -263,8 +262,7 @@ def groupFlagsMember (input : PortInput geometry) (parameters : FamilyParameters
 
 /-- **`PortTable_P`**: $\sum_{\ell, g} \beta \, \mathrm{eq}(\rho, (\ell, g)) \sum_h F_h(g)
 \mathrm{lift}_b(M_\ell(g))$, target $z_{0,P}$: the compared old words. Its degree is $2$ in the
-lane and $3$ in each record variable.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/members.rs::PortFamily::plan_table` at `9780f8d31a` -/
+lane and $3$ in each record variable. -/
 def portTableMember (input : PortInput geometry) : PortMember O geometry family :=
   columnMember (geometry.recordBits family + 1) (fun round => if round = 0 then 2 else 3)
     (by intro round; split <;> omega)

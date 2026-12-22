@@ -339,11 +339,41 @@ impl PointerSegments {
         Ok(SegmentWeights::Columns(weights))
     }
 
+    /// Packed affine chunks and blocks partition the same interval. The
+    /// offset from its start to layout columns is constant across chunks.
+    pub(super) fn packed_start(&self, layout: &PointerLayout) -> Option<usize> {
+        if !layout.is_affine() || self.chunks.len() != layout.chunks().len() {
+            return None;
+        }
+        let start = self.chunks.first()?.start;
+        let mut end = start;
+        for (range, chunk) in self.chunks.iter().zip(layout.chunks()) {
+            if range.start != end || range.len() != chunk.columns.len() {
+                return None;
+            }
+            end = range.end;
+        }
+        if end > layout.aux_columns() {
+            return None;
+        }
+        let mut column = start;
+        for block in &self.blocks {
+            if block.columns.start != column || block.columns.is_empty() {
+                return None;
+            }
+            column = block.columns.end;
+        }
+        (column == end).then_some(start)
+    }
+
     /// One committed range per chunk, of its width, pairwise disjoint, with
     /// each indicator in exactly one block, and every chunk and block a
     /// nonempty range inside the layout's padded auxiliary columns. These
     /// bounds keep the offset translations and per-block weights in range.
     fn covers(&self, layout: &PointerLayout) -> bool {
+        if self.packed_start(layout).is_some() {
+            return true;
+        }
         let inside =
             |range: &Range<usize>| range.start < range.end && range.end <= layout.aux_columns();
         let widths = (self.chunks.iter().map(ExactSizeIterator::len))

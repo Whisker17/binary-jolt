@@ -49,8 +49,7 @@ def recordPoint (draws : List F128) (family : StraddleFamily) :
     Fin (geometry.recordBits family) → F128 :=
   fun index => draws.getD (linkStart geometry family + 3 + index.val) 0
 
-/-- The record side of the link, weighted by the equality polynomial of the draw.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/straddle/members.rs::PortFamily::plan_link_table` at `9780f8d31a` -/
+/-- The record side of the link, weighted by the equality polynomial of the draw. -/
 def linkTarget (slot : Fin 17 → F128) (tables : PortTables geometry) (draws : List F128)
     (family : StraddleFamily) : F128 :=
   let alpha := coefficients geometry draws family

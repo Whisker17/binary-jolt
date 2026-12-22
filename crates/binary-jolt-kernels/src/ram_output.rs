@@ -200,7 +200,7 @@ impl Window {
 
     fn bind(&mut self, challenge: F128) -> Result<(), RoundError> {
         for column in &mut self.cells {
-            F128::fold_adjacent_assign(column, challenge);
+            crate::simd::fold(column, challenge);
             column.truncate(column.len() / 2);
         }
         self.start /= 2;

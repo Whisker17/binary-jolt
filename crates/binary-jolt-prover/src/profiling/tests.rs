@@ -303,6 +303,52 @@ fn overlapping_stages_preserve_disjoint_wall_time() -> Result<(), Box<dyn Error>
     Ok(())
 }
 
+// keep: (b) Non-LIFO exits must preserve each interval without crossings on a Perfetto track.
+#[test]
+fn perfetto_preserves_crossing_entries() -> Result<(), Box<dyn Error>> {
+    let profiler = SpanProfiler::default();
+    let origin = Instant::now();
+    let at = |us| origin + Duration::from_micros(us);
+    {
+        let mut run = profiler.0.lock().map_err(|_| "poisoned profiler")?;
+        for name in ["outer", "first", "second", "child"] {
+            run.spans.push(Lifetime {
+                name,
+                parent_id: (name == "child").then_some(2),
+                ..Lifetime::default()
+            });
+        }
+        let timeline = &mut run.timeline;
+        timeline.enter(0, at(0));
+        timeline.enter(1, at(1));
+        timeline.enter(2, at(2));
+        timeline.enter(3, at(3));
+        timeline.enter(2, at(3));
+        timeline.exit(2, at(4));
+        timeline.exit(3, at(4));
+        timeline.exit(1, at(5));
+        timeline.exit(2, at(7));
+        timeline.finish(at(8));
+    }
+    let profile = profiler.finish(Duration::from_micros(8));
+    let mut bytes = Vec::new();
+    perfetto::write_trace(&mut bytes, &[&profile])?;
+    let trace: Value = serde_json::from_slice(&bytes)?;
+    let events = trace["traceEvents"].as_array().ok_or("missing events")?;
+    let spans: Vec<_> = events.iter().filter(|e| e["ph"] == "X").collect();
+    let expected = [(0, 0, 8), (1, 1, 4), (2, 2, 5), (3, 3, 1), (2, 3, 1)];
+    assert_eq!(spans.len(), expected.len());
+    for (event, (id, start, duration)) in spans.iter().zip(expected) {
+        assert_eq!(event["args"]["span_id"], id);
+        assert_eq!(event["ts"], f64::from(start));
+        assert_eq!(event["dur"], f64::from(duration));
+    }
+    assert_eq!(spans[0]["tid"], spans[1]["tid"]);
+    assert_ne!(spans[1]["tid"], spans[2]["tid"]);
+    assert_eq!(spans[2]["tid"], spans[3]["tid"]);
+    Ok(())
+}
+
 // keep: (a) Perfetto needs one complete event per entry, named threads and live memory counters.
 #[test]
 fn perfetto_trace_events() -> Result<(), Box<dyn Error>> {

@@ -33,12 +33,8 @@ enum IntegerSchedules {
     },
 }
 
-/// The largest trace exponent of an uncertified experimental continuation profile.
 #[cfg(any(test, feature = "test-utils"))]
-const EXPERIMENTAL_TRACE_MAX: u8 = 26;
-
-#[cfg(any(test, feature = "test-utils"))]
-use crate::continuation::CHUNK_LOG_RAM_MAX;
+use crate::{admission::descriptor::rows::TRACE_MAX, continuation::CHUNK_LOG_RAM_MAX};
 
 /// A trusted program view and scheme setup.
 pub struct VerifierPreprocessing<S: BitsCommitmentScheme> {
@@ -356,7 +352,7 @@ impl<S: BitsCommitmentScheme> VerifierPreprocessing<S> {
         #[cfg(any(test, feature = "test-utils"))]
         if let ContinuationPolicy::Experimental { chunk_cap } = policy {
             return row.is_none_or(RegistrationDescriptor::permits_chunk_roles)
-                && (1..=EXPERIMENTAL_TRACE_MAX).contains(&log_T)
+                && (1..=TRACE_MAX).contains(&log_T)
                 && log_K_ram.is_none_or(|ram| (5..=CHUNK_LOG_RAM_MAX).contains(&ram))
                 && (1..=chunk_cap).contains(&n_max);
         }
@@ -421,7 +417,7 @@ mod tests {
 
     // keep: (e) the release policy refuses uncertified continuations, and an experimental policy bounds them
     #[test]
-    fn experimental_profile_is_explicit_and_bounded_at_benchmark_sizes() {
+    fn experimental_profile_is_explicit_and_bounded_by_the_row() {
         let view = |continuation| {
             let policy = DescriptorPolicy {
                 continuation,
@@ -438,7 +434,7 @@ mod tests {
         };
         let release = view(ContinuationPolicy::RequireCertified);
         let experimental = view(ContinuationPolicy::Experimental { chunk_cap: 256 });
-        for log_T in [1, 24, 25, 26] {
+        for log_T in [1, 24, 26, 28] {
             for log_K_ram in [5, 31] {
                 for n_max in [1, 256] {
                     assert!(release.admit_continuation(log_T, log_K_ram, n_max).is_err());
@@ -450,11 +446,11 @@ mod tests {
         }
         for (log_T, log_K_ram, n_max) in [
             (0, 5, 1),
-            (27, 5, 1),
-            (26, 4, 1),
-            (26, 32, 1),
-            (26, 31, 0),
-            (26, 31, 257),
+            (29, 5, 1),
+            (28, 4, 1),
+            (28, 32, 1),
+            (28, 31, 0),
+            (28, 31, 257),
         ] {
             assert!(experimental
                 .admit_continuation(log_T, log_K_ram, n_max)
@@ -562,17 +558,17 @@ mod tests {
             let cap = block.fields().statement_caps.chunk_count_max;
             for (trace, ram, n_max) in [
                 (0, 5, 2),
-                (27, 5, 2),
-                (26, 4, 2),
-                (26, 29, 2),
-                (26, 28, cap + 1),
+                (29, 5, 2),
+                (28, 4, 2),
+                (28, 32, 2),
+                (28, 31, cap + 1),
             ] {
                 assert!(matches!(
                     view.admit_continuation(trace, ram, n_max),
                     Err(BinaryJoltVerifierError::ContinuationUncertified)
                 ));
             }
-            view.admit_continuation(26, 28, 2).unwrap();
+            view.admit_continuation(28, 31, cap).unwrap();
         }
     }
 }

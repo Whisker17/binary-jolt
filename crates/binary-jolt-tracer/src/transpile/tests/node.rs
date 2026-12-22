@@ -470,6 +470,106 @@ fn native_node_replay_matches_interpreter_for_full_node_isa() {
     assert_eq!(output.trace.records, expected.trace.records);
 }
 
+// keep: (c) packet boundaries preserve absolute rows, output writes and the exact halt budget
+#[test]
+fn sharded_replay_spans_multiple_packets() {
+    let mut fixture = Fixture::new();
+    fixture.chunk_loop((CHUNK / 3 + 1) as u32);
+    fixture.words.push(HALT);
+    let program = Arc::new(fixture.program());
+    let mode = DecodeMode::Strict;
+    let prepared = preprocess_with_configuration(
+        program.elf_bytes(),
+        fixture.inputs.memory_config,
+        mode,
+        Configuration::RV64I,
+    )
+    .unwrap();
+    fixture.inputs.memory_config = prepared.memory_config;
+    let code = &prepared.bytecode;
+    let expected = SourceTracerBackend::for_bytecode(code, mode)
+        .trace_keccak(&program, fixture.inputs.clone())
+        .unwrap();
+    let limit = expected.dimensions.trace_length;
+    assert!(limit > CHUNK);
+    let node = NativeNodeProgram::compile_cached(program, code, mode, None).unwrap();
+    let (actual, _, pc) = node
+        .execute_keccak_replay(code, fixture.inputs, None, limit, true)
+        .unwrap();
+    assert_eq!(actual.device, expected.device);
+    assert_eq!(actual.dimensions, expected.dimensions);
+    assert_eq!(pc, expected.trace.rows.last().unwrap().next_pc());
+    compare_rows(&actual.trace.rows, &expected.trace.rows);
+}
+
+// keep: (b) both packet backends require a lowered extension only when it executes
+#[test]
+fn sharded_extension_index_is_checked_on_execution() {
+    use crate::transpile::{base_packets::NodeReplay, NativeBaseProgram};
+
+    let mut fixture = Fixture::new();
+    fixture.address(10, fixture.layout().untrusted_advice_start);
+    fixture
+        .words
+        .extend([immediate(3, 4, 11, 10, 0), branch(0, 11, 0, 8)]);
+    let pc = fixture.pc();
+    let hole = fixture.words.len();
+    fixture.words.push(u32::MAX);
+    fixture.chunk_loop((CHUNK / 3 + 1) as u32);
+    fixture.words.push(HALT);
+    let config = Configuration::RV64I.with(Addon::Zbc);
+    let mode = DecodeMode::DataHoles;
+    let prepared = preprocess_with_configuration(
+        fixture.program().elf_bytes(),
+        fixture.inputs.memory_config,
+        mode,
+        config,
+    )
+    .unwrap();
+    let code = &prepared.bytecode;
+    assert_eq!(code.index_of_pc(pc), None);
+    fixture.inputs.memory_config = prepared.memory_config;
+    fixture.words[hole] = register(0x33, 1, 5, 12, 10, 11); // clmul
+    let program = BinaryJoltProgram::from_elf_bytes_with_profile(
+        build_elf64(&fixture.words, &[], StrtabOrder::GnuLd),
+        config.source_profile(),
+    );
+    let native = NativeBaseProgram::compile(&program, mode, code, None).unwrap();
+    let replay = NodeReplay::prepare(&program, code, mode, None).unwrap();
+    let limit = 2 * CHUNK;
+    let mut inputs = fixture.inputs;
+    inputs.untrusted_advice[0] = 0;
+    let mut capture = native
+        .start_capture(&program, inputs.clone(), limit)
+        .unwrap();
+    let mut count = 0;
+    replay
+        .capture(&program, code, inputs.clone(), limit, |packet| {
+            let expected = capture.next_packet(CHUNK)?.unwrap();
+            assert_eq!(packet.start(), expected.start());
+            assert_eq!(packet.end(), expected.end());
+            assert_eq!(packet.old_words(), expected.old_words());
+            assert_eq!(packet.second_words(), expected.second_words());
+            assert_eq!(packet.reached_guest_end(), expected.reached_guest_end());
+            count += 1;
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(count, 2);
+    inputs.untrusted_advice[0] = 1;
+    for result in [
+        native.capture(&program, inputs.clone(), CHUNK, limit, |_| Ok(())),
+        replay.capture(&program, code, inputs, limit, |_| Ok(())),
+    ] {
+        assert!(matches!(
+            result,
+            Err(TranspileError::TraceLog(
+                "invalid native base extension capture"
+            ))
+        ));
+    }
+}
+
 // keep: (c) a disk hit must read fresh advice and a damaged artifact must be rebuilt.
 #[test]
 fn sharded_node_disk_cache_reloads_code_with_fresh_advice() {

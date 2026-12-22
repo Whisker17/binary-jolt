@@ -13,12 +13,12 @@ use core::arch::x86_64::{
     _mm256_unpackhi_epi32, _mm256_unpackhi_epi8, _mm256_unpacklo_epi16, _mm256_unpacklo_epi32,
     _mm256_unpacklo_epi8,
 };
-#[cfg(target_feature = "avx512f")]
+#[cfg(target_feature = "avx512bw")]
 use core::arch::x86_64::{
     __m512i, _mm512_gf2p8affine_epi64_epi8, _mm512_gf2p8mul_epi8, _mm512_loadu_si512,
     _mm512_set1_epi64, _mm512_storeu_si512, _mm512_xor_si512,
 };
-#[cfg(not(target_feature = "avx512f"))]
+#[cfg(not(target_feature = "avx512bw"))]
 use core::arch::x86_64::{
     _mm256_gf2p8affine_epi64_epi8, _mm256_gf2p8mul_epi8, _mm256_set1_epi64x, _mm256_storeu_si256,
     _mm256_xor_si256,
@@ -32,7 +32,7 @@ use crate::rmfe::{EMBED_BITS, RMFE};
 use crate::witness::BLOCK_WORDS;
 
 cfg_select! {
-    target_feature = "avx512f" => { type V = __m512i; }
+    target_feature = "avx512bw" => { type V = __m512i; }
     _ => { type V = __m256i; }
 }
 /// Quadwords of a [`V`].
@@ -52,10 +52,10 @@ const WORDS: usize = POINTS / 8;
 /// `$zmm` with AVX-512, else `$ymm`.
 macro_rules! width {
     ($zmm:expr, $ymm:expr $(,)?) => {
-        // SAFETY: the module's cfg enables AVX2 and GFNI, and the AVX-512 arm's AVX-512F.
+        // SAFETY: the module's cfg enables AVX2 and GFNI, and the AVX-512 arm's AVX-512BW.
         unsafe {
             cfg_select! {
-                target_feature = "avx512f" => { $zmm }
+                target_feature = "avx512bw" => { $zmm }
                 _ => { $ymm }
             }
         }
@@ -457,7 +457,7 @@ impl<'a> SkipBlock<'a> {
             values[4][q] = e[0];
             values[5][q] = mul(e[1], w[4]);
         }
-        if cfg!(target_feature = "avx512f") {
+        if cfg!(target_feature = "avx512bw") {
             extend8(values, |i, [e2, a, e4, b, e0, c]| {
                 let acc = &mut acc[m][mixed_slot(half, i)];
                 *acc = xor(xor(*acc, mul(e2, a)), xor(mul(e4, b), mul(e0, c)));

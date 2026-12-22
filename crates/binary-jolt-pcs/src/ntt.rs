@@ -25,19 +25,17 @@ use std::any::TypeId;
 use std::ops::Range;
 
 mod fused;
+mod repeated;
 mod tree;
 pub(crate) use fused::FUSED_LAYERS;
 
-// Total scratch for packed input and its coset copy on each worker.
-pub(crate) const PACKED_TILE_BYTES: usize = if cfg!(all(
+const APPLE_ARM64: bool = cfg!(all(
     feature = "arch",
     target_arch = "aarch64",
     target_vendor = "apple"
-)) {
-    128 << 10
-} else {
-    64 << 10
-};
+));
+// Wider tiles amortize strided row reads in the large shared L2 on Apple silicon.
+pub(crate) const STRIDED_TILE_BYTES: usize = if APPLE_ARM64 { 512 << 10 } else { 64 << 10 };
 #[cfg(test)]
 use fused::{FusedPart, FusedShape, FusedSpan, FUSED_PIECES_PER_THREAD};
 

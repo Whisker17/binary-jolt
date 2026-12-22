@@ -148,8 +148,7 @@ independently and uniformly. -/
 /-- The comparison phases of the families `shapes`, then the `RegisterRead` phase. In each
 comparison phase the verifier draws $\rho_{0,P}$ and the $\beta_\pi$ as one challenge and the
 prover answers with the target $z_{0,P}$, which the transcript absorbs before the next draw. The
-`RegisterRead` phase draws $\gamma$.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamReadPorts::draw_comparisons` at `9780f8d31a` -/
+`RegisterRead` phase draws $\gamma$. -/
 def comparisonPhasesProtocolSpec : List ComparisonShape → OracleProtocolSpec
   | [] => OracleProtocolSpec.challenge (Fin 3 → F128) OracleProtocolSpec.done
   | shape :: rest => OracleProtocolSpec.challenge (ComparisonDraw shape) <|

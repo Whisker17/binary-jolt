@@ -25,12 +25,11 @@ use tracing::field::Empty;
 
 use super::super::{
     base_packets::release::{BaseKey, NodeArtifact},
+    base_packets::NodeReplay,
     gf128, NativeBasePacket, NativeBaseProgram, TranspileError,
 };
 use crate::{
-    source_trace::{
-        CallRecords, KeccakTrace, MemoryAccess, SourceProgram, SourceTracerBackend, CHUNK,
-    },
+    source_trace::{CallRecords, KeccakTrace, MemoryAccess, SourceProgram, CHUNK},
     BinaryJoltProgram,
 };
 
@@ -68,7 +67,7 @@ impl ShardedKey {
             return Err(TranspileError::Identity);
         }
         Ok(Self {
-            base: BaseKey::new(program, decode, bytecode),
+            base: BaseKey::for_binary_program(program, decode, bytecode),
             protected: protected_digest(protected_words),
         })
     }
@@ -149,9 +148,22 @@ impl OwnedBaseProgram {
 pub(super) struct ShardedNodeKernel {
     key: ShardedKey,
     decode: DecodeMode,
-    owned: OwnedBaseProgram,
-    source: Arc<SourceProgram>,
+    capture: Capture,
     m_opcodes: Vec<Option<MOpcode>>,
+}
+
+enum Capture {
+    Native(Box<OwnedBaseProgram>),
+    Replay(NodeReplay),
+}
+
+impl Capture {
+    fn source(&self) -> &SourceProgram {
+        match self {
+            Self::Native(owned) => owned.base.source(),
+            Self::Replay(replay) => &replay.source,
+        }
+    }
 }
 
 struct ExpandedPacket {
@@ -206,7 +218,6 @@ fn build_sharded_kernel(
     .entered();
     let artifact = env::var_os("BINARY_JOLT_NODE_CACHE_DIR")
         .and_then(|root| NodeArtifact::in_dir(Path::new(&root), key.base, key.protected));
-    let enabled = artifact.is_some();
     let pool = COMPILE_POOL
         .as_ref()
         .map_err(|error| TranspileError::Compile(error.clone()))?;
@@ -216,51 +227,52 @@ fn build_sharded_kernel(
     let compile_program = Arc::clone(program);
     let compile_bytecode = Box::new(bytecode.clone());
     pool.spawn(move || {
-        let result = OwnedBaseProgram::compile_owned(
-            &compile_program,
-            decode,
-            compile_bytecode,
-            protected_words,
-            artifact.as_ref(),
-        );
+        let result = match artifact {
+            Some(artifact) => OwnedBaseProgram::compile_owned(
+                &compile_program,
+                decode,
+                compile_bytecode,
+                protected_words,
+                Some(&artifact),
+            )
+            .map(Box::new)
+            .map(Capture::Native),
+            None => {
+                NodeReplay::prepare(&compile_program, &compile_bytecode, decode, protected_words)
+                    .map(Capture::Replay)
+            }
+        };
         let _ = tx.send(result);
     });
-    let owned = rx.recv().map_err(|_| TranspileError::Producer)??;
-    let compile = owned.base.timings().compile;
-    let status = if !enabled {
-        "disabled"
-    } else if compile.is_zero() {
-        "hit"
-    } else {
-        "miss"
+    let capture = rx.recv().map_err(|_| TranspileError::Producer)??;
+    let (status, compile_ms) = match &capture {
+        Capture::Native(owned) => {
+            let compile = owned.base.timings().compile;
+            (
+                if compile.is_zero() { "hit" } else { "miss" },
+                compile.as_secs_f64() * 1_000.0,
+            )
+        }
+        Capture::Replay(_) => ("disabled", 0.0),
     };
     let _ = span.record("disk_cache", status);
-    let _ = span.record("compile_ms", compile.as_secs_f64() * 1_000.0);
-    let (instructions, _, _, _) =
-        crate::decode_with_mode(program.elf_bytes(), &program.profile(), decode)
-            .map_err(|error| SourceExecutionError::Trace(TraceError::Program(error)))?;
-    let backend = SourceTracerBackend::for_bytecode(bytecode, decode);
-    let table = backend.native_table(&instructions)?;
-    let m_opcodes = instructions
+    let _ = span.record("compile_ms", compile_ms);
+    let m_opcodes = capture
+        .source()
+        .instructions
         .iter()
         .map(|instruction| {
             bytecode
-                .index_of_pc(instruction.address())
+                .index_of_pc(instruction.instruction.address())
                 .and_then(|index| bytecode.rows().get(index))
                 .and_then(|row| row.mode)
                 .and_then(MOpcode::from_mode)
         })
         .collect();
-    let decoded = instructions
-        .into_iter()
-        .map(|instruction| table.decode(instruction, false))
-        .collect();
-    let source = Arc::new(SourceProgram::from_decoded(decoded, table));
     Ok(ShardedNodeKernel {
         key,
         decode,
-        owned,
-        source,
+        capture,
         m_opcodes,
     })
 }
@@ -304,21 +316,29 @@ impl ShardedNodeKernel {
         let (tx, rx) = mpsc::channel();
         let mut packet_count = 0_usize;
         let output = rayon::scope(|scope| {
-            self.owned
-                .base
-                .capture(program, inputs, CHUNK, max_source_rows, |packet| {
-                    let ordinal = packet_count;
-                    packet_count += 1;
-                    final_pc = packet.end().pc;
-                    let tx = tx.clone();
-                    let source = &self.source;
-                    let m_opcodes = &self.m_opcodes;
-                    scope.spawn(move |_| {
-                        let result = expand_base_packet(source, m_opcodes, packet, capture_witness);
-                        let _ = tx.send((ordinal, result));
-                    });
-                    Ok(())
-                })
+            let source = self.capture.source();
+            let emit = |packet: NativeBasePacket| {
+                let ordinal = packet_count;
+                packet_count += 1;
+                final_pc = packet.end().pc;
+                let tx = tx.clone();
+                let m_opcodes = &self.m_opcodes;
+                scope.spawn(move |_| {
+                    let result = expand_base_packet(source, m_opcodes, packet, capture_witness);
+                    let _ = tx.send((ordinal, result));
+                });
+                Ok(())
+            };
+            match &self.capture {
+                Capture::Native(owned) => {
+                    owned
+                        .base
+                        .capture(program, inputs, CHUNK, max_source_rows, emit)
+                }
+                Capture::Replay(replay) => {
+                    replay.capture(program, bytecode, inputs, max_source_rows, emit)
+                }
+            }
         })?;
         drop(tx);
 

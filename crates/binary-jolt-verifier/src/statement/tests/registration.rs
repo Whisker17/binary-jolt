@@ -662,7 +662,7 @@ fn descriptor_header_admission_precedes_native_layout_and_retired_m_placement() 
             })
         ));
         assert_rejected(log_T, 0, &[1], DomainError::Dimension("RAM"));
-        let log_T = TraceExponent::literal::<21>();
+        let log_T = TraceExponent::literal::<29>();
         assert_rejected(log_T, log_ram, &[1], DomainError::Dimension("trace"));
     };
 }

@@ -78,6 +78,35 @@ execution must take 2 to 256 chunks, and the memory layout must include an untru
   `cargo fmt --all --check`, `taplo fmt --check`, `typos` and the style invariants before each
   push.
 
+## Reproduce the CPU fixtures
+
+From the repository root, use Python 3.11 or newer with `lzma`, `rsync`, Cargo and
+`cargo-nextest`. Start with the [development setup](#development-setup) above.
+
+```sh
+python3 -B scripts/binary_jolt_regen.py --check cpu
+```
+
+The check regenerates all 20 CPU artifacts in scratch space and compares their SHA-256
+digests with the [epoch manifest](scripts/binary-jolt-epoch-artifacts.json). A successful
+run prints `cpu: reproduced 20 artifacts`. To update fixtures intentionally, run
+`python3 -B scripts/binary_jolt_regen.py --write cpu`, inspect `git diff` for output and
+manifest changes, then rerun the check.
+
+The [bundled inputs](scripts/fixtures/shape-inputs/) contain the plan for Ethereum block
+26437503 and the compressed RISC-V guest from
+[Jeth](https://github.com/a16z/jeth/tree/a316c311e13080f49a4a379cd9cd19e69d19b93f).
+The generator verifies both inputs against the manifest and uses them to derive
+`block-key.bin`. The [Jeth build](scripts/build-jeth-guest.sh) depends on the absolute
+checkout path, so the fixture preserves the exact ELF pinned in the
+[block lock](scripts/jeth-guest/block.lock.json).
+
+To use your own copy, pass `--inputs-dir DIR` or set `REGEN_INPUTS=DIR`. The directory
+must contain `shape-inputs/block-26437503-plan.json` and the uncompressed
+`shape-inputs/jeth-guest-c040eb49.elf`. A local `shape-inputs/` at the repository root
+also takes precedence over the bundled files. If validation fails, check your overrides
+before changing any pins.
+
 ## Checks before a pull request
 
 `just` lists the recipes for the commands below.

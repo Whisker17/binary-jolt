@@ -297,9 +297,7 @@ impl<'a, S: CycleSource> Histograms<'a, S> {
                             * BucketPlacement::from_bytes(sl.bytes(h)).word_entries();
                         let offset = words_len + digit_off;
                         let hist_dst = &mut hist[hist_base..hist_base + bound];
-                        for (dst, &src) in hist_dst.iter_mut().zip(&slot[offset..offset + bound]) {
-                            *dst += src;
-                        }
+                        crate::simd::xor_assign(hist_dst, &slot[offset..offset + bound]);
                     }
                 }
                 HistogramPlan::Flag { shape } => {
@@ -460,87 +458,99 @@ impl<S: CycleSource> CyclePass<'_, S> {
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "per-cycle inner update over validated flat descriptors and bulk digits"
+        reason = "one tile of cycle weights, gathered words and decoded digits"
     )]
     #[inline(always)]
-    fn push_cycle_bulk<const REPEAT: bool>(
+    fn push_tile_bulk<const REPEAT: bool>(
         source: &S,
         arena_layout: &ArenaLayout,
         fast_shapes: &[FastShape],
         reads: &[Vec<WordRead>],
         histograms: &Histograms<'_, S>,
         tile_words: &[[u64; DIGIT_TILE_CYCLES]; GATHERED_WORDS],
-        offset: usize,
-        cycle: usize,
-        e: F128,
-        row_digits: &[u16],
+        start: usize,
+        digits: &[u16],
+        columns: usize,
+        masses: &[F128],
         weights: &[F128],
         arena: &mut CycleArena,
     ) {
         let hist_origin = arena_layout.layout_entries;
+        // Visit one shape at a time so its selector and bucket layout stay
+        // fixed across the tile. A zero-column shape still visits every mass.
         for (index, (fs, reads)) in fast_shapes.iter().zip(reads).enumerate() {
-            if let Some(h) = fs.selector(row_digits) {
-                let flat = fs.slot_base + h;
-                let sm = arena_layout.slot_meta[flat];
-                let slot = arena.slot_mut(flat, sm.slot_len);
-                let storage = &mut slot[..sm.words_len];
-                if REPEAT {
-                    buckets::bucket_repeated(
-                        source,
-                        reads,
-                        tile_words,
-                        offset,
-                        cycle,
-                        storage,
-                        weights,
-                        e,
-                        sm.is_bytes,
-                    );
-                } else if let Some(gwords) = &fs.gathered_words {
-                    if sm.is_bytes {
-                        bucket_gathered_words::<true>(gwords, tile_words, offset, storage, e);
+            for (offset, &e) in masses.iter().enumerate() {
+                let cycle = start + offset;
+                let row_digits = &digits[offset * columns..(offset + 1) * columns];
+                if let Some(h) = fs.selector(row_digits) {
+                    let flat = fs.slot_base + h;
+                    let sm = arena_layout.slot_meta[flat];
+                    let slot = arena.slot_mut(flat, sm.slot_len);
+                    let storage = &mut slot[..sm.words_len];
+                    if REPEAT {
+                        buckets::bucket_repeated(
+                            source,
+                            reads,
+                            tile_words,
+                            offset,
+                            cycle,
+                            storage,
+                            weights,
+                            e,
+                            sm.is_bytes,
+                        );
+                    } else if let Some(gwords) = &fs.gathered_words {
+                        if sm.is_bytes {
+                            bucket_gathered_words::<true>(gwords, tile_words, offset, storage, e);
+                        } else {
+                            bucket_gathered_words::<false>(gwords, tile_words, offset, storage, e);
+                        }
+                    } else if sm.is_bytes {
+                        bucket_words::<true, S>(
+                            source, reads, tile_words, offset, cycle, storage, e,
+                        );
                     } else {
-                        bucket_gathered_words::<false>(gwords, tile_words, offset, storage, e);
+                        bucket_words::<false, S>(
+                            source, reads, tile_words, offset, cycle, storage, e,
+                        );
                     }
-                } else if sm.is_bytes {
-                    bucket_words::<true, S>(source, reads, tile_words, offset, cycle, storage, e);
+                    if fs.has_meta {
+                        let meta = &mut slot[sm.words_len..];
+                        for &(column, base, max_idx, skip) in &fs.digits {
+                            let d = row_digits[column];
+                            if d > skip {
+                                meta[base + (usize::from(d) - 1).min(max_idx)] += e;
+                            }
+                        }
+                        for &(cols, len, base) in &fs.flags {
+                            let mut value = 0_usize;
+                            for (bit, &column) in cols[..len].iter().enumerate() {
+                                value |= usize::from(row_digits[column] != 0) << bit;
+                            }
+                            if value != 0 {
+                                meta[base + value] += e;
+                            }
+                        }
+                    }
+                    if fs.has_total {
+                        slot[sm.slot_len - 1] += e;
+                    }
                 } else {
-                    bucket_words::<false, S>(source, reads, tile_words, offset, cycle, storage, e);
-                }
-                if fs.has_meta {
-                    let meta = &mut slot[sm.words_len..];
-                    for &(column, base, max_idx, skip) in &fs.digits {
+                    for &(column, base) in &histograms.fallbacks[index] {
                         let d = row_digits[column];
-                        if d > skip {
-                            meta[base + (usize::from(d) - 1).min(max_idx)] += e;
+                        if d != 0 {
+                            arena.hist[base - hist_origin + usize::from(d) - 1] += e;
                         }
-                    }
-                    for &(cols, len, base) in &fs.flags {
-                        let mut value = 0_usize;
-                        for (bit, &column) in cols[..len].iter().enumerate() {
-                            value |= usize::from(row_digits[column] != 0) << bit;
-                        }
-                        if value != 0 {
-                            meta[base + value] += e;
-                        }
-                    }
-                }
-                if fs.has_total {
-                    slot[sm.slot_len - 1] += e;
-                }
-            } else {
-                for &(column, base) in &histograms.fallbacks[index] {
-                    let d = row_digits[column];
-                    if d != 0 {
-                        arena.hist[base - hist_origin + usize::from(d) - 1] += e;
                     }
                 }
             }
         }
         for &(column, base) in &histograms.direct {
-            let d = row_digits[column];
-            if d != 0 {
-                arena.hist[base - hist_origin + usize::from(d) - 1] += e;
+            for (offset, &e) in masses.iter().enumerate() {
+                let d = digits[offset * columns + column];
+                if d != 0 {
+                    arena.hist[base - hist_origin + usize::from(d) - 1] += e;
+                }
             }
         }
     }
@@ -644,76 +654,54 @@ impl<S: CycleSource> CyclePass<'_, S> {
                                     &mut digits[..lows.len() * columns],
                                 );
                             }
-                            // A repeated digit tile shares selectors, metadata and marginals.
-                            // Trace words and fetch indices may still vary independently.
-                            if BULK_DIGITS
-                                && lows.len() == DIGIT_TILE_CYCLES
-                                && digits[PERIOD * columns..]
-                                    == digits[..(DIGIT_TILE_CYCLES - PERIOD) * columns]
-                            {
-                                let mut weights = [ZERO; DIGIT_TILE_CYCLES];
-                                let mut mass = [ZERO; PERIOD];
-                                for (i, (&lo, w)) in lows.iter().zip(&mut weights).enumerate() {
-                                    *w = hi * lo;
-                                    mass[i % PERIOD] += *w;
-                                    if FUSE_ROWS {
-                                        arena.rows[source.bytecode_index(tile_start + i)] += *w;
-                                    }
+                            let mut weights = [ZERO; DIGIT_TILE_CYCLES];
+                            crate::simd::scale(&mut weights, lows, hi);
+                            let live = &weights[..lows.len()];
+                            if FUSE_ROWS {
+                                for (i, &w) in live.iter().enumerate() {
+                                    arena.rows[source.bytecode_index(tile_start + i)] += w;
                                 }
-                                for (offset, e) in mass.into_iter().enumerate() {
-                                    Self::push_cycle_bulk::<true>(
-                                        source,
-                                        arena_layout,
-                                        &fast_shapes,
-                                        &reads,
-                                        histograms,
-                                        &tile_words,
-                                        offset,
-                                        tile_start + offset,
-                                        e,
-                                        &digits[offset * columns..(offset + 1) * columns],
-                                        &weights,
-                                        &mut arena,
-                                    );
-                                }
-                                continue;
                             }
-                            for (offset, &lo) in lows.iter().enumerate() {
-                                let cycle = tile_start + offset;
-                                let e = hi * lo;
-                                if FUSE_ROWS {
-                                    arena.rows[source.bytecode_index(cycle)] += e;
-                                }
-                                if BULK_DIGITS && !COMPACT {
-                                    let row_digits =
-                                        &digits[offset * columns..(offset + 1) * columns];
-                                    Self::push_cycle_bulk::<false>(
+                            if BULK_DIGITS {
+                                // Repeated digits share selectors and metadata, but
+                                // trace words and fetch indices can still differ.
+                                if live.len() == DIGIT_TILE_CYCLES
+                                    && digits[PERIOD * columns..]
+                                        == digits[..(DIGIT_TILE_CYCLES - PERIOD) * columns]
+                                {
+                                    Self::push_tile_bulk::<true>(
                                         source,
                                         arena_layout,
                                         &fast_shapes,
                                         &reads,
                                         histograms,
                                         &tile_words,
-                                        offset,
-                                        cycle,
-                                        e,
-                                        row_digits,
-                                        &[],
+                                        tile_start,
+                                        digits,
+                                        columns,
+                                        &buckets::period_weights(&weights),
+                                        live,
                                         &mut arena,
                                     );
                                 } else {
-                                    let row_digits = if BULK_DIGITS {
-                                        &digits[offset * columns..(offset + 1) * columns]
-                                    } else {
-                                        &[]
-                                    };
-                                    let digit = |column: usize| {
-                                        if BULK_DIGITS {
-                                            row_digits.get(column)?.checked_sub(1).map(usize::from)
-                                        } else {
-                                            source.digit(column, cycle)
-                                        }
-                                    };
+                                    Self::push_tile_bulk::<false>(
+                                        source,
+                                        arena_layout,
+                                        &fast_shapes,
+                                        &reads,
+                                        histograms,
+                                        &tile_words,
+                                        tile_start,
+                                        digits,
+                                        columns,
+                                        live,
+                                        live,
+                                        &mut arena,
+                                    );
+                                }
+                            } else {
+                                for (offset, &e) in live.iter().enumerate() {
+                                    let cycle = tile_start + offset;
                                     Self::push_cycle::<COMPACT>(
                                         source,
                                         layout,
@@ -725,7 +713,7 @@ impl<S: CycleSource> CyclePass<'_, S> {
                                         offset,
                                         cycle,
                                         e,
-                                        digit,
+                                        |column| source.digit(column, cycle),
                                         &mut arena,
                                     );
                                 }

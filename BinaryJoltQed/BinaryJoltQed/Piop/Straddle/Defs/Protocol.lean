@@ -73,8 +73,7 @@ def straddleLink (logT : ℕ) (family : Family) (α : LinkCoefficients) :
     output (r, wire), oracles tables
 
 /-- The verifier draws one family's comparison vector. The honest prover computes the target
-from the committed old words. The verifier retains the reported target for the record check.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamReadPorts::draw_comparisons` at `9780f8d31a` -/
+from the committed old words. The verifier retains the reported target for the record check. -/
 def comparison (config : PortConfig) (port : config.Port) :
     Choreo.OracleScript (ComparisonPrefix config port.val) config.Oracle
       (ComparisonPrefix config (port.val + 1)) config.Oracle

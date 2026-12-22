@@ -44,11 +44,11 @@ private theorem opcodeBounds (op : MOpcode) :
 
 /-- Both comparison and decoder stages use only class capacities and opcode widths.
 `crates/binary-jolt-verifier/src/bitz/plan/late.rs::SparseDims::of` -/
-private theorem sparseBounds (layout : MLayout) (small : ∀ op, layout.counts op ≤ 2 ^ 26) :
+private theorem sparseBounds (layout : MLayout) (small : ∀ op, layout.counts op ≤ 2 ^ 27) :
     (sparseCost layout).1 ≤ 300 ∧ (sparseCost layout).2 ≤ 50 := by
   have logs (p : MOpcode → Bool) :
       (((layoutClasses layout).filter p).map fun op => Nat.clog 2 (layout.counts op)).foldr
-        max 0 ≤ 26 :=
+        max 0 ≤ 27 :=
     maxLimit _ _ fun op _ => Nat.clog_le_of_le_pow (small op)
   have cmp := logs fun op => op.integerClass.comparison.isSome
   have dec := logs fun op => decide (op.shape = .rem)
@@ -57,16 +57,16 @@ private theorem sparseBounds (layout : MLayout) (small : ∀ op, layout.counts o
   simp only [sparseCost]
   split_ifs <;> dsimp only <;> omega
 
-/-- A count up to the trace limit uses at most 27 dyadic tiles per opcode. -/
-private theorem tileLimit (counts : Fin mClassCount → ℕ) (total : ∑ i, counts i ≤ 2 ^ 26) :
-    (mTiles counts).length ≤ 351 := by
+/-- A count up to the joint M limit uses at most 28 dyadic tiles per opcode. -/
+private theorem tileLimit (counts : Fin mClassCount → ℕ) (total : ∑ i, counts i ≤ 2 ^ 27) :
+    (mTiles counts).length ≤ 364 := by
   rw [mTiles, List.length_map, List.length_zipIdx, List.length_mergeSort, List.length_flatMap]
-  refine le_trans (sumLimit _ _ (k := 27) ?_) (by decide)
+  refine le_trans (sumLimit _ _ (k := 28) ?_) (by decide)
   intro op _
   rw [List.length_map, dyadicSpans, List.length_reverse]
   refine (List.length_filter_le ..).trans ?_
   rw [List.length_range, Nat.size_le]
-  have le : counts op.index ≤ 2 ^ 26 :=
+  have le : counts op.index ≤ 2 ^ 27 :=
     (Finset.single_le_sum (f := counts) (fun _ _ => Nat.zero_le _) (Finset.mem_univ _)).trans total
   omega
 
@@ -93,7 +93,7 @@ sum of their tile charges.
 `crates/binary-jolt-verifier/src/bitz/plan/frontend.rs::shared_multiplications`,
 `crates/binary-jolt-arith/src/family/capacity/entries.rs::RecordEntry::new` -/
 private theorem productLimit (counts : Fin mClassCount → ℕ) (blocks : List Block)
-    (slots width : ℕ) (hs : slots ≤ 26) (hw : width ≤ 9) (len : blocks.length ≤ 13)
+    (slots width : ℕ) (hs : slots ≤ 27) (hw : width ≤ 9) (len : blocks.length ≤ 13)
     (wire : ∀ op : MOpcode, counts op.index < 2 ^ 32) :
     frontProducts ⟨fun op => counts op.index, blocks, slots, slots + width,
       .shared width (mTiles counts), []⟩ ≤ 4000 := by
@@ -114,7 +114,7 @@ private theorem productLimit (counts : Fin mClassCount → ℕ) (blocks : List B
   omega
 
 /-- The shared route has a feasible price even when the primary route fails. -/
-private theorem sharedPlan (counts : Fin mClassCount → ℕ) (total : ∑ i, counts i ≤ 2 ^ 26)
+private theorem sharedPlan (counts : Fin mClassCount → ℕ) (total : ∑ i, counts i ≤ 2 ^ 27)
     (live : List Block) (blocks : live = liveBlocks (fun op => counts op.index))
     (present : live.isEmpty = false) :
     let width := Nat.clog 2 ((live.map fun b => b.opcode.integerClass.logicalBits).foldr max 0)
@@ -124,7 +124,7 @@ private theorem sharedPlan (counts : Fin mClassCount → ℕ) (total : ∑ i, co
       ⟨fun op => counts op.index, live, slots, slots + width, .shared width (mTiles counts), []⟩ =
         some plan := by
   intro width slots
-  have hs : slots ≤ 26 := Nat.clog_le_of_le_pow (by rw [blocks, liveTotal]; exact total)
+  have hs : slots ≤ 27 := Nat.clog_le_of_le_pow (by rw [blocks, liveTotal]; exact total)
   have hw : width ≤ 9 := Nat.clog_le_of_le_pow
     (maxLimit _ _ fun b _ => (opcodeBounds b.opcode).2.1)
   have low : 7 ≤ width := by
@@ -135,11 +135,11 @@ private theorem sharedPlan (counts : Fin mClassCount → ℕ) (total : ∑ i, co
   have len : live.length ≤ 13 := by
     rw [blocks, liveBlocks, List.length_map]
     exact (List.length_filter_le ..).trans (by decide)
-  have small (op : MOpcode) : counts op.index ≤ 2 ^ 26 :=
+  have small (op : MOpcode) : counts op.index ≤ 2 ^ 27 :=
     (Finset.single_le_sum (f := counts) (fun _ _ => Nat.zero_le _)
       (Finset.mem_univ _)).trans total
   refine ⟨by omega, scheduleExists ?_ _⟩
-  refine ⟨show 7 ≤ slots + width ∧ slots + width ≤ 35 by omega, hs,
+  refine ⟨show 7 ≤ slots + width ∧ slots + width ≤ 36 by omega, hs,
     maxLimit live _ (fun b _ => (opcodeBounds b.opcode).2.2.1), ?_,
     productLimit counts live slots width hs hw len (fun op => (small op).trans_lt (by decide)),
     sparseBounds _ small⟩
@@ -189,9 +189,9 @@ private theorem primaryArea (counts : MOpcode → ℕ) (mask : ℕ) :
   rw [List.map_map]
   apply packed
 
-/-- Zero capacities need no plan, and every other reservation within the canonical trace has a
+/-- Zero capacities need no plan, and every other reservation within the joint M budget has a
 selected plan. -/
-theorem planAccepted (counts : Fin mClassCount → ℕ) (total : ∑ i, counts i ≤ 2 ^ 26) :
+theorem planAccepted (counts : Fin mClassCount → ℕ) (total : ∑ i, counts i ≤ 2 ^ 27) :
     bitzPlanAdmitted counts (selectedPlan counts) = true := by
   cases selected : selectedPlan counts with
   | some plan => exact decide_eq_true selected

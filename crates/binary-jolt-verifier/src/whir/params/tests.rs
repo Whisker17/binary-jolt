@@ -65,8 +65,8 @@ fn exact_rows(
 // keep: (d) Configured static openings match the Johnson commitment geometry
 #[test]
 fn every_configuration_opens_on_the_johnson_static_rows() {
-    for configuration in Configuration::ALL {
-        for b in 1..=24 {
+    for configuration in (0..64).map(|mask| Configuration::from_mask(mask).unwrap()) {
+        for b in 1..=28 {
             for m in 2..=26 {
                 assert_eq!(
                     StaticGeometry::configured(configuration, b, m),
@@ -76,15 +76,15 @@ fn every_configuration_opens_on_the_johnson_static_rows() {
             }
         }
         assert_eq!(
-            StaticGeometry::configured(configuration, 25, 2),
+            StaticGeometry::configured(configuration, 29, 2),
             Err(KeyError::BytecodeDimension)
         );
-        for b_s in 2..=25 {
+        for b_s in 2..=29 {
             let geometry = StaticGeometry::configured(configuration, b_s - 1, 2).unwrap();
             assert_eq!(geometry.log_rows(), b_s);
             assert_eq!(
-                Schedule::static_opening(geometry),
-                Schedule::static_johnson(b_s)
+                Schedule::static_opening(geometry).unwrap(),
+                Schedule::static_johnson(b_s).unwrap()
             );
         }
     }

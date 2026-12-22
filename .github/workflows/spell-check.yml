@@ -1,9 +1,10 @@
 name: Spell check
 
-# Quick lints runs typos on every pull request.
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches: [feat/binary-jolt]
+    branches: [main]
 
 permissions:
   contents: read

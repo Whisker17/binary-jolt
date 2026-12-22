@@ -545,22 +545,22 @@ const EPOCH_1_DIGESTS: [(ProgramMode, bool, &str); 4] = [
     (
         ProgramMode::Public,
         false,
-        "f8faa13b33368647b5b95b49ab0a224088998131ac955ffd42c5195cb3abff0a",
+        "e7e53f01810d6c063abdcb2868fba570c0f3593f0d5d7388517fc0d077b64cb8",
     ),
     (
         ProgramMode::Public,
         true,
-        "58adef0132626a382d21a550cf12a08acb636740ff1afd73f406522dbaac648e",
+        "cf78449f8527a0bef5de325ac17b65de433e819a74eca3425e18c156fa0d6881",
     ),
     (
         ProgramMode::Committed,
         false,
-        "27cb13ec58c20b01e289eca901791da7b2613562afbf55924e03e40c281fdba9",
+        "6e9d4766e6af672be7c53919f98dffe886f10a537df42b0271121b9762c72fce",
     ),
     (
         ProgramMode::Committed,
         true,
-        "a700f18db2cb9d8b2596b844cffe6a650dd8d759d356cb2f25955f3b96a2c02d",
+        "9b4e3a4089f02cf73631b07cbeab3a5b205d15d7d1d6446958ac6990e16028e2",
     ),
 ];
 

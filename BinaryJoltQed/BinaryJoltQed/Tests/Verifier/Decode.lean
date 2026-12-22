@@ -176,13 +176,13 @@ def fields : Except DecodeError (Header × Nat) → Option (UInt8 × UInt8 × UI
 -- exponent outside the row's mask is `Descriptor(Dimension("trace"))`, as in
 -- `crates/binary-jolt-verifier/src/proof/tests/envelope.rs::registered_trace_ceiling_precedes_allocation`,
 -- and one above `LOG_T_MAX` is `TraceExponentTooLarge`.
-#guard [(21 : UInt8), 31].all fun traceByte =>
+#guard [(29 : UInt8), 31].all fun traceByte =>
   errorOf (fixtureHeader ⟨(nativePrefix ++ [traceByte]).toArray⟩) ==
     some (.descriptorDimension "trace")
 #guard errorOf (fixtureHeader ⟨(nativePrefix ++ [32]).toArray⟩) ==
   some (.traceExponentTooLarge 32)
 #guard errorOf (fixtureHeader ⟨(nativePrefix ++ [0]).toArray⟩) == some .dimensions
-#guard errorOf (fixtureHeader ⟨(nativePrefix ++ [20]).toArray⟩) == some .truncated
+#guard errorOf (fixtureHeader ⟨(nativePrefix ++ [28]).toArray⟩) == some .truncated
 
 #guard errorOf (header .empty) == some (.prefixTruncated 0)
 -- keep: (e) the digest must be complete and match the admitted row before RAM is read.

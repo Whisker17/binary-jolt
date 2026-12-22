@@ -18,25 +18,8 @@ use binary_jolt_arith::{
 // keep: (e) rejects invalid configuration-specific dimensions
 #[test]
 fn configured_statement_dimensions_use_the_admitted_domains() {
-    let base = Configuration::RV64I;
-    let configurations = [
-        (base, 24, 5),
-        (base.with(Addon::M), 24, 5),
-        (base.with(Addon::Zicclsm), 24, 5),
-        (base.with(Addon::Zbc), 24, 5),
-        (base.with(Addon::Xgf128), 24, 5),
-        (base.with(Addon::Zbc).with(Addon::Xgf128), 24, 5),
-        (
-            base.with(Addon::M)
-                .with(Addon::Zicclsm)
-                .with(Addon::Zbc)
-                .with(Addon::Xgf128),
-            24,
-            5,
-        ),
-        (Configuration::ALL_ON, 24, 5),
-    ];
-    for (configuration, max_bytecode, min_ram) in configurations {
+    let (max_bytecode, min_ram) = (28, 5);
+    for configuration in (0..64).map(|mask| Configuration::from_mask(mask).unwrap()) {
         for b in [1, max_bytecode] {
             for a in [min_ram, 32] {
                 let layout = check_layout(b, a, 0, configuration).unwrap();

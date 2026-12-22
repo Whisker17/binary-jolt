@@ -10,7 +10,9 @@ use super::segments::{segment_area, Placement, SegmentError, SegmentOrder, Site,
 #[cfg(target_os = "zkvm")]
 use crate::integer::placement::RecordPlacement;
 use crate::layout::{balanced_widths, chunk_count_candidates};
-use crate::{Layout, LayoutError, TraceExponent, FIXED_COLUMNS, MAX_CHUNKS, SHEET_COLUMNS};
+use crate::{
+    Layout, LayoutError, TraceExponent, FIXED_COLUMNS, MAX_CHUNKS, MAX_LOG_K_RAM, SHEET_COLUMNS,
+};
 use std::{cmp::Ordering, ops::ControlFlow};
 use thiserror::Error;
 
@@ -136,9 +138,59 @@ pub(crate) struct Families<'a> {
     pub(crate) rest: &'a [FamilySegments<'a>],
 }
 
+#[derive(Default)]
+struct PrefixCost {
+    fixed: u64,
+    ranks: u64,
+    blocks: [u64; MAX_LOG_K_RAM],
+}
+
+impl PrefixCost {
+    fn area(&self, widths: &[u8]) -> Option<u64> {
+        let cells = packed_cells(widths)?;
+        let mut area = self.fixed.saturating_add(self.ranks.saturating_mul(cells));
+        for (&ranks, log) in self
+            .blocks
+            .iter()
+            .zip(block_widths(widths.iter().copied().map(u32::from)))
+        {
+            area = area.saturating_add(ranks.saturating_mul(1u64 << log));
+        }
+        Some(area)
+    }
+}
+
 impl Families<'_> {
     fn prefix_on(&self, ram: &[u8]) -> Result<Vec<Segment>, SelectError> {
         prefix_segments(self.prefix.unwrap_or_default(), ram).ok_or(SelectError::NoFit)
+    }
+
+    // A packed base covers the Cartesian product of indicator cells and
+    // ranks. Only placement needs the individual dyadic pieces.
+    fn prefix_cost(&self, ram_bits: usize) -> Option<PrefixCost> {
+        let mut cost = PrefixCost::default();
+        for entry in self.prefix.unwrap_or_default() {
+            match *entry {
+                PrefixEntry::Segment(s) => {
+                    cost.fixed = cost.fixed.saturating_add(segment_area(&[s.exponent]));
+                }
+                PrefixEntry::PackedRamTable(table) => {
+                    cost.ranks = cost.ranks.saturating_add(u64::from(table.ranks()));
+                }
+                PrefixEntry::PackedRam { capacity_log } => {
+                    cost.ranks = cost.ranks.saturating_add(segment_area(&[capacity_log]));
+                }
+                PrefixEntry::RamBlock {
+                    capacity_log,
+                    block,
+                } => {
+                    // Every candidate partitions exactly ram_bits bits into blocks.
+                    let ranks = cost.blocks.get_mut(..ram_bits)?.get_mut(block)?;
+                    *ranks = ranks.saturating_add(segment_area(&[capacity_log]));
+                }
+            }
+        }
+        Some(cost)
     }
 
     fn with<'b>(&'b self, prefix: &'b [Segment]) -> Vec<FamilySegments<'b>> {
@@ -660,44 +712,42 @@ impl UnifiedPlan {
         for &(_, (_, ram)) in &pairs {
             *used_ram.get_mut(ram).ok_or(SelectError::NoFit)? = true;
         }
-        let shared = families
-            .prefix
-            .unwrap_or_default()
-            .iter()
-            .all(|entry| matches!(entry, PrefixEntry::Segment(_)));
-        let prefixes = used_ram
-            .into_iter()
-            .enumerate()
-            .map(|(ram, present)| {
-                if shared {
-                    return (ram == 0).then(|| families.prefix_on(&[])).transpose();
-                }
-                present
-                    .then(|| {
-                        let widths =
-                            balanced_widths(base.log_K_ram(), ram).ok_or(SelectError::NoFit)?;
-                        families.prefix_on(&widths)
-                    })
-                    .transpose()
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let lists: Vec<_> = prefixes
-            .iter()
-            .map(|prefix| prefix.as_ref().map(|prefix| families.with(prefix)))
-            .collect();
+        let cost = families
+            .prefix_cost(base.log_K_ram())
+            .ok_or(SelectError::NoFit)?;
+        let shared = cost.ranks == 0 && cost.blocks.iter().all(|&r| r == 0);
         let at_least = Budget::Single {
             used: min_used,
             log_t,
         };
         let fixed = fixed_area(families.rest);
-        let baselines: Vec<_> = prefixes
-            .iter()
-            .zip(&lists)
-            .map(|(prefix, list)| {
-                let fixed = fixed.saturating_add(area(prefix.as_ref()?.iter().copied()));
-                Baseline::choose(&frontier, list.as_ref()?, fixed, &at_least).ok()
+        // The prefix has no pointer. Only its area enters the baseline
+        // and upgrade comparisons, so defer expansion until placement.
+        let list = families.with(&[]);
+        let baselines = used_ram
+            .into_iter()
+            .enumerate()
+            .map(|(ram, present)| {
+                let needed = if shared { ram == 0 } else { present };
+                if !needed {
+                    return Ok(None);
+                }
+                let prefix_area = if shared {
+                    cost.fixed
+                } else {
+                    let widths =
+                        balanced_widths(base.log_K_ram(), ram).ok_or(SelectError::NoFit)?;
+                    cost.area(&widths).ok_or(SelectError::NoFit)?
+                };
+                Ok(Baseline::choose(
+                    &frontier,
+                    &list,
+                    fixed.saturating_add(prefix_area),
+                    &at_least,
+                )
+                .ok())
             })
-            .collect();
+            .collect::<Result<Vec<_>, SelectError>>()?;
         let mut orders: [_; MAX_CHUNKS + 1] = std::array::from_fn(|_| Vec::new());
         let fitted = |native_key: (usize, usize, usize, usize), ram: usize| {
             let baseline = baselines.get(if shared { 0 } else { ram })?.as_ref()?;
@@ -712,6 +762,16 @@ impl UnifiedPlan {
             .filter_map(|&(key, (_, ram))| fitted(key, ram).map(|(_, _, fit)| fit.log_sheets()))
             .min()
             .ok_or(SelectError::NoFit)?;
+        let packed = families.rest.iter().any(|f| {
+            f.pointer.is_some_and(|p| p.packed_read && p.ranks > 0)
+                || f.fixed.iter().any(|s| s.packed_read)
+        });
+        let word = families
+            .rest
+            .iter()
+            .filter(|f| !f.fixed.is_empty())
+            .filter_map(|f| f.word_log)
+            .max();
         let mut best = None;
         for (native_key, (bc, ram)) in pairs {
             let Some((baseline, budget, fit)) =
@@ -719,31 +779,55 @@ impl UnifiedPlan {
             else {
                 continue;
             };
+            let used = FIXED_COLUMNS + native_key.2;
+            // If the entire spare region shares the last native word,
+            // every packed placement mixes. A wider word cannot align there.
+            if least == 0
+                && packed
+                && used > SHEET_COLUMNS - u64::BITS as usize
+                && best.as_ref().is_some_and(|(_, plan): &(_, Self)| {
+                    !plan.misaligned
+                        || word.is_some_and(|w| {
+                            (SHEET_COLUMNS - used)
+                                .checked_ilog2()
+                                .is_none_or(|width| width < w)
+                        })
+                })
+            {
+                continue;
+            }
             let mut selected = baseline.clone();
             selected.fit = fit;
             selected.upgrade(&budget);
-            let layout = base.with_read_address_counts(bc, ram)?;
-            let site =
-                Site::new(&layout, usize::from(log_t.get())).map_err(|_| SelectError::NoFit)?;
+            // Candidate keys already determine every spare column. Materialize
+            // the layout only after the candidate passes placement.
+            let site = Site::single(used, usize::from(log_t.get()));
             let orders = orders
                 .get_mut(if shared { 0 } else { ram })
                 .ok_or(SelectError::NoFit)?;
-            let index = orders
-                .iter()
-                .position(|(points, _): &(Vec<Point>, _)| {
-                    points
-                        .iter()
-                        .copied()
-                        .eq(selected.choices.iter().map(|c| c.point))
-                })
-                .unwrap_or_else(|| {
-                    let index = orders.len();
-                    orders.push((
-                        selected.choices.iter().map(|c| c.point).collect(),
-                        PlacementInput::new(selected.choices.iter().copied()),
-                    ));
-                    index
-                });
+            let index = orders.iter().position(|(points, _): &(Vec<Point>, _)| {
+                points
+                    .iter()
+                    .copied()
+                    .eq(selected.choices.iter().map(|c| c.point))
+            });
+            let index = if let Some(index) = index {
+                index
+            } else {
+                let widths = balanced_widths(base.log_K_ram(), ram).ok_or(SelectError::NoFit)?;
+                let prefix = families.prefix_on(&widths)?;
+                let actual = families.with(&prefix);
+                let choices = selected
+                    .choices
+                    .iter()
+                    .zip(&actual)
+                    .map(|(choice, family)| Choice { family, ..*choice });
+                orders.push((
+                    selected.choices.iter().map(|c| c.point).collect(),
+                    PlacementInput::new(choices),
+                ));
+                orders.len() - 1
+            };
             let (_, input) = orders.get_mut(index).ok_or(SelectError::NoFit)?;
             // Every contender fits the same sheet count. With no alignment
             // retry, a packed rectangle in the last native word cannot beat
@@ -754,7 +838,7 @@ impl UnifiedPlan {
                     .is_some_and(|(_, plan): &(_, Self)| !plan.misaligned)
             {
                 match input
-                    .place_unmixed(&site, layout.used_columns(), log_t)
+                    .place_unmixed(&site, used, log_t)
                     .map_err(|_| SelectError::NoFit)?
                 {
                     ControlFlow::Continue(placement) => placement,
@@ -763,6 +847,7 @@ impl UnifiedPlan {
             } else {
                 input.place(&site).ok_or(SelectError::NoFit)?
             };
+            let layout = base.with_read_address_counts(bc, ram)?;
             let winner = Self::new(layout, placement, &selected.choices, log_t, input);
             let key = (winner.cost(), native_key);
             if best.as_ref().is_none_or(|(k, _)| key < *k) {

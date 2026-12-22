@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""Run Nullstar and Binary Jolt on the same programs, in alternating fresh processes.
 
-    benchlock run paper 120 'paired workloads' -- python3 scripts/perf/eval_pairs.py \
+    python3 scripts/perf/eval_pairs.py \
       --spec scripts/perf/eval_workloads.json --bj-driver .../floor_scorecard \
       --nullstar-driver .../module_bench --threads 16 --output results/pairs.json
 

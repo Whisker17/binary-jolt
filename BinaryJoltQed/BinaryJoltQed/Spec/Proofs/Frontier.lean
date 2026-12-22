@@ -2,9 +2,9 @@ import BinaryJoltQed.Spec.Defs.Plan
 import Batteries.Tactic.OpenPrivate
 
 /-!
-# An exponent schedule within the work budget for shared M tables of `2^n` bits with `7 ≤ n ≤ 35`
+# An exponent schedule within the work budget for shared M tables of `2^n` bits with `7 ≤ n ≤ 36`
 
-For each bit exponent from 7 through 35, `affordableChain` finds a schedule in the planner's
+For each bit exponent from 7 through 36, `affordableChain` finds a schedule in the planner's
 list of candidates. The bound includes the largest charge for sampling a prime.
 -/
 
@@ -24,9 +24,9 @@ def reservationBound {n : ℕ} (chain : ExponentSchedule n) : ℕ :=
   let rounds := ((List.range layers).map chain.parentVars).sum
   let forest := chain.nonterminalCount + chain.slotCount + 4 * (rounds + layers)
   let columns := 2 ^ chain.columnLog chain.terminal
-  let plain := 16 * (forest + columns + (3 * 52 + 2 * 26 + 2 * n + 1) + 300)
+  let plain := 16 * (forest + columns + (3 * 52 + 2 * 27 + 2 * n + 1) + 300)
   let absorbed := plain + 16 * (layers + 2)
-  let perms := 26 + n + 3 + 50 + (absorbed + 127) / 128 + (16 * chain.equationCount + 127) / 128
+  let perms := 27 + n + 3 + 50 + (absorbed + 127) / 128 + (16 * chain.equationCount + 127) / 128
   let levels := ((List.range chain.levelCount).map (levelWork chain)).sum
   (levels + scaledWork (5 * rounds + 6 * layers) 0 0 rounds +
     scaledWork 300 4000 0 perms + 24) / 25
@@ -152,25 +152,25 @@ private theorem frontierWord_mem {line word : String} {start pos : String.Pos.Ra
         rw [ite_eq_right other]
         exact ih found acc
 
--- Check all 29 frontier witnesses, including string decoding and the auxiliary prices.
+-- Check all 30 frontier witnesses, including string decoding and the auxiliary prices.
 set_option maxHeartbeats 8000000 in
 /-- Each possible shared bit exponent has an affordable chain on the published frontier. -/
-theorem affordableChain {n : ℕ} (small : 7 ≤ n) (large : n ≤ 35) :
+theorem affordableChain {n : ℕ} (small : 7 ≤ n) (large : n ≤ 36) :
     ∃ chain ∈ levelChains n, affordable chain = true := by
-  let position : Fin 29 → ℕ × ℕ :=
+  let position : Fin 30 → ℕ × ℕ :=
     ![(0,1), (0,1), (0,1), (0,1), (0,1), (0,1), (0,1), (0,1), (0,1), (0,1),
       (0,1), (0,1), (0,1), (0,1), (0,8), (0,9), (1,4), (1,4), (1,5), (1,6),
-      (1,5), (3,5), (3,5), (7,5), (7,5), (8,5), (7,6), (4,5), (0,6)]
-  let read := fun (size : ℕ) (index : Fin 29) => do
+      (1,5), (3,5), (3,5), (7,5), (7,5), (8,5), (7,6), (4,5), (0,6), (0,5)]
+  let read := fun (size : ℕ) (index : Fin 30) => do
     let line ← (frontier size)[(position index).1]?
     frontierWord line 0 0 (position index).2
   let digits := fun (word : String) => word.toList.map fun digit =>
     if digit ≤ '9' then digit.toNat - '0'.toNat else digit.toNat - 'a'.toNat + 10
-  have table : ∀ i : Fin 29, (read (i.val + 7) i).any (fun word =>
+  have table : ∀ i : Fin 30, (read (i.val + 7) i).any (fun word =>
       (checkedSchedule (i.val + 7) (digits word)).any affordable) = true := by
     intro i
     fin_cases i <;> decide +kernel
-  let index : Fin 29 := ⟨n - 7, by omega⟩
+  let index : Fin 30 := ⟨n - 7, by omega⟩
   have check := table index
   rw [show index.val + 7 = n by dsimp [index]; omega] at check
   obtain ⟨word, found, check⟩ := (Option.any_eq_true _ _).mp check

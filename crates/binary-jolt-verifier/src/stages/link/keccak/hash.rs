@@ -29,6 +29,9 @@ impl SoftwareCalls {
 }
 #[cfg(not(target_arch = "riscv64"))]
 impl Calls for SoftwareCalls {
+    fn permute(&mut self, state: &mut [u64; 25]) {
+        crate::sponge::permute(state);
+    }
     fn absorb_rate(&mut self, state: &mut [u64; 25], block: &[u64; 17]) {
         for (lane, &word) in state.iter_mut().zip(block) {
             *lane ^= word;
@@ -48,6 +51,11 @@ struct Counted<C>(C);
 
 #[cfg(feature = "test-utils")]
 impl<C: Calls> Calls for Counted<C> {
+    fn permute(&mut self, state: &mut [u64; 25]) {
+        work::permutations(1);
+        self.0.permute(state);
+    }
+
     fn absorb_rate(&mut self, state: &mut [u64; 25], block: &[u64; 17]) {
         work::permutations(1);
         self.0.absorb_rate(state, block);
@@ -173,12 +181,20 @@ mod tests {
 
     #[derive(Default)]
     struct Recorded {
+        last: [u64; 17],
         blocks: Vec<[u64; 17]>,
     }
     impl Calls for Recorded {
+        fn permute(&mut self, state: &mut [u64; 25]) {
+            let block = std::array::from_fn(|i| state[i] ^ self.last[i]);
+            self.blocks.push(block);
+            SoftwareCalls.permute(state);
+            self.last.copy_from_slice(&state[..17]);
+        }
         fn absorb_rate(&mut self, state: &mut [u64; 25], block: &[u64; 17]) {
             self.blocks.push(*block);
             SoftwareCalls.absorb_rate(state, block);
+            self.last.copy_from_slice(&state[..17]);
         }
         fn sha3_node(&mut self, left: &[u64; 4], right: &[u64; 4]) -> [u64; 4] {
             SoftwareCalls.sha3_node(left, right)

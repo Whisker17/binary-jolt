@@ -18,7 +18,48 @@ use heap::{HeapSpans, TrackingAllocator};
     )
 )]
 mod ethblock_config;
+use continuation_cpu::{Device, Options};
+use continuation_stream::{BenchResult, CudaStreamOutcome, CudaStreamRequest, StreamDevice};
 use std::error::Error;
+
+struct CpuDevice;
+
+impl StreamDevice for CpuDevice {
+    fn check_options(&self, options: &Options) -> BenchResult<()> {
+        if options.device != Device::Cpu {
+            return Err("expected --device cpu".into());
+        }
+        Ok(())
+    }
+
+    fn prove_cuda(&self, request: CudaStreamRequest<'_, '_, '_>) -> BenchResult<CudaStreamOutcome> {
+        let CudaStreamRequest {
+            options,
+            preprocessing,
+            statement,
+            setup,
+            config,
+            decode,
+            elf,
+            input,
+            process_start,
+            output,
+        } = request;
+        let _ = (
+            options,
+            preprocessing,
+            statement,
+            setup,
+            config,
+            decode,
+            elf,
+            input,
+            process_start,
+            output,
+        );
+        Err("expected --device cpu".into())
+    }
+}
 
 #[cfg(feature = "continuation-heap")]
 #[global_allocator]
@@ -29,7 +70,7 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     if std::env::args().any(|arg| arg == "--stream") {
-        let result = continuation_stream::run();
+        let result = continuation_stream::run_with_device(&CpuDevice);
         #[cfg(feature = "continuation-heap")]
         HeapSpans::finish()?;
         return result;

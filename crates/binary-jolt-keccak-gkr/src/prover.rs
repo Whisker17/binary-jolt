@@ -12,6 +12,8 @@
 //! are down to one row.
 
 mod padding;
+#[cfg(test)]
+mod parity;
 mod position;
 mod products;
 
@@ -134,10 +136,10 @@ impl Layer<'_> {
                     return;
                 }
                 let block = self.extent.compact_slice(segment, slot);
+                let mut e = [[0u32; PACKS]; 5];
                 for r in 0..5 {
                     for z in 0..64 {
                         let js = row_positions(r, z);
-                        let mut e = [[0u32; PACKS]; 5];
                         for (dst, &j) in e.iter_mut().zip(&js) {
                             *dst = embed(words(block, j));
                         }
@@ -213,9 +215,11 @@ impl Layer<'_> {
                     let (segment, slot) = (task / live_blocks, task % live_blocks);
                     let g = self.extent.logical_block(slot).expect("live compact block");
                     let row = segment * nb + g;
-                    let block = self.extent.compact_slice(segment, slot);
-                    skip.run(block);
                     let weight = inputs.blocks[row];
+                    if weight == F128::zero() {
+                        return;
+                    }
+                    skip.run(self.extent.compact_slice(segment, slot));
                     let hi = weight * inputs.point[SKIP];
                     for (half, group) in [weight + hi, hi].into_iter().enumerate() {
                         let group = field.encode(group);
@@ -295,7 +299,7 @@ fn fold_block(
     weights: &[[u64; GROUP]; FIELD_WORDS],
     pair: &mut [u64; 2 * ROW],
 ) {
-    const TILE: usize = if cfg!(target_arch = "aarch64") { 2 } else { 8 };
+    const TILE: usize = 8;
     const { assert!(BITS.is_multiple_of(TILE)) }
     for base in (0..BITS).step_by(TILE) {
         let mut wide = [[0u64; TABLE_WORDS * TILE]; 2];

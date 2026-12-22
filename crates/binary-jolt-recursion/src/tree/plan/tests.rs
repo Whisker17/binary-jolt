@@ -284,6 +284,20 @@ fn adaptive_grouping_respects_row_and_advice_caps() {
             Dispatch::Merge(0..4, vec![0..2, 2..4]),
         ]
     );
+    for rows in [&[23; 4][..], &[19, 26, 29, 27, 20], &[23; 8]] {
+        let n = rows.len();
+        let chunks: Vec<_> = rows
+            .iter()
+            .map(|&millions| ChunkBudget {
+                advice_bytes: 880_000,
+                estimated_rows: millions * 1_000_000,
+            })
+            .collect();
+        let intervals: Vec<_> = (0..n).step_by(2).map(|i| i..n.min(i + 2)).collect();
+        let mut expected: Vec<_> = intervals.iter().cloned().map(Dispatch::Leaf).collect();
+        expected.push(Dispatch::Merge(0..n, intervals));
+        assert_eq!(run_plan(&chunks, budget), expected);
+    }
     let light = [ChunkBudget {
         advice_bytes: 600_000,
         estimated_rows: 15_000_000,

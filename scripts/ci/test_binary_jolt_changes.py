@@ -13,14 +13,13 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / ".github/workflows"
 class BinaryJoltChangesTests(unittest.TestCase):
     # keep: (b) a push to an epoch PR head used to launch both fast suites twice and extended CI.
     def test_push_branches(self):
-        for name in ("rust-binary-jolt-pr", "binary-jolt-cuda-pr", "binary-jolt-qed", "binary-jolt-qed-sail", "rust"):
+        for name in ("rust-binary-jolt-pr", "binary-jolt-cuda-pr", "binary-jolt-qed", "binary-jolt-qed-sail",
+                     "line-caps", "spell-check", "field-portability", "rust", "binary-jolt-cuda"):
             with self.subTest(workflow=name):
                 events = (WORKFLOWS / f"{name}.yml").read_text().split("\nconcurrency:", 1)[0]
-                expected = "[main]" if name == "rust" else "[feat/binary-jolt]"
-                self.assertEqual(field(job_block(events, "push"), "branches", 4), expected)
-                if name.endswith("-pr"):
-                    self.assertEqual(field(job_block(events, "pull_request"), "branches", 4),
-                                     "[feat/binary-jolt, 'epoch/**']")
+                self.assertEqual(field(job_block(events, "push"), "branches", 4), "[main]")
+                key = "branches-ignore" if name in ("rust", "binary-jolt-cuda") else "branches"
+                self.assertEqual(field(job_block(events, "pull_request"), key, 4), "[main]")
 
     # keep: (b) promotion PRs must check indexes and build changed proofs without a head push.
     def test_qed_promotion(self):
@@ -29,7 +28,7 @@ class BinaryJoltChangesTests(unittest.TestCase):
         self.assertNotIn("if:", step_block(job_block(workflow, "generated"), "Check the generated Lean indexes"))
         scope = run_script(job_block(workflow, "scope"))
         git = 'git() { [[ "$4" == base...head ]] || exit 3; return "$DIFF"; }\n'
-        env = {"EVENT": "pull_request", "BASE_REF": "feat/binary-jolt", "PR_BASE_SHA": "base",
+        env = {"EVENT": "pull_request", "BASE_REF": "main", "PR_BASE_SHA": "base",
                "PR_HEAD_SHA": "head", "GITHUB_OUTPUT": "/dev/stdout"}
         for status, expected in ((0, "lean=false"), (1, "lean=true"), (2, None)):
             result = subprocess.run(["bash", "-e", "-c", git + scope], env={**env, "DIFF": str(status)},

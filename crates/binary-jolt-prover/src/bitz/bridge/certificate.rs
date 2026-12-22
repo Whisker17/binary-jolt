@@ -59,7 +59,9 @@ impl CertificateTables {
             .iter_mut()
             .map(|table| table.values.as_mut_slice())
             .collect();
-        plan.accumulate(rows, 0, outputs, 0)?;
+        // Leave several tiles per worker for uneven indicator densities.
+        let per_job = stored.div_ceil(4 * rayon::current_num_threads());
+        plan.accumulate(rows, 0, outputs, per_job.max(RECORD_CHUNK))?;
         Ok(Self {
             tables,
             terms: certificate.terms(),
@@ -68,10 +70,6 @@ impl CertificateTables {
 }
 
 const RECORD_CHUNK: usize = 1 << 10;
-
-// At most sixteen ranges retain task scratch at once. Each range processes
-// 1024-record tiles, sharing immutable equality factors and folded bit tables.
-const PARALLEL_DEPTH: usize = 4;
 
 struct CertificatePlan<'a> {
     spans: &'a [RecordSpan],
@@ -152,11 +150,11 @@ impl<'a> CertificatePlan<'a> {
         rows: &[BitsRow],
         first: usize,
         mut outputs: Vec<&mut [F128]>,
-        depth: usize,
+        per_job: usize,
     ) -> Result<(), VerifierError> {
         let records = outputs.first().map_or(0, |table| table.len());
-        if records > RECORD_CHUNK && depth < PARALLEL_DEPTH {
-            let middle = records / 2;
+        if records > per_job {
+            let middle = records.div_ceil(RECORD_CHUNK) / 2 * RECORD_CHUNK;
             let mut left = Vec::with_capacity(outputs.len());
             let mut right = Vec::with_capacity(outputs.len());
             for output in outputs {
@@ -165,8 +163,8 @@ impl<'a> CertificatePlan<'a> {
                 right.push(high);
             }
             let (left, right) = rayon::join(
-                || self.accumulate(rows, first, left, depth + 1),
-                || self.accumulate(rows, first + middle, right, depth + 1),
+                || self.accumulate(rows, first, left, per_job),
+                || self.accumulate(rows, first + middle, right, per_job),
             );
             left?;
             return right;
@@ -430,9 +428,10 @@ mod tests {
         assert!(!terminal(&rows).is_zero());
     }
 
+    // keep: (c) compare packed spans to individual indicators across complete and partial tiles.
     #[test]
     fn certificate_tiles_read_committed_indicators_and_keep_dummy_weights() {
-        for live in [3, 1025] {
+        for live in [3, 1023, 1024, 1025, 3073] {
             let (placement, reduction) = fixture(live, 0);
             let certificate = reduction.certificate();
             let (_, rects) = placement.record_rects().unwrap();

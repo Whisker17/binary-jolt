@@ -286,9 +286,8 @@ def NativeBatch.base (admitted : Admitted) :
 
 A link member reduces a family link to two sums at the same input claim $z_{\rm link}$:
 the trace-side sum, which is the member's claim in this batch, and the record-side sum, which a
-later batch checks with $z_{\rm link}$ as its target
-(`crates/binary-jolt-verifier/src/stages/link/binary.rs::members` at `9780f8d31a`). This batch carries the
-record-side equalities unchanged (`pendingLinks`). -/
+later batch checks with $z_{\rm link}$ as its target.
+This batch carries the record-side equalities unchanged (`pendingLinks`). -/
 structure NativeConfiguration (admitted : Admitted) (oracles : ConfiguredOracles admitted)
     (Stmt : Type) (phase : Option LinkPhase) where
   /-- The router input inside the statement. -/
@@ -298,8 +297,7 @@ structure NativeConfiguration (admitted : Admitted) (oracles : ConfiguredOracles
   /-- The honest link input claims. -/
   linkClaimsAt : HonestLinkClaims Stmt oracles.bundle.Data phase
   /-- Each record-side sum equals its sent target. The straddle address term uses the word
-  point $x_{0:6}$ of the earlier slot point $x$, in addition to the fresh link draws.
-  `crates/binary-jolt-verifier/src/stages/reduce/ports/straddle/members.rs::plan_link_table` at `9780f8d31a` -/
+  point $x_{0:6}$ of the earlier slot point $x$, in addition to the fresh link draws. -/
   pendingLinks : (Fin 17 → F128) → LinkData phase → oracles.bundle.Data → Prop
   /-- The family claims that the link phase reduces. Without that phase the core input
   language alone specifies the obligations. -/

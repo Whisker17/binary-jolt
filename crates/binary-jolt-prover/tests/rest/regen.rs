@@ -47,6 +47,10 @@ fn cpu() -> Result<(), Box<dyn Error>> {
                     .join("crates/binary-jolt-prover/tests/rest/advice/generated_mul_schedule.rs");
                 let _ = write_changed(&path, rows::mul_schedule_source()?.as_bytes())?;
             }
+            "registration" => {
+                let path = output.join("scripts/fixtures/registration_descriptor.json");
+                let _ = write_changed(&path, rows::registration_vectors()?.as_bytes())?;
+            }
             "continuations" => {
                 budgeted::generate_budgeted_integer_continuation_vectors();
                 determinism::generate_late_integer_sha3_proof_vectors();

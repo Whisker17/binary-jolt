@@ -14,6 +14,7 @@ use std::cmp::Reverse;
 #[cfg(test)]
 use std::error::Error;
 use std::mem::{self, size_of};
+use std::ptr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use std::thread::{self, Builder, JoinHandle};
@@ -273,6 +274,7 @@ pub(crate) struct StreamInputs {
     expansion: Arc<Mutex<Option<Vec<u64>>>>,
     scratch: Arc<HostScratch>,
     prepared: Mutex<Vec<Prepared>>,
+    single_cut: bool,
 }
 
 const PENDING_PREBUILD_PANIC: &str = "expansion prebuild worker panicked";
@@ -908,10 +910,38 @@ struct Prepared {
 }
 
 #[derive(Debug)]
+enum StaticKey {
+    Bytes(Vec<u8>),
+    Source,
+}
+
+impl StaticKey {
+    fn matches_bytes(&self, bytes: &[u8]) -> bool {
+        matches!(self, Self::Bytes(p) if p.as_slice() == bytes)
+    }
+}
+
+#[derive(Debug)]
 struct StaticFields {
     id: TableId<F128>,
-    bytes: Vec<u8>,
+    key: StaticKey,
     table: DeviceTable<F128>,
+}
+
+fn lookup_source(
+    fields: &[StaticFields],
+    ctx: &ProofContext,
+    id: TableId<F128>,
+    len: usize,
+) -> Result<Option<DeviceTable<F128>>, GpuError> {
+    let Some(item) = fields.iter().find(|item| item.id == id) else {
+        return Ok(None);
+    };
+    let same_key = matches!(item.key, StaticKey::Source);
+    if !item.table.ctx.same_context(ctx) || !same_key || item.table.len() != len {
+        return Err(OpError::ForeignTable.into());
+    }
+    Ok(Some(item.table.clone()))
 }
 
 impl StreamInputs {
@@ -923,12 +953,22 @@ impl StreamInputs {
         }
     }
 
+    pub(crate) fn set_single_cut(&mut self) {
+        self.single_cut = true;
+    }
+
+    fn same_source(&self, rows: &[BytecodeRow]) -> bool {
+        let src = self.source.as_ref();
+        let same_ptr = ptr::eq(src.as_ptr(), rows.as_ptr()) && src.len() == rows.len();
+        same_ptr || src == rows
+    }
+
     pub(crate) fn origin(
         &self,
         layout: &Layout,
         rows: &[BytecodeRow],
     ) -> Result<TraceOrigin, GpuError> {
-        if self.source.as_ref() != rows {
+        if !self.same_source(rows) {
             return Err(OpError::ForeignTable.into());
         }
         Ok(TraceOrigin {
@@ -1004,20 +1044,47 @@ impl StreamInputs {
         rows: &[BytecodeRow],
         pack: impl Fn(&BytecodeRow) -> F128,
     ) -> Result<DeviceTable<F128>, GpuError> {
-        if self.source.as_ref() != rows {
+        let pack = || rows.iter().map(pack).collect();
+        self.source_fields(ctx, id, rows.len(), rows, pack)
+    }
+
+    pub(crate) fn source_fields(
+        &self,
+        ctx: &ProofContext,
+        id: TableId<F128>,
+        len: usize,
+        rows: &[BytecodeRow],
+        pack: impl FnOnce() -> Vec<F128>,
+    ) -> Result<DeviceTable<F128>, GpuError> {
+        if !self.same_source(rows) {
             return Err(OpError::ForeignTable.into());
         }
         {
             let fields = self.fields.lock().unwrap_or_else(PoisonError::into_inner);
-            if let Some(item) = fields.iter().find(|item| item.id == id) {
-                if !item.table.ctx.same_context(ctx) || item.table.len() != rows.len() {
-                    return Err(OpError::ForeignTable.into());
-                }
-                return Ok(item.table.clone());
+            if let Some(table) = lookup_source(&fields, ctx, id, len)? {
+                return Ok(table);
             }
         }
-        let packed = rows.iter().map(pack).collect::<Vec<_>>();
-        self.fields(ctx, id, packed.len(), &packed)
+        let packed = pack();
+        if packed.len() != len {
+            return Err(GpuError::Op(OpError::LengthMismatch {
+                left: packed.len(),
+                right: len,
+            }));
+        }
+        let mut fields = self.fields.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(table) = lookup_source(&fields, ctx, id, len)? {
+            return Ok(table);
+        }
+        let table = ctx.reserve(id, len)?;
+        ctx.stage_table(&table, &packed)?;
+        let table = table.into_read_only();
+        fields.push(StaticFields {
+            id,
+            key: StaticKey::Source,
+            table: table.clone(),
+        });
+        Ok(table)
     }
 
     pub(crate) fn fields<T: DeviceCopy>(
@@ -1027,6 +1094,11 @@ impl StreamInputs {
         len: usize,
         source: &[T],
     ) -> Result<DeviceTable<F128>, GpuError> {
+        if self.single_cut {
+            let table = ctx.reserve(id, len)?;
+            ctx.stage_table(&table, source)?;
+            return Ok(table.into_read_only());
+        }
         let mut fields = self.fields.lock().unwrap_or_else(PoisonError::into_inner);
         let bytes = bytes_of(source);
         if let Some(index) = fields.iter().position(|item| item.id == id) {
@@ -1034,7 +1106,7 @@ impl StreamInputs {
             if !cached.table.ctx.same_context(ctx) {
                 return Err(OpError::ForeignTable.into());
             }
-            if cached.bytes == bytes && cached.table.len() == len {
+            if cached.key.matches_bytes(bytes) && cached.table.len() == len {
                 return Ok(cached.table.clone());
             }
             // A changed RAM layout can change the router's packed lookup tables.
@@ -1045,7 +1117,7 @@ impl StreamInputs {
         let table = table.into_read_only();
         fields.push(StaticFields {
             id,
-            bytes: bytes.to_vec(),
+            key: StaticKey::Bytes(bytes.to_vec()),
             table: table.clone(),
         });
         Ok(table)
@@ -1241,6 +1313,35 @@ fn static_tables_reuse_the_session_lease() -> Result<(), Box<dyn Error>> {
     assert!(cache.fields(&foreign, id, 2, &rows).is_err());
     drop((first, second, cache));
     let _released = ctx.reserve(id, 2)?;
+    Ok(())
+}
+
+// keep: (b) single-cut StreamInputs drops one-shot fields while reusing source-keyed tables.
+#[cfg(not(feature = "cuda"))]
+#[test]
+fn single_cut_skips_one_shot_fields_and_reuses_source() -> Result<(), Box<dyn Error>> {
+    use crate::device::{Device, Shape};
+
+    let mut shape = Shape::new(8, 1, Vec::new());
+    let once = shape.table(2, 0..=u32::MAX)?;
+    let reused = shape.table(2, 0..=u32::MAX)?;
+    let ctx = Device::emulated(&shape)?.begin()?;
+    let mut cache = StreamInputs::default();
+    cache.set_single_cut();
+    let first = cache.fields(&ctx, once, 2, &[1_u64, 2, 3])?;
+    drop(first);
+    let _released = ctx.reserve(once, 2)?;
+    let mut packs = 0;
+    let a = cache.source_fields(&ctx, reused, 2, &[], || {
+        packs += 1;
+        vec![F128::from_raw(7); 2]
+    })?;
+    let b = cache.source_fields(&ctx, reused, 2, &[], || {
+        packs += 1;
+        vec![F128::from_raw(9); 2]
+    })?;
+    assert_eq!(packs, 1);
+    assert_eq!(a.device(), b.device());
     Ok(())
 }
 

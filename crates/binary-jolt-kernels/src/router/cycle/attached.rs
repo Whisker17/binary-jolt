@@ -798,7 +798,7 @@ impl<'a> AttachmentTile<'_, 'a> {
                     // A bound source folds every pair once, whatever its terms;
                     // only weighted pairs contribute, with both source endpoints.
                     if bind_dense {
-                        F128::fold_adjacent_assign(values, challenge);
+                        crate::simd::fold(values, challenge);
                     }
                     for term in uses {
                         for (pair, weight) in weight(term) {

@@ -491,8 +491,3 @@ fn advice_alignment_matches_remainder() {
         }
     }
 }
-
-#[cfg(feature = "test-utils")]
-pub(crate) const MAX_TRACE_BITS: u8 = 24;
-#[cfg(feature = "test-utils")]
-pub(crate) const MAX_RAM_BITS: u8 = 26;

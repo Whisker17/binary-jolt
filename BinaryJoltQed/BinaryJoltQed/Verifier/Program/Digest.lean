@@ -13,6 +13,7 @@ binds this digest to the metadata and the families of the unpadded public progra
 * `ProgramDigest.rowBytes` encodes one lowered instruction.
 * `ProgramDigest.programPreimage` and `ProgramDigest.publicPreimage` give the two SHA3-256 inputs.
 * `ProgramDigest.nativeRows` recovers the RV64I text from the checked public rows.
+* `ProgramDigest.Epoch1.programPreimage` gives the epoch-1 inner input, with three domains.
 
 ## Main results
 
@@ -85,3 +86,29 @@ def publicPreimage (configuration : Configuration) (program : ByteArray)
   words ++ integer ++ straddle
 
 end BinaryJoltQed.Verifier.ProgramDigest
+
+/-! ### The epoch-1 inner digest -/
+
+namespace BinaryJoltQed.Verifier.ProgramDigest.Epoch1
+
+open Bytecode Transcript
+
+/-- The epoch-1 domain of the inner hash: one for RV64I, one for configurations with Xgf128
+and one for the other configurations.
+`crates/binary-jolt-verifier/src/program.rs::program_digest` -/
+def programDomain (configuration : Configuration) : String :=
+  if configuration = Configuration.rv64i then "binary-jolt-program-v1"
+  else if configuration.xgf128 then "binary-jolt-program-v1-pair"
+  else "binary-jolt-program-v1-configured"
+
+/-- The epoch-1 inner hash input. Only the domain differs from the epoch-5 input.
+`crates/binary-jolt-verifier/src/program.rs::program_digest` -/
+def programPreimage (configuration : Configuration) (lowestAddress : UInt64)
+    (rows : List ByteArray) (image : Array (UInt64 × UInt64)) : ByteArray :=
+  let text := rows.foldl (· ++ ·)
+    ((programDomain configuration).toUTF8 ++ le64 rows.length.toUInt64)
+  image.foldl (fun bytes entry =>
+    bytes ++ le64 (lowestAddress + 8 * entry.1) ++ le64 entry.2)
+    (text ++ le64 image.size.toUInt64)
+
+end BinaryJoltQed.Verifier.ProgramDigest.Epoch1

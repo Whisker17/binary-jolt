@@ -26,14 +26,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub(super) struct PreparedChunk {
+pub(crate) struct PreparedChunk {
     pub chunk: AssembledChunk,
     pub spans: BTreeMap<String, f64>,
     pub trace_s: f64,
     pub cycles: usize,
 }
 
-pub(super) enum PreparedCut {
+pub(crate) enum PreparedCut {
     Assembled(Box<PreparedChunk>),
     Skipped {
         index: usize,
@@ -42,14 +42,14 @@ pub(super) enum PreparedCut {
     },
 }
 
-pub(super) struct TraceSummary {
+pub(crate) struct TraceSummary {
     pub cycles: usize,
     pub stopped: bool,
     pub wait_s: f64,
     pub symbol_census: Value,
 }
 
-pub(super) struct Producer<'a> {
+pub(crate) struct Producer<'a> {
     pub options: &'a Options,
     pub preprocessing: &'a ProverPreprocessing<WhirBits>,
     pub statement: &'a Statement,
@@ -93,7 +93,7 @@ pub(super) fn warm_scout(
     Ok(())
 }
 
-pub(super) fn start_scout(
+pub(crate) fn start_scout(
     program: &BinaryJoltProgram,
     bytecode: &Bytecode,
     decode: DecodeMode,
@@ -300,7 +300,7 @@ impl Producer<'_> {
     }
 }
 
-pub(super) fn check_scout_device(
+pub(crate) fn check_scout_device(
     expected: &JoltDevice,
     actual: &JoltDevice,
     advised: bool,

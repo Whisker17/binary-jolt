@@ -157,13 +157,11 @@ fn input<'a>(public: &'a [u8], advice: &'a [u8]) -> Result<(NodeContext<'a>, u32
     Ok((context, count, stream))
 }
 
-/// The registration row of a node key.
+/// The registration row of a node key: the advice row of the union configuration, for
+/// either kind.
 #[cfg(any(test, feature = "host-test-utils"))]
-pub fn node_row(kind: NodeKind) -> Result<RegistrationDescriptor, DomainError> {
-    match kind {
-        NodeKind::Group => rows::group_benchmark(CONFIGURATION),
-        NodeKind::Upper => rows::union_benchmark(),
-    }
+pub fn node_row(_kind: NodeKind) -> Result<RegistrationDescriptor, DomainError> {
+    rows::advice_fixture(CONFIGURATION)
 }
 
 pub fn node_descriptor() -> Result<RegistrationDescriptor, DomainError> {

@@ -422,37 +422,25 @@ impl FamilyDescriptor {
             pointer = BigintPointer::geometry(log_T).map_err(|_| DomainError::Geometry)?;
             Some(&pointer)
         };
-        let mut prefix_buf = if let Some(fixed) = prepared {
+        let owned;
+        let (order, mut prefix) = if let Some(fixed) = prepared {
             let mut entries = Vec::with_capacity(fixed.entries.len() + 128);
             entries.extend_from_slice(&fixed.entries);
-            entries
+            (fixed.order.as_slice(), entries)
         } else {
-            Vec::new()
+            owned = self.native_prefix_order()?;
+            (owned.as_slice(), self.prefix_entries(&owned)?)
         };
-        let class_base = prefix_buf.len();
+        let class_base = prefix.len();
         let mut classes = Vec::new();
         if let Some(pointer) = pointer_geometry {
             for (ordinal, live) in present_classes(0.., &header.counts) {
                 let mut class =
-                    ClassShape::append(ordinal, live, pointer, class_base, &mut prefix_buf)?;
-                tiles(&mut class, class_base, &mut prefix_buf)?;
+                    ClassShape::append(ordinal, live, pointer, class_base, &mut prefix)?;
+                tiles(&mut class, class_base, &mut prefix)?;
                 classes.push(class);
             }
         }
-        let owned;
-        let order = if let Some(fixed) = prepared {
-            &fixed.order
-        } else {
-            owned = self.native_prefix_order()?;
-            &owned
-        };
-        let prefix = if prepared.is_some() {
-            prefix_buf
-        } else {
-            let mut entries = self.prefix_entries(order)?;
-            entries.extend(prefix_buf);
-            entries
-        };
         let (layout, placement, integer) = if self.layout.configuration().m() {
             let (layout, integer) = native
                 .place(&self.layout, log_T, counts, &prefix)

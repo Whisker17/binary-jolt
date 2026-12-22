@@ -3,7 +3,7 @@ import BinaryJoltQed.Spec.Proofs.Geometry
 import BinaryJoltQed.Spec.Proofs.RunHeader
 
 /-!
-# Proofs of the statements about the relation, canonical rows and the honest header
+# Proofs of the statements about the relation, the canonical row and the honest header
 
 ## Main definitions
 
@@ -31,7 +31,8 @@ open Verifier Rv64i Run
 /-- Every record table of a canonical RV64IM_Zicclsm row accepts an empty table. -/
 theorem canonical_allowAbsent : CanonicalAllowAbsent := by
   intro reg canonical
-  rcases canonical with rfl | rfl <;> exact ⟨fun _ => rfl, fun _ => rfl⟩
+  obtain rfl := canonical
+  exact ⟨fun _ => rfl, fun _ => rfl⟩
 
 /-- The record domains of a canonical RV64IM_Zicclsm row are closed downward. -/
 theorem canonical_presentInterval : CanonicalPresentInterval := by
@@ -40,13 +41,12 @@ theorem canonical_presentInterval : CanonicalPresentInterval := by
     simp only [exponentMask, decide_eq_true_eq] at hit ⊢
     exact ⟨Nat.zero_le _, le.trans hit.2⟩
   intro reg canonical
-  rcases canonical with rfl | rfl
-  · exact ⟨fun _ => down 20, fun _ => down 20⟩
-  · exact ⟨fun _ => down 24, fun _ => down 26⟩
+  obtain rfl := canonical
+  exact ⟨fun _ => down 28, fun _ => down 28⟩
 
 variable {reg : Registration} {t : ℕ}
 
-/-- Missing types have zero allowance. Both canonical rows allow an absent table. -/
+/-- Missing types have zero allowance. The canonical row allows an absent table. -/
 private def allowance (reg : Registration) (ty : Full.RecordType) : ℕ :=
   if ty ∈ reg.recordTypes then (reg.domainOf ty).maxRealRecords else 0
 
@@ -59,7 +59,8 @@ private theorem coverage (canonical : CanonicalMask3 reg) {rs : Full.RecordEntri
   let keys := rs.map Full.RecordEntry.type
   have distinct : seen.Nodup := by
     apply List.Nodup.filter
-    rcases canonical with rfl | rfl <;> decide
+    obtain rfl := canonical
+    decide
   have subset : seen.toFinset ⊆ keys.toFinset := by
     intro ty h
     obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp
@@ -94,13 +95,15 @@ private theorem coverage (canonical : CanonicalMask3 reg) {rs : Full.RecordEntri
     have ok := List.all_eq_true.mp (Bool.and_eq_true_iff.mp valid).1 _ he
     simp [Full.RecordEntry.valid, zero] at ok
 
-/-- The canonical admission checks reduce to per-type bounds and a single total charge. -/
+/-- The canonical admission checks reduce to per-type bounds and the trace and M budgets. -/
 private theorem recordChecks (canonical : CanonicalMask3 reg) {rs : Full.RecordEntries}
     (valid : rs.valid = true) :
     recordsAdmitted reg t rs = true ↔
-      (∀ ty, rs.capacityOf ty ≤ allowance reg ty) ∧ Full.capacityCharge rs ≤ 2 ^ t := by
+      (∀ ty, rs.capacityOf ty ≤ allowance reg ty) ∧
+      Full.capacityCharge rs ≤ 2 ^ t ∧ Full.mCapacity rs ≤ 2 ^ 27 := by
   have allowed (ty) : (reg.domainOf ty).allowAbsent = true := by
-    rcases canonical with rfl | rfl <;> cases ty <;> rfl
+    obtain rfl := canonical
+    cases ty <;> rfl
   have one (ty) : (reg.domainOf ty).admitsType rs ty = true ↔
       rs.capacityOf ty ≤ (reg.domainOf ty).maxRealRecords := by
     unfold RecordDomain.admitsType Full.RecordEntries.capacityOf
@@ -128,13 +131,13 @@ private theorem withinCharge (rs : Full.RecordEntries) (ty : Full.RecordType) :
     exact List.single_le_sum (l := rs.map Full.RecordEntry.capacity) (fun _ _ => Nat.zero_le _)
       e.capacity (List.mem_map.mpr ⟨e, List.mem_of_find?_eq_some eq, rfl⟩)
 
-/-- Both rows certify the same address bounds and at most 26 trace bits. -/
+/-- The canonical masks bound the trace, RAM and bytecode exponents. -/
 private theorem canonicalSizes {a b : ℕ} (canonical : CanonicalMask3 reg)
     (trace : reg.sizes.traceBits t = true) (ram : reg.sizes.ramBits a = true)
     (bytecode : reg.sizes.bytecodeBits b = true) :
-    (1 ≤ t ∧ t ≤ 26) ∧ (5 ≤ a ∧ a ≤ 20) ∧ (1 ≤ b ∧ b ≤ 20) := by
-  rcases canonical with rfl | rfl <;>
-    simp only [benchmarkFields, fixtureFields, exponentMask, decide_eq_true_eq] at * <;> omega
+    (1 ≤ t ∧ t ≤ 28) ∧ (5 ≤ a ∧ a ≤ 31) ∧ (1 ≤ b ∧ b ≤ 28) := by
+  obtain rfl := canonical
+  exact ⟨of_decide_eq_true trace, of_decide_eq_true ram, of_decide_eq_true bytecode⟩
 
 /-- The verifier can recompute placement and the BitZ plan once the record checks pass. -/
 private theorem admitRecords {s : ConfiguredStatement reg.configuration}
@@ -151,13 +154,13 @@ private theorem admitRecords {s : ConfiguredStatement reg.configuration}
   simp only [dimensionsAdmitted, Bool.and_eq_true] at masks
   obtain ⟨⟨⟨⟨⟨traceMask, ramMask⟩, bytecodeMask⟩, _⟩, _⟩, _⟩ := masks
   obtain ⟨ht, ha, hb⟩ := canonicalSizes canonical traceMask ramMask bytecodeMask
-  have charge : Full.capacityCharge h.records ≤ 2 ^ t :=
+  have ⟨charge, budget⟩ : Full.capacityCharge h.records ≤ 2 ^ t ∧ Full.mCapacity h.records ≤ 2 ^ 27 :=
     of_decide_eq_true (Bool.and_eq_true_iff.mp records).2
   have lim : Packing.Limits h := ⟨ht, ha, fun f =>
     (withinCharge h.records f.recordType).trans charge⟩
   obtain ⟨p, _, placement, geometry⟩ := Packing.geometry canonical traceMask records lim hb
-  have plan := planAccepted h.integerCapacity
-    ((headerTotal h records).trans (Nat.pow_le_pow_right (by decide) ht.2))
+  rw [Full.mCapacity, ← List.sum_toFinset _ (List.nodup_finRange _), List.toFinset_finRange] at budget
+  have plan := planAccepted h.integerCapacity budget
   obtain ⟨a, ok, same⟩ := acceptedOfChecks valid checked trace dims caps records
     plan placement geometry
   refine ⟨p, a, ?_, ok, same⟩
@@ -170,14 +173,16 @@ theorem canonical_geometry : CanonicalGeometry := by
   obtain ⟨checked, dims, caps, records, _⟩ := admissionFacts ok
   have oldValid := records
   simp only [recordsAdmitted, Bool.and_eq_true] at oldValid
-  obtain ⟨limits, charge⟩ := (recordChecks canonical oldValid.1.1.1).mp records
+  obtain ⟨limits, charge, budget⟩ := (recordChecks canonical oldValid.1.1.1).mp records
   apply admitRecords canonical a.validRegistration _ a.traceExponent _ caps
   · apply (recordChecks canonical valid).mpr
-    refine ⟨fun ty => (le ty).trans (limits ty), le_trans ?_ charge⟩
-    rw [← chargeTypes valid, ← chargeTypes oldValid.1.1.1]
-    apply le_trans (Finset.sum_le_sum fun ty _ => le ty)
-    exact Finset.sum_le_sum_of_ne_zero fun ty _ hn =>
-      List.mem_toFinset.mpr (of_not_not fun miss => hn (capacityAbsent miss))
+    refine ⟨fun ty => (le ty).trans (limits ty), le_trans ?_ charge, le_trans ?_ budget⟩
+    · rw [← chargeTypes valid, ← chargeTypes oldValid.1.1.1]
+      apply le_trans (Finset.sum_le_sum fun ty _ => le ty)
+      exact Finset.sum_le_sum_of_ne_zero fun ty _ hn =>
+        List.mem_toFinset.mpr (of_not_not fun miss => hn (capacityAbsent miss))
+    unfold Full.mCapacity
+    exact List.sum_le_sum fun i _ => le (.m i)
   · rw [ram, pc]
     exact checked
   · simpa only [dimensionsAdmitted, ram] using dims
@@ -231,7 +236,7 @@ theorem traceExponent_of_witness {shape : Shape} (inst : Instance shape)
     honestTraceExponent (cycleCount witness) = some inst.header.logT :=
   traceExponent_of_admission inst
 
-/-- Both canonical catalogues bound each enabled type by a power of two. -/
+/-- The canonical catalogue bounds each enabled type by a power of two. -/
 private theorem roundedAllowance (canonical : CanonicalMask3 reg) (ty : Full.RecordType)
     {c r : ℕ} (fits : c ≤ allowance reg ty) (rounded : Full.ladderK 2 c = some r) :
     r ≤ allowance reg ty := by
@@ -239,15 +244,11 @@ private theorem roundedAllowance (canonical : CanonicalMask3 reg) (ty : Full.Rec
   split at fits
   · rename_i mem
     rw [ite_eq_left mem]
-    have limit : ∃ k ≤ 31, (reg.domainOf ty).maxRealRecords = 2 ^ k := by
-      rcases canonical with rfl | rfl
-      · exact ⟨20, by decide, by cases ty <;> rfl⟩
-      · cases ty
-        case m => exact ⟨24, by decide, rfl⟩
-        all_goals exact ⟨26, by decide, rfl⟩
-    obtain ⟨k, small, eq⟩ := limit
-    rw [eq] at fits ⊢
-    obtain ⟨_, hit, _, high⟩ := ladderBounds fits small
+    have limit : (reg.domainOf ty).maxRealRecords = 2 ^ 28 := by
+      obtain rfl := canonical
+      cases ty <;> rfl
+    rw [limit] at fits ⊢
+    obtain ⟨_, hit, _, high⟩ := ladderBounds fits (by decide)
     cases Option.some.inj (rounded.symm.trans hit)
     exact high
   · have zero := Nat.eq_zero_of_le_zero fits
@@ -260,7 +261,7 @@ private theorem roundedAllowance (canonical : CanonicalMask3 reg) (ty : Full.Rec
 private theorem honestRecordsAdmitted {shape : Shape} {inst : Instance shape} {n : ℕ}
     (canonical : CanonicalMask3 shape.registration) (relation : SailRelation inst n)
     {h : Header shape.configuration shape.logT} (honest : honestHeader inst n = some h)
-    (charge : Full.capacityCharge h.records ≤ 2 ^ shape.logT) :
+    (charge : Full.capacityCharge h.records ≤ 2 ^ shape.logT ∧ Full.mCapacity h.records ≤ 2 ^ 27) :
     recordsAdmitted shape.registration shape.logT h.records = true := by
   obtain ⟨bound, states, run, fits⟩ := relation
   obtain ⟨_, eq, valid, facts⟩ := honestRecordFacts inst bound
@@ -281,7 +282,7 @@ private theorem honestRecordsAdmitted {shape : Shape} {inst : Instance shape} {n
   | straddleStore => exact (crossingCensus run bound .store).2.1.trans_le (fits.straddle .store)
   | _ => exact Nat.zero_le _
 
-/-- The total rounded charge determines whether the verifier accepts the default honest header.
+/-- The two rounded charges determine whether the verifier accepts the default honest header.
 `crates/binary-jolt-arith/src/family/capacity.rs::capacity_charge` -/
 theorem honestHeader_admits : HonestHeaderAdmits := by
   intro shape inst n canonical relation

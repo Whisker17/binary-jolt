@@ -1,6 +1,9 @@
 //! SIMD 16-byte (128 KiB L2-resident) linear-block evaluators for `PhiTables::evaluate`
 //! and precomputed `F128` scalar factors for bridge-weight evaluation.
 
+#[cfg(target_arch = "x86_64")]
+pub(crate) use super::x86::PreparedFactor;
+
 #[cfg(all(
     target_arch = "aarch64",
     target_feature = "neon",
@@ -69,9 +72,7 @@ pub(crate) fn phi_lookup(tables: &[[[u64; 4]; 256]; 16], bytes: [u8; 16]) -> [u6
 
     #[cfg(not(all(target_feature = "avx512f", target_feature = "avx512vl")))]
     {
-        if std::arch::is_x86_feature_detected!("avx512f")
-            && std::arch::is_x86_feature_detected!("avx512vl")
-        {
+        if super::x86::avx512() && std::arch::is_x86_feature_detected!("avx512vl") {
             // SAFETY: runtime CPUID confirmed AVX-512F and AVX-512VL.
             return unsafe { phi_lookup_avx512(tables, bytes) };
         }
@@ -462,11 +463,14 @@ mod tests {
             assert_eq!(phi_lookup(&tables, bytes), expected);
             #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
             assert_eq!(super::phi_lookup_neon(&tables, bytes), expected);
-            #[cfg(all(
-                target_arch = "aarch64",
-                target_feature = "neon",
-                target_feature = "aes",
-                target_endian = "little"
+            #[cfg(any(
+                target_arch = "x86_64",
+                all(
+                    target_arch = "aarch64",
+                    target_feature = "neon",
+                    target_feature = "aes",
+                    target_endian = "little"
+                )
             ))]
             {
                 use super::PreparedFactor;

@@ -8,6 +8,7 @@ use super::super::{
 };
 use crate::admission::Dimensions;
 use crate::bitz::plan::IntegerClass;
+use binary_jolt_arith::family::capacity::RecordType;
 use binary_jolt_arith::integer::MOpcode;
 use binary_jolt_arith::{Addon, Configuration};
 
@@ -36,11 +37,15 @@ fn dimensions(trace_bits: u8) -> Dimensions {
     }
 }
 
-fn m_key(opcode: MOpcode) -> RecordKey {
+fn integer_key(class: IntegerClass) -> RecordKey {
     RecordKey {
         component_slot: INTEGER_SLOT,
-        class_id: IntegerClass::of_opcode(opcode) as u16,
+        class_id: class as u16,
     }
+}
+
+fn m_key(opcode: MOpcode) -> RecordKey {
+    integer_key(IntegerClass::of_opcode(opcode))
 }
 
 fn family_key(slot: u8) -> RecordKey {
@@ -95,21 +100,76 @@ fn domain_cap(row: &RegistrationDescriptor, key: RecordKey) -> u64 {
     domain.max_real_records.min(1 << domain.key_log_rows_max)
 }
 
+/// Independent per-class Xbigint ceiling: `floor(2^35 / b_i^+)` capped by the outer `2^27` M
+/// total (`2^27, 2^26, 2^25, 2^24`).
+fn independent_xbigint_cap(key: RecordKey) -> u64 {
+    match key.record_type().unwrap() {
+        RecordType::M(
+            MOpcode::MUL
+            | MOpcode::MULH
+            | MOpcode::MULHSU
+            | MOpcode::MULHU
+            | MOpcode::MULW
+            | MOpcode::DIVW
+            | MOpcode::DIVUW
+            | MOpcode::REMW
+            | MOpcode::REMUW,
+        ) => 1_u64 << 27,
+        RecordType::M(MOpcode::DIV | MOpcode::DIVU | MOpcode::REM | MOpcode::REMU) => 1_u64 << 26,
+        RecordType::Bigint(flavour) => {
+            if flavour.is_inverse() {
+                1_u64 << 25
+            } else {
+                1_u64 << 24
+            }
+        }
+        RecordType::GfMultiply(_)
+        | RecordType::Keccak(_)
+        | RecordType::CarrylessMultiply(_)
+        | RecordType::StraddleLoad(_)
+        | RecordType::StraddleStore(_) => u64::MAX,
+    }
+}
+
+fn expected_limit(row: &RegistrationDescriptor, key: RecordKey, trace_bits: u8) -> u64 {
+    let base = domain_cap(row, key).min(1_u64 << trace_bits);
+    if row.fields().configuration.xbigint() {
+        base.min(independent_xbigint_cap(key))
+    } else {
+        base
+    }
+}
+
 #[test]
 fn every_pure_vertex_fits_its_cycle_budget_or_hits_its_cap() {
     for row in production_rows() {
         let configuration = row.fields().configuration;
         let mut families = native_families(configuration);
         families.extend([
-            (m_key(MOpcode::MUL), 1, "M records"),
-            (m_key(MOpcode::REM), 1, "M records"),
+            (m_key(MOpcode::MUL), 1, "M capacities"),
+            (m_key(MOpcode::REM), 1, "M capacities"),
+            (m_key(MOpcode::MULW), 1, "M capacities"),
+            (
+                integer_key(IntegerClass::Secp256k1MulMod),
+                1,
+                "bigint records",
+            ),
+            (
+                integer_key(IntegerClass::Secp256k1InvMod),
+                1,
+                "bigint records",
+            ),
         ]);
         let trace_max = 63 - row.fields().sizes.trace_bits.leading_zeros() as u8;
         for trace_bits in 1..=trace_max {
             let limits = row.record_limits(trace_bits).unwrap();
-            assert_eq!(limits.m_records, 1 << trace_bits);
+            assert_eq!(limits.m_records, 1 << trace_bits.min(27));
+            for &(key, cap) in &limits.domains {
+                let case = format!("{configuration} t={trace_bits} {key:?}");
+                assert_eq!(cap, expected_limit(&row, key, trace_bits), "{case}");
+            }
             for &(key, cycles, name) in &families {
-                let cap = domain_cap(&row, key);
+                let cap = expected_limit(&row, key, trace_bits);
                 let vertex = (1_u64 << trace_bits) / cycles;
                 if vertex == 0 {
                     continue;

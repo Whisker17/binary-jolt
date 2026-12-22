@@ -383,8 +383,7 @@ def LinkTableIdentityIff : Prop :=
 /-- **The link key of a decoded record** is the kind code of its kind, the lift of its relative
 address $8A + o$, and the lift of its value: the load result $R$ for a load (zero for a discard
 kind) and the source word $S$ for a store. Together with `LinkTableIdentityIff`, the record link
-compares exactly the kind, address and value of `Rv64i.StraddleRecord.Agrees`.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/straddle/words.rs::value_form` at `9780f8d31a` -/
+compares exactly the kind, address and value of `Rv64i.StraddleRecord.Agrees`. -/
 def RecordKeyOfDecodes : Prop :=
   ∀ (geometry : PortGeometry) (family : StraddleFamily) (reads : PointerReads geometry family)
     (row : RecordRow family (geometry.shape family)) (record : StraddleRecord)
@@ -432,7 +431,6 @@ def PortWriteSumEq : Prop :=
 /-- The old-word sum is the comparison target and the access sum is the folded read
 endpoint. The position selects the same family in both ordered lists. The three draw
 equalities identify its point, port coefficient and protection fold with the read stage's.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamPortRead` at `9780f8d31a`,
 `crates/binary-jolt-verifier/src/stages/reduce/ports/batch/members.rs::member_target` -/
 def PortReadSumsEq : Prop :=
   ∀ {O : OracleBundle} {admitted : Verifier.Admitted} {geometry : PortGeometry}
@@ -460,7 +458,6 @@ def PortReadSumsEq : Prop :=
 /-- On decoded slots, the two read claims hold exactly when the reported target compares
 the old words and the reported read address evaluates the folded comparison table. The
 comparison uses the same records as the router identity, including discarded loads.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/members.rs::PortFamily::plan_table` at `9780f8d31a`,
 `crates/binary-jolt-verifier/src/stages/reduce/ports/members.rs::PortFamily::plan_access` -/
 def PortReadClaimsIff : Prop :=
   ∀ {O : OracleBundle} (geometry : PortGeometry) (family : StraddleFamily)

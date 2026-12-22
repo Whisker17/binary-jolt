@@ -23,6 +23,8 @@ use std::sync::Arc;
 pub(super) struct PortTables {
     address: EqualityWindows,
     cycle: [EqualityWindows; 3],
+    bound_cycle: Option<Arc<CycleReads>>,
+    lift: Option<Arc<WordLift<F128>>>,
     lanes: Vec<EqualityWindows>,
     bits: EqualityWindows,
 }
@@ -40,7 +42,7 @@ impl PortTables {
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct ReadPlan {
-    pub(super) ports: Vec<PortShape>,
+    pub(super) ports: Vec<Arc<PortShape>>,
     pub(super) columns: ColumnLayout,
     cycle: PointerFactorPlan,
     pub(super) linked: bool,
@@ -50,6 +52,7 @@ pub(super) struct ReadPlan {
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct PortShape {
+    first: usize,
     pub(super) head: PointerFactorPlan,
     pub(super) entries: Vec<HeadEntry>,
     pub(super) chunks: usize,
@@ -73,63 +76,70 @@ impl PortShape {
 
 impl ReadPlan {
     pub(super) fn new(family: &PortFamily, linked: bool) -> Result<Self, PortError> {
-        let ports = family
-            .bases
-            .iter()
-            .enumerate()
-            .map(|(port, layout)| {
-                let lane = family.port_lane_bits(port);
-                if lane > layout.bits() {
-                    return Err(PortError::Geometry(
-                        "a port length exceeds its lane cube or RAM domain",
-                    ));
+        let mut ports: Vec<Arc<PortShape>> = Vec::with_capacity(family.bases.len());
+        for (port, layout) in family.bases.iter().enumerate() {
+            let lane = family.port_lane_bits(port);
+            if lane > layout.bits() {
+                return Err(PortError::Geometry(
+                    "a port length exceeds its lane cube or RAM domain",
+                ));
+            }
+            let words = family.port_words(port);
+            let padding_all_covered = family
+                .segments
+                .bases
+                .get(port)
+                .is_some_and(|base| padding_all_covered(layout, base));
+            // Segment identities belong to the endpoint. Only padding coverage
+            // affects the shape of a port's local reads.
+            if let Some(shared) = ports.iter().find(|shape| {
+                shape.padding_all_covered == padding_all_covered
+                    && family.port_lane_bits(shape.first) == lane
+                    && family.bases.get(shape.first) == Some(layout)
+                    && shape.bounds.iter().map(|(n, _)| n).eq(&words)
+            }) {
+                ports.push(Arc::clone(shared));
+                continue;
+            }
+            let bounds = words
+                .into_iter()
+                .map(|words| Ok((words, ScalarPlan::bounds(layout, words - 1)?)))
+                .collect::<Result<Vec<_>, PortError>>()?;
+            let head = PointerFactorPlan::new(layout, lane);
+            let mut products = head.flat_products();
+            let mut head_order = Vec::with_capacity(head.count());
+            let mut ordinals = vec![None; head.count()];
+            for entry in &mut products {
+                if let Some(ordinal) = ordinals.get_mut(*entry) {
+                    let stored = ordinal.get_or_insert_with(|| {
+                        head_order.push(*entry);
+                        head_order.len() - 1
+                    });
+                    *entry = *stored;
                 }
-                let bounds = family
-                    .port_words(port)
-                    .into_iter()
-                    .map(|words| Ok((words, ScalarPlan::bounds(layout, words - 1)?)))
-                    .collect::<Result<Vec<_>, PortError>>()?;
-                let head = PointerFactorPlan::new(layout, lane);
-                let mut products = head.flat_products();
-                let mut head_order = Vec::with_capacity(head.count());
-                let mut ordinals = vec![None; head.count()];
-                for entry in &mut products {
-                    if let Some(ordinal) = ordinals.get_mut(*entry) {
-                        let stored = ordinal.get_or_insert_with(|| {
-                            head_order.push(*entry);
-                            head_order.len() - 1
-                        });
-                        *entry = *stored;
-                    }
-                }
-                let chunks = layout.chunks().len();
-                let product_count = products.len().checked_div(chunks).unwrap_or(1);
-                Ok(PortShape {
-                    entries: head.entries().collect(),
-                    chunks,
-                    lanes: layout
-                        .chunks()
-                        .iter()
-                        .map(|chunk| {
-                            chunk.bits.start.min(lane) as u8..chunk.bits.end.min(lane) as u8
-                        })
-                        .collect(),
-                    products,
-                    head_order,
-                    product_count,
-                    head,
-                    address: (!bounds.is_empty())
-                        .then(|| ScalarPlan::byte_address(layout, &family.ram))
-                        .transpose()?,
-                    bounds,
-                    padding_all_covered: family
-                        .segments
-                        .bases
-                        .get(port)
-                        .is_some_and(|base| padding_all_covered(layout, base)),
-                })
-            })
-            .collect::<Result<Vec<_>, PortError>>()?;
+            }
+            let chunks = layout.chunks().len();
+            let product_count = products.len().checked_div(chunks).unwrap_or(1);
+            ports.push(Arc::new(PortShape {
+                first: port,
+                entries: head.entries().collect(),
+                chunks,
+                lanes: layout
+                    .chunks()
+                    .iter()
+                    .map(|chunk| chunk.bits.start.min(lane) as u8..chunk.bits.end.min(lane) as u8)
+                    .collect(),
+                products,
+                head_order,
+                product_count,
+                head,
+                address: (!bounds.is_empty())
+                    .then(|| ScalarPlan::byte_address(layout, &family.ram))
+                    .transpose()?,
+                bounds,
+                padding_all_covered,
+            }));
+        }
         Ok(Self {
             columns: ColumnLayout::new(family, &ports),
             ports,
@@ -143,6 +153,7 @@ impl ReadPlan {
     pub(super) fn port(&self, port: usize) -> Result<&PortShape, PortError> {
         self.ports
             .get(port)
+            .map(AsRef::as_ref)
             .ok_or(PortError::Geometry("a read names an absent port"))
     }
 
@@ -173,22 +184,24 @@ impl ReadPlan {
             .iter()
             .any(|port| port.address.is_some())
             .then(|| {
-                let weights = bits
+                let weights: &[F128; 64] = bits
                     .as_ref()
                     .and_then(|bits| bits.as_slice().try_into().ok())
                     .ok_or(PortError::Geometry("a bit point of six coordinates"))?;
-                Ok::<_, PortError>(WordLift::from_bit_weights(weights))
+                let lift = tables
+                    .lift
+                    .get_or_insert_with(|| Arc::new(WordLift::from_bit_weights(*weights)));
+                Ok::<_, PortError>(Arc::clone(lift))
             })
             .transpose()?;
         let mut address_eq = std::mem::take(&mut tables.address);
         let lane_eq = tables.lane(suffix)?;
         let lanes = Arc::clone(lane_eq.table(lane, 0..lane.len())?);
-        let ports = self
-            .ports
-            .iter()
-            .zip(&family.bases)
-            .enumerate()
-            .map(|(port, (shape, layout))| {
+        let mut ports: Vec<PortPointers> = Vec::with_capacity(self.ports.len());
+        for (port, (shape, layout)) in self.ports.iter().zip(&family.bases).enumerate() {
+            let base = if let Some(previous) = ports.get(shape.first) {
+                Arc::clone(&previous.base)
+            } else {
                 let lane = lane.get(..family.port_lane_bits(port)).unwrap_or_default();
                 let head = shape.head.bind_with_tables(
                     layout,
@@ -205,42 +218,62 @@ impl ReadPlan {
                 let address = shape
                     .address
                     .as_ref()
-                    .map(|address| address.bind(layout, lift.as_ref()))
+                    .map(|address| address.bind(layout, lift.as_deref()))
                     .transpose()?;
-                let certificate = mirror
-                    .map(|mirror| {
-                        let coefficients = mirror
-                            .get(port)
-                            .ok_or(PortError::Geometry("mirror coefficients per port"))?;
-                        Ok::<_, PortError>(MirrorCertificate::new_with_tables(
-                            layout,
-                            &head,
-                            &points.a_ram,
-                            coefficients.clone(),
-                            &mut address_eq,
-                        )?)
-                    })
-                    .transpose()?;
-                Ok(PortPointers {
+                Arc::new(BaseReads {
                     head,
                     bounds,
                     address,
-                    certificate,
                 })
-            })
-            .collect::<Result<Vec<_>, PortError>>()?;
+            };
+            let certificate = mirror
+                .map(|mirror| {
+                    let coefficients = mirror
+                        .get(port)
+                        .ok_or(PortError::Geometry("mirror coefficients per port"))?;
+                    Ok::<_, PortError>(MirrorCertificate::new_with_tables(
+                        layout,
+                        &base.head,
+                        &points.a_ram,
+                        coefficients.clone(),
+                        &mut address_eq,
+                    )?)
+                })
+                .transpose()?;
+            ports.push(PortPointers { base, certificate });
+        }
         tables.address = address_eq;
-        let [read, value, link] = &mut tables.cycle;
-        let cycle = |point, table| {
-            self.cycle.bind_with_tables(
-                &family.cycle,
-                points.cycle(point),
-                &[],
-                table,
-                &mut EqualityWindows::default(),
-            )
+        let cycles = if let Some(bound) = tables
+            .bound_cycle
+            .as_ref()
+            .filter(|bound| bound.layout == family.cycle)
+        {
+            Arc::clone(bound)
+        } else {
+            let [read, value, link] = &mut tables.cycle;
+            let cycle = |point, table| {
+                self.cycle.bind_with_tables(
+                    &family.cycle,
+                    points.cycle(point),
+                    &[],
+                    table,
+                    &mut EqualityWindows::default(),
+                )
+            };
+            let bound = Arc::new(CycleReads {
+                layout: family.cycle.clone(),
+                read: cycle(CyclePoint::Read, read)?,
+                value: cycle(CyclePoint::Value, value)?,
+                link: points
+                    .r_3
+                    .is_some()
+                    .then(|| cycle(CyclePoint::Link, link))
+                    .transpose()?,
+            });
+            tables.bound_cycle = Some(Arc::clone(&bound));
+            bound
         };
-        let base = ports.first().and_then(|port| port.address.as_ref());
+        let base = ports.first().and_then(|port| port.base.address.as_ref());
         Ok(PortReads {
             straddle: StraddleReads::bind(
                 family,
@@ -248,17 +281,9 @@ impl ReadPlan {
                 mirror,
                 base,
                 &self.cycle,
-                lift.as_ref(),
+                lift.as_deref(),
             )?,
-            cycles: [
-                cycle(CyclePoint::Read, read)?,
-                cycle(CyclePoint::Value, value)?,
-            ],
-            link: points
-                .r_3
-                .is_some()
-                .then(|| cycle(CyclePoint::Link, link))
-                .transpose()?,
+            cycles,
             ports,
             bits,
             lanes,
@@ -268,20 +293,30 @@ impl ReadPlan {
     }
 }
 
-struct PortPointers {
+struct BaseReads {
     head: PointerFactor,
     bounds: Vec<PointerScalar>,
     address: Option<PointerScalar>,
+}
+
+struct PortPointers {
+    base: Arc<BaseReads>,
     certificate: Option<MirrorCertificate>,
+}
+
+struct CycleReads {
+    layout: PointerLayout,
+    read: PointerFactor,
+    value: PointerFactor,
+    link: Option<PointerFactor>,
 }
 
 pub struct PortReads {
     ports: Vec<PortPointers>,
-    cycles: [PointerFactor; 2],
-    link: Option<PointerFactor>,
+    cycles: Arc<CycleReads>,
     straddle: Option<StraddleReads>,
     pub(super) plan: Arc<ReadPlan>,
-    pub(super) lift: Option<WordLift<F128>>,
+    pub(super) lift: Option<Arc<WordLift<F128>>>,
     pub(super) bits: Option<Arc<Vec<F128>>>,
     pub(super) lanes: Arc<Vec<F128>>,
 }
@@ -311,7 +346,7 @@ impl PortReads {
     }
 
     pub(crate) fn head(&self, port: usize) -> Result<&PointerFactor, PortError> {
-        Ok(&self.port(port)?.head)
+        Ok(&self.port(port)?.base.head)
     }
 
     #[cfg(test)]
@@ -325,14 +360,18 @@ impl PortReads {
     }
 
     fn scalars(&self, port: usize) -> Result<impl Iterator<Item = &PointerScalar>, PortError> {
-        let pointers = self.port(port)?;
+        let pointers = &self.port(port)?.base;
         Ok(pointers.bounds.iter().chain(&pointers.address))
     }
 
     pub(crate) fn address(&self, port: usize) -> Result<&PointerScalar, PortError> {
-        self.port(port)?.address.as_ref().ok_or(PortError::Geometry(
-            "an address read of a port no flavour uses",
-        ))
+        self.port(port)?
+            .base
+            .address
+            .as_ref()
+            .ok_or(PortError::Geometry(
+                "an address read of a port no flavour uses",
+            ))
     }
 
     pub(crate) fn certificate(&self, port: usize) -> Result<&MirrorCertificate, PortError> {
@@ -352,14 +391,14 @@ impl PortReads {
 
     pub(crate) fn cycle(&self, point: CyclePoint) -> &PointerFactor {
         match point {
-            CyclePoint::Read => &self.cycles[0],
-            CyclePoint::Value => &self.cycles[1],
-            CyclePoint::Link => self.link.as_ref().unwrap_or(&self.cycles[0]),
+            CyclePoint::Read => &self.cycles.read,
+            CyclePoint::Value => &self.cycles.value,
+            CyclePoint::Link => self.cycles.link.as_ref().unwrap_or(&self.cycles.read),
         }
     }
 
     pub(crate) fn linked(&self) -> bool {
-        self.link.is_some()
+        self.cycles.link.is_some()
     }
 
     /// The linear read of a pointer functional, including its public constant;
@@ -444,10 +483,7 @@ impl PortReads {
     /// Borrowed fast path for `read`: avoids `Cow` when the functional is backed
     /// directly by stored `AuxRead`s (everything except uncovered `Padding`).
     #[inline]
-    pub(super) fn read_ref(
-        &self,
-        functional: Functional,
-    ) -> Result<Option<&AuxRead>, PortError> {
+    pub(super) fn read_ref(&self, functional: Functional) -> Result<Option<&AuxRead>, PortError> {
         let missing = PortError::Geometry("a functional outside the compiled reads");
         let aux = match functional {
             Functional::Word(_) | Functional::Flag(_) => return Ok(None),
@@ -507,10 +543,7 @@ impl PortReads {
         }
         if matches!(functional, Functional::Padding { .. }) {
             let missing = PortError::Geometry("a functional outside the compiled reads");
-            return Ok(self
-                .read(family, functional)?
-                .ok_or(missing)?
-                .constant());
+            return Ok(self.read(family, functional)?.ok_or(missing)?.constant());
         }
         Ok(F128::from_raw(0))
     }
@@ -521,7 +554,7 @@ fn padding_all_covered(layout: &PointerLayout, base: &PointerSegments) -> bool {
     if base.chunks.len() != layout.chunks().len() {
         return false;
     }
-    if base.chunks.is_empty() {
+    if base.chunks.is_empty() || base.packed_start(layout).is_some() {
         return true;
     }
     let mut intervals: Vec<(usize, usize)> = base

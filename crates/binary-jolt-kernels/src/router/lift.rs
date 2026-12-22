@@ -839,7 +839,7 @@ fn bind_into(source: &[F128], target: &mut [F128], bound: &[F128]) {
 fn bind_in_place(values: &mut [F128], len: usize, bound: &[F128]) {
     match *bound {
         [] => {}
-        [r0] => F128::fold_adjacent_assign(values, r0),
+        [r0] => crate::simd::fold(values, r0),
         [r0, r1] => {
             let r01 = r0 * r1;
             for row in 0..len {

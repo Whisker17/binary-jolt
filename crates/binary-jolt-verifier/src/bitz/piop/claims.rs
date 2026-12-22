@@ -218,7 +218,11 @@ fn weighted_constants<'q>(
 ) -> Residue<'q> {
     let mut sum = fq.zero();
     for (form, lambda) in weighted_forms(equations, equation_slots, lambdas) {
-        let constant = form.constant_term(&InField(fq));
+        // Bigint constants have shifts spanning several limbs. Lift their
+        // signed digits with the same radix reduction as the slice terms.
+        let constant = constant_terms(form).fold(fq.zero(), |sum, term| {
+            fq.add(sum, InField(fq).coefficient(term))
+        });
         if !constant.is_zero() {
             sum = recipe::accumulate(
                 sum,

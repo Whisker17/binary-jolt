@@ -1,12 +1,12 @@
-import BinaryJoltQed.Spec.Full.Defs.Registration
+import BinaryJoltQed.Spec.Full.Defs.Registration.Epoch1
 
 /-!
-# The epoch-5 record header
+# Epoch-5 and epoch-1 record headers
 
-An epoch-5 proof declares one entry per present record type: an exact capacity, and for an M or
-Xbigint class also a record count. Absence differs from a present type with no record in use. The
-verifier checks the entries against the registration and charges one cycle per declared record
-slot.
+An epoch-5 proof declares an exact capacity for each present record type and a record count for
+each M or Xbigint class. Epoch 1 extends counts to every public class. A present class with zero
+live records still reserves capacity. Both headers charge one cycle per reserved slot and check
+the integer budget on these capacities.
 
 ## Main definitions
 
@@ -14,9 +14,13 @@ slot.
 * `RecordEntries.encode`: the record block of the header.
 * `Header`: the registered execution header of proof kinds 2 to 4.
 * `capacityCharge`: the cycles that the declared capacities reserve.
+* `xbigintRecordBudget`: the joint M and Xbigint budget shared by both headers.
 * `sizeByte`, `KeccakNative`, `keccakNative`: the exponents derived from the capacities.
 * `Registration.capacitiesAdmitted`: `RegistrationDescriptor::check_capacities`.
 * `ladderK`: the prover's default rounding of a record count to a capacity.
+* `Epoch1.RecordEntries`, `Epoch1.familyCapacity`, `Epoch1.familyLive`,
+  `Epoch1.Registration.capacitiesAdmitted`: the epoch-1 header, whose public classes all carry
+  counts.
 -/
 
 namespace BinaryJoltQed.Full
@@ -117,6 +121,96 @@ call. `crates/binary-jolt-arith/src/family/capacity.rs::capacity_charge` -/
 def capacityCharge (entries : RecordEntries) : ℕ :=
   (entries.map (·.capacity)).sum
 
+/-- The slots reserved for all M opcodes, including slots without a live record.
+`crates/binary-jolt-verifier/src/admission/descriptor/capacity.rs::RegistrationDescriptor::check_capacities` -/
+def mCapacity (entries : RecordEntries) : ℕ :=
+  ((List.finRange 13).map fun i => entries.capacityOf (.m i)).sum
+
+/-- `u32::count_ones`: the number of set bits. -/
+def popcount (n : ℕ) : ℕ :=
+  ((List.range (bitWidth n)).filter n.testBit).length
+
+/-- `tile_charge(capacity)`: the most set bits of a record count up to the capacity.
+`crates/binary-jolt-arith/src/family/capacity.rs::tile_charge` -/
+def tileCharge (capacity : ℕ) : ℕ :=
+  max (popcount capacity) (if capacity = 0 then 0 else Nat.log2 capacity)
+
+/-- The summed declared M capacities: $\sum_c \mathrm{cap}_c$.
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::IntegerRecordBudget` -/
+def mRecordCount (entries : RecordEntries) : ℕ :=
+  (entries.map fun entry =>
+    match entry.type with
+    | .m _ => entry.capacity
+    | _ => 0).sum
+
+/-- The summed declared Xbigint capacities: $\sum_f \mathrm{cap}_f$.
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::IntegerRecordBudget` -/
+def bigintRecordCount (entries : RecordEntries) : ℕ :=
+  (entries.map fun entry =>
+    match entry.type with
+    | .bigint _ => entry.capacity
+    | _ => 0).sum
+
+/-- The BitZ logical bits of the declared M capacities.
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::IntegerRecordBudget` -/
+def mLogicalBits (entries : RecordEntries) : ℕ :=
+  (entries.map fun entry =>
+    match entry.type with
+    | .m opcode => mOpcodeLogicalBits opcode * entry.capacity
+    | _ => 0).sum
+
+/-- The BitZ logical bits of the declared Xbigint capacities.
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::IntegerRecordBudget` -/
+def bigintLogicalBits (entries : RecordEntries) : ℕ :=
+  (entries.map fun entry =>
+    match entry.type with
+    | .bigint flavour => bigintFlavourLogicalBits flavour * entry.capacity
+    | _ => 0).sum
+
+/-- The widened BitZ logical bits of the declared integer capacities:
+$\sum_i 2^{\lceil \log_2 b_i \rceil} \cdot \mathrm{cap}_i$.
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::IntegerRecordBudget` -/
+def integerWideLogicalBits (entries : RecordEntries) : ℕ :=
+  (entries.map fun entry =>
+    match entry.type with
+    | .m opcode => mOpcodeWideLogicalBits opcode * entry.capacity
+    | .bigint flavour => bigintFlavourWideLogicalBits flavour * entry.capacity
+    | _ => 0).sum
+
+/-- The summed tile charge of the declared integer capacities:
+$\sum_i \mathrm{tile\_charge}(\mathrm{cap}_i)$.
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::IntegerRecordBudget` -/
+def integerTileCharge (entries : RecordEntries) : ℕ :=
+  (entries.map fun entry =>
+    match entry.type with
+    | .m _ | .bigint _ => tileCharge entry.capacity
+    | _ => 0).sum
+
+/-- The seven branches of `IntegerRecordBudget::check_complete` for Xbigint configurations.
+Both headers check the aggregate M cap separately for every configuration.
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::IntegerRecordBudget::check_complete` -/
+def xbigintRecordBudget (cfg : Configuration) (entries : RecordEntries) : Bool :=
+  if !cfg.xbigint then
+    true
+  else
+    let mCount := mRecordCount entries
+    let bCount := bigintRecordCount entries
+    let mBits := mLogicalBits entries
+    let bBits := bigintLogicalBits entries
+    let totalBits := mBits + bBits
+    let wideBits := integerWideLogicalBits entries
+    let charge := integerTileCharge entries
+    decide (totalBits ≤ xbigintJointLogicalBitsMax) ||
+      (decide (totalBits ≤ xbigintMidLogicalBitsMax) &&
+        decide (charge ≤ xbigintMidTileChargeMax)) ||
+      (decide (wideBits ≤ xbigintWideLogicalBitsMax) &&
+        decide (charge ≤ xbigintWideTileChargeMax)) ||
+      decide (mCount + bCount ≤ xbigintJointRecordsMax) ||
+      (decide (bCount = 0) &&
+        (decide (mCount ≤ xbigintMOnlyRecordsMax) ||
+          decide (mBits ≤ xbigintSingleFamilyLogicalBitsMax))) ||
+      (decide (mCount = 0) && decide (bBits ≤ xbigintSingleFamilyLogicalBitsMax))
+
 /-- The header reader accepts the record block of a header: valid entries of enabled families
 whose capacities fit in the $2^{\mathrm{logT}}$ cycles.
 `crates/binary-jolt-verifier/src/proof/execution_header.rs::RegisteredHeaderLayout::read` -/
@@ -192,7 +286,8 @@ def RecordDomain.admitsType (domain : RecordDomain) (entries : RecordEntries)
 
 /-- `RegistrationDescriptor::check_capacities`. The trace exponent is admitted, and each record
 type of each key passes the key's domain. No entry names a type outside the keys, and the
-capacities fit the trace. Epoch 5 checks a capacity against `maxRealRecords` only.
+capacities fit the trace. Together the M classes reserve at most $2^{27}$ records, and Xbigint
+configurations additionally satisfy the seven-branch integer record law.
 `crates/binary-jolt-verifier/src/admission/descriptor/capacity.rs::RegistrationDescriptor::check_capacities` -/
 def Registration.capacitiesAdmitted (r : Registration) (logT : ℕ) (entries : RecordEntries) :
     Bool :=
@@ -201,7 +296,8 @@ def Registration.capacitiesAdmitted (r : Registration) (logT : ℕ) (entries : R
     (domainKeys r.configuration).all (fun key =>
       key.recordTypes.all fun type => (r.domain key).admitsType entries type) &&
     (types.filter fun type => (entries.get type).isSome).length == entries.length &&
-    capacityCharge entries ≤ 2 ^ logT
+    decide (capacityCharge entries ≤ 2 ^ logT ∧ mCapacity entries ≤ mCapacityMax ∧
+      xbigintRecordBudget r.configuration entries = true)
 
 /-! ### Prover rounding -/
 
@@ -222,13 +318,175 @@ def ladderK (k count : ℕ) : Option ℕ :=
       else (count + 2 ^ shift - 1) / 2 ^ shift * 2 ^ shift
     if rounded < 2 ^ 32 then some rounded else none
 
-/-- `u32::count_ones`: the number of set bits. -/
-def popcount (n : ℕ) : ℕ :=
-  ((List.range (bitWidth n)).filter n.testBit).length
-
-/-- `tile_charge(capacity)`: the most set bits of a record count up to the capacity.
-`crates/binary-jolt-arith/src/family/capacity.rs::tile_charge` -/
-def tileCharge (capacity : ℕ) : ℕ :=
-  max (popcount capacity) (if capacity = 0 then 0 else Nat.log2 capacity)
-
 end BinaryJoltQed.Full
+
+/-! ### The epoch-1 header -/
+
+namespace BinaryJoltQed.Full.Epoch1
+
+open Bytecode
+
+/-- One present record type of the epoch-1 header. Every public class carries a live count, even
+when it is zero. `crates/binary-jolt-arith/src/family/capacity/entries.rs::RecordEntry` -/
+structure RecordEntry where
+  /-- The record type. -/
+  type : RecordType
+  /-- The exact number of reserved record slots. -/
+  capacity : ℕ
+  /-- The live count, present exactly when the type has one. -/
+  count : Option ℕ
+  deriving DecidableEq, Repr
+
+/-- The checks of `RecordEntry::new` and the 32-bit wire fields: the count is present exactly for
+types with a count, the capacity is positive and below $2^{32}$, and the count is at most the
+capacity.
+`crates/binary-jolt-arith/src/family/capacity/entries.rs::RecordEntry::new`,
+`crates/binary-jolt-arith/src/family/capacity.rs::check_capacity` -/
+def RecordEntry.valid (entry : RecordEntry) : Bool :=
+  entry.type.hasCount == entry.count.isSome &&
+    0 < entry.capacity &&
+    entry.capacity < 2 ^ 32 &&
+    entry.count.getD 0 ≤ entry.capacity
+
+/-- The declared record types in strictly increasing ID order.
+`crates/binary-jolt-arith/src/family/capacity/entries.rs::RecordEntries` -/
+abbrev RecordEntries := List RecordEntry
+
+/-- Every entry is valid, and the IDs strictly increase. Like `Header.wellFormed`, it projects
+acceptance only.
+`crates/binary-jolt-arith/src/family/capacity/entries.rs::RecordEntries::new` -/
+def RecordEntries.valid (entries : RecordEntries) : Bool :=
+  entries.all RecordEntry.valid && strictlyIncreasing (entries.map (·.type.id))
+
+/-- The entry of a record type, `none` when the type is absent.
+`crates/binary-jolt-arith/src/family/capacity/entries.rs::RecordEntries::get` -/
+def RecordEntries.get (entries : RecordEntries) (type : RecordType) : Option RecordEntry :=
+  entries.find? (·.type == type)
+
+/-- The capacity of a record type, zero when it is absent. -/
+def RecordEntries.capacityOf (entries : RecordEntries) (type : RecordType) : ℕ :=
+  ((entries.get type).map (·.capacity)).getD 0
+
+/-- The live count of a record type, zero when it is absent or has no count. -/
+def RecordEntries.liveCount (entries : RecordEntries) (type : RecordType) : ℕ :=
+  ((entries.get type).bind (·.count)).getD 0
+
+/-- Every entry has a family that the configuration selects.
+`crates/binary-jolt-verifier/src/proof/execution_header/stream.rs::read_header` -/
+def RecordEntries.enabled (entries : RecordEntries) (cfg : Configuration) : Bool :=
+  entries.all fun entry => entry.type.family.enabled cfg
+
+/-- The entries of the staged native block: every type outside M and Xbigint. The filter reads
+the whole list, since the later binary and crossing IDs follow the integer IDs.
+`crates/binary-jolt-verifier/src/format.rs::RecordBlock::entries` -/
+def RecordEntries.native (entries : RecordEntries) : RecordEntries :=
+  entries.filter fun entry => !entry.type.isInteger
+
+/-- The M and Xbigint entries in the shared budget's representation. Binary and crossing classes
+also carry counts in epoch 1, but only integer classes contribute to this budget.
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::IntegerRecordBudget::add_record` -/
+def RecordEntries.integerEntries (entries : RecordEntries) : Full.RecordEntries :=
+  entries.filterMap fun entry =>
+    match entry.type with
+    | .m opcode => some ⟨.m opcode, entry.capacity, entry.count⟩
+    | .bigint flavour => some ⟨.bigint flavour, entry.capacity, entry.count⟩
+    | _ => none
+
+/-- The record block: the entry count, then per entry its ID, its 32-bit capacity and, when
+present, its 32-bit live count. `crates/binary-jolt-verifier/src/format.rs::RecordBlock::write` -/
+def RecordEntries.encode (entries : RecordEntries) : List UInt8 :=
+  UInt8.ofNat entries.length ::
+    entries.flatMap fun entry =>
+      UInt8.ofNat entry.type.id :: le32 entry.capacity ++ (entry.count.map le32).getD []
+
+/-- The transcript words of the entries: their number, then per entry `id + 256 · capacity` and,
+when present, the live count. A count of zero is still a word.
+`crates/binary-jolt-arith/src/family/capacity/entries.rs::RecordEntries::statement_words` -/
+def RecordEntries.statementWords (entries : RecordEntries) : List ℕ :=
+  entries.length ::
+    entries.flatMap fun entry =>
+      (entry.type.id + 2 ^ 8 * entry.capacity) :: (entry.count.map ([·])).getD []
+
+/-- The reservation of a family: the sum of its class capacities.
+`crates/binary-jolt-arith/src/family/capacity/entries.rs::RecordEntries::family_capacity` -/
+def familyCapacity (entries : RecordEntries) (kind : FamilyKind) : ℕ :=
+  ((entries.filter (·.type.family == kind)).map (·.capacity)).sum
+
+/-- The public population of a family: the sum of its class live counts.
+`crates/binary-jolt-arith/src/family/dyadic_tiles.rs::DyadicTiledTable::live` -/
+def familyLive (entries : RecordEntries) (kind : FamilyKind) : ℕ :=
+  ((entries.filter (·.type.family == kind)).map (·.count.getD 0)).sum
+
+/-- The cycles that the declared capacities reserve: one per record slot of every type, each
+Keccak partition included. `crates/binary-jolt-arith/src/family/capacity.rs::capacity_charge` -/
+def capacityCharge (entries : RecordEntries) : ℕ :=
+  (entries.map (·.capacity)).sum
+
+/-- The size byte of a family slot of the statement: zero for absence and $1 + \lceil\log_2 B\rceil$
+for a positive reservation $B$. A Keccak slot reads its partition. Every other flag family reads
+the sum over its classes. M and Xbigint have no flag slot.
+`crates/binary-jolt-verifier/src/statement/records.rs::Flags::capacity`,
+`crates/binary-jolt-verifier/src/statement/records.rs::Flags::exponent` -/
+def familyExponent (entries : RecordEntries) (kind : FamilyKind) (sponge : Bool) : ℕ :=
+  match kind with
+  | .keccak => sizeByte (entries.capacityOf (.keccak sponge))
+  | .integerM => 0
+  | .bigint => 0
+  | _ => sizeByte (familyCapacity entries kind)
+
+/-- The Keccak geometry of the entries: each present partition contributes the exponent of its
+capacity. `crates/binary-jolt-arith/src/keccak.rs::KeccakNative::from_entries` -/
+def keccakNative (entries : RecordEntries) : Option KeccakNative :=
+  let local? := fun sponge => (entries.get (.keccak sponge)).map fun entry => clog2 entry.capacity
+  KeccakNative.ofLocal (local? false) (local? true)
+
+/-- The registered execution header after the trace exponent: the RAM exponent, the epoch-1
+record entries and the final PC.
+`crates/binary-jolt-verifier/src/proof/execution_header/stream.rs::read_header` -/
+structure Header (logT : ℕ) where
+  /-- The RAM word-address exponent `log_K_ram`. -/
+  logKRam : UInt8
+  /-- The record entries. -/
+  records : RecordEntries
+  /-- The program counter that the prover claims after the last cycle. -/
+  finalPc : UInt64
+
+/-- The header reader accepts the record block: valid entries of enabled families whose
+capacities fit in the $2^{\mathrm{logT}}$ cycles. The Boolean projects acceptance only: Rust
+checks order and enablement before it reads a capacity and debits each entry at once, so the
+first error Rust reports and its variant are not modeled here.
+`crates/binary-jolt-verifier/src/format.rs::RecordBlock::read_checked`,
+`crates/binary-jolt-verifier/src/proof/execution_header.rs::RegisteredHeaderLayout::classes`,
+`crates/binary-jolt-verifier/src/proof/execution_header/stream.rs::Header::records` -/
+def Header.wellFormed {logT : ℕ} (header : Header logT) (cfg : Configuration) : Bool :=
+  header.records.valid && header.records.enabled cfg && capacityCharge header.records ≤ 2 ^ logT
+
+/-- The registration accepts the trace exponent: at most `LOG_T_MAX` and in the trace mask.
+`crates/binary-jolt-verifier/src/admission/descriptor/domain.rs::RegistrationDescriptor::check_trace_exponent` -/
+def Registration.traceAdmitted (r : Registration) (logT : ℕ) : Bool :=
+  logT ≤ logTMax && maskContains r.sizes.traceBits logT
+
+/-- One record type passes its domain: a present type has capacity at most `maxRealRecords`, and
+an absent type needs a domain that allows absence. -/
+def admitsType (domain : RecordDomain) (entries : RecordEntries) (type : RecordType) : Bool :=
+  match entries.get type with
+  | some entry => entry.capacity ≤ domain.maxRealRecords
+  | none => domain.allowAbsent
+
+/-- `RegistrationDescriptor::check_capacities`. The trace exponent is admitted, each class of each
+key passes the key's domain, no entry names a type outside the keys, and the capacities of all
+types together fit the trace. M classes together reserve at most $2^{27}$ slots. Xbigint
+configurations also satisfy the joint integer budget on declared capacities. Like
+`Header.wellFormed`, it projects acceptance only and omits Rust's rejection order and error variants.
+`crates/binary-jolt-verifier/src/admission/descriptor/capacity.rs::RegistrationDescriptor::check_capacities` -/
+def Registration.capacitiesAdmitted (r : Registration) (logT : ℕ) (entries : RecordEntries) :
+    Bool :=
+  let types := (domainKeys r.configuration).flatMap DomainKey.recordTypes
+  r.traceAdmitted logT &&
+    (domainKeys r.configuration).all (fun key =>
+      key.recordTypes.all fun type => admitsType (r.domain key) entries type) &&
+    (types.filter fun type => (entries.get type).isSome).length == entries.length &&
+    decide (capacityCharge entries ≤ 2 ^ logT ∧ familyCapacity entries .integerM ≤ mCapacityMax ∧
+      xbigintRecordBudget r.configuration entries.integerEntries = true)
+
+end BinaryJoltQed.Full.Epoch1

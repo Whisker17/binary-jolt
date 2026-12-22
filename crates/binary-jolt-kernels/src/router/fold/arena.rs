@@ -235,9 +235,7 @@ impl<'a> ArenaPool<'a> {
         // Ensure dst has every touched slot allocated before parallel XOR merge.
         let mut touched_slots: Vec<(usize, usize, usize)> = Vec::new();
         for src in &arenas {
-            for (d, &s) in dst.hist.iter_mut().zip(&src.hist) {
-                *d += s;
-            }
+            crate::simd::xor_assign(&mut dst.hist, &src.hist);
             for (flat, &off) in src.slot_offsets.iter().enumerate() {
                 if off.is_some() && dst.slot_offsets[flat].is_none() {
                     let len = self.layout.slot_lens[flat];
@@ -269,9 +267,7 @@ impl<'a> ArenaPool<'a> {
                 for src in &arenas {
                     if let Some(start) = decode_offset(src.slot_offsets[flat]) {
                         let s = &src.data[start..start + d.len()];
-                        for (left, &right) in d.iter_mut().zip(s) {
-                            *left += right;
-                        }
+                        crate::simd::xor_assign(d, s);
                     }
                 }
             });
@@ -281,9 +277,7 @@ impl<'a> ArenaPool<'a> {
                 for src in &arenas {
                     if let Some(start) = decode_offset(src.slot_offsets[flat]) {
                         let s = &src.data[start..start + len];
-                        for (left, &right) in d.iter_mut().zip(s) {
-                            *left += right;
-                        }
+                        crate::simd::xor_assign(d, s);
                     }
                 }
             }
@@ -291,9 +285,7 @@ impl<'a> ArenaPool<'a> {
         if !dst.rows.is_empty() && !arenas.is_empty() {
             if dst.rows.len() <= 4096 {
                 for src in &arenas {
-                    for (left, &right) in dst.rows.iter_mut().zip(&src.rows) {
-                        *left += right;
-                    }
+                    crate::simd::xor_assign(&mut dst.rows, &src.rows);
                 }
             } else {
                 dst.rows
@@ -303,9 +295,7 @@ impl<'a> ArenaPool<'a> {
                         let start = chunk * 4096;
                         let end = start + out.len();
                         for src in &arenas {
-                            for (left, &right) in out.iter_mut().zip(&src.rows[start..end]) {
-                                *left += right;
-                            }
+                            crate::simd::xor_assign(out, &src.rows[start..end]);
                         }
                     });
             }

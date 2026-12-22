@@ -1,5 +1,6 @@
 //! Checked adjacent-row folds with disjoint chunk prefixes.
 
+use jolt_field::F128;
 use rayon::prelude::*;
 use thiserror::Error;
 
@@ -94,6 +95,25 @@ impl DenseFoldPlan {
             });
         }
         self.bind_prefix(values, bind);
+        Ok(())
+    }
+
+    pub(crate) fn bind_field_chunk<const N: usize>(
+        self,
+        values: &mut [F128],
+        r: F128,
+    ) -> Result<(), DenseFoldError> {
+        if self.lanes != N || values.len() != self.prefix {
+            return self.bind_chunk(values, |a, b| a + r * (a + b));
+        }
+        if N == 1 {
+            crate::simd::fold(values, r);
+        } else {
+            let rows = values.as_chunks_mut::<N>().0;
+            for i in 0..rows.len() / 2 {
+                rows[i] = crate::simd::bind(rows[2 * i], rows[2 * i + 1], r);
+            }
+        }
         Ok(())
     }
 

@@ -296,7 +296,7 @@ impl BigintRecordReduction {
         point: &[F128],
         values: &[F128],
     ) -> Result<Vec<TensorClaim>, VerifierError> {
-        self.claims(point, values)
+        self.certificate.bigint_claims_with(point, values, true)
     }
 }
 

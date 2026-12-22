@@ -1,5 +1,7 @@
 //! Keep the grouping, not the old frames, when a parent consumes its children.
 
+use binary_jolt_verifier::join::union::MAX_NODE_CHILDREN;
+
 use super::{budget_midpoint, over_budget, NodeProof, PipelineResult, PlanError, Range, WidePlan};
 
 pub(super) struct Output {
@@ -112,6 +114,13 @@ pub(super) trait Retry: Sized {
             Ok(leaf) => Ok(leaf),
             Err(error) => {
                 let mid = budget_midpoint(&interval, error.as_ref()).ok_or(error)?;
+                // All split leaves can share one parent if even singletons fit its arity.
+                if interval.len() <= MAX_NODE_CHILDREN {
+                    let mut leaves = Vec::with_capacity(interval.len());
+                    self.collect_leaves(interval.start..mid, true, &mut leaves)?;
+                    self.collect_leaves(mid..interval.end, true, &mut leaves)?;
+                    return self.join(leaves, true);
+                }
                 let left = self.base(interval.start..mid, true)?;
                 let right = self.base(mid..interval.end, true)?;
                 self.join(vec![left, right], true)
@@ -196,7 +205,7 @@ mod tests {
         aggregator::{NodeScopes, PackError},
         guest::GuestImage,
         node::{NodeImage, NodeProver, NodeResult},
-        node_rows::{ram_exponent, NodeRowsError},
+        node_rows::{host_row_cap, node_exponent, ram_exponent, NodeRowsError},
         recursion_union::{encode_child, Child},
     };
     use binary_jolt_arith::{Layout, TraceExponent};
@@ -231,6 +240,7 @@ mod tests {
         attempts: Vec<(Range<usize>, usize, bool)>,
         refuse: usize,
         max_base: Option<usize>,
+        rows_per_chunk: Option<usize>,
         rows: bool,
         malformed: bool,
     }
@@ -247,6 +257,9 @@ mod tests {
                 .push((interval.clone(), children.len(), retry));
             if self.malformed {
                 return Err(PackError::Invalid(1).into());
+            }
+            if let Some(rows) = self.rows_per_chunk.filter(|_| children.is_empty()) {
+                let _ = node_exponent(interval.len() * rows, host_row_cap())?;
             }
             let wide = children.is_empty() && self.max_base.is_some_and(|n| interval.len() > n);
             if wide || self.attempts.len() <= self.refuse {
@@ -335,6 +348,15 @@ mod tests {
         };
         assert!(driver.base(0..4, false).is_err());
         assert_eq!(driver.attempts.len(), 1);
+        let mut driver = Budget {
+            rows_per_chunk: Some(host_row_cap() / 2 + 1),
+            ..Budget::default()
+        };
+        assert_eq!(driver.base(0..4, false)?.proof.interval, 0..4);
+        assert_eq!(driver.attempts.len(), 8);
+        assert_eq!(driver.attempts.last(), Some(&(0..4, 4, true)));
+        driver.rows_per_chunk = Some(host_row_cap() + 1);
+        assert!(driver.base(0..1, false).is_err());
         Ok(())
     }
 

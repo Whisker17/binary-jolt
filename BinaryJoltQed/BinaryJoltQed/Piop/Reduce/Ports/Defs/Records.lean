@@ -108,8 +108,7 @@ def resultForm {logCycles : ℕ} {shape : StraddleShape logCycles} (pair : Strad
     | none => 0
 
 /-- Whether the pair of a flag has a value form: every store pair, and every load pair whose
-kind does not discard its result.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/straddle/words.rs::value_form` at `9780f8d31a` -/
+kind does not discard its result. -/
 abbrev StraddleFamily.hasValue (family : StraddleFamily) (flag : Fin family.flagCount) : Prop :=
   Straddle.Family.hasValue family flag
 
@@ -118,8 +117,7 @@ instance (family : StraddleFamily) (flag : Fin family.flagCount) :
   unfold StraddleFamily.hasValue; infer_instance
 
 /-- **The value form** $Q_h$ of a flag at the word-bit point $b$: the load result form $R_h$
-for a load and the source lift $\mathrm{lift}_b(S)$ for a store.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/straddle/words.rs::value_form` at `9780f8d31a` -/
+for a load and the source lift $\mathrm{lift}_b(S)$ for a store. -/
 def valueForm {logCycles : ℕ} {shape : StraddleShape logCycles} (flag : Fin family.flagCount)
     (bitPoint : Fin 6 → F128) (row : RecordRow family shape) : F128 :=
   match family, flag with
@@ -203,8 +201,7 @@ def decodedAt {m : ℕ} (decoded : Vertex m → Option StraddleRecord) (cycle : 
 /-- **The link key of a row** at the word-bit point $b$: for the set flag $h$, the kind code
 $c_{k_h}$, the address lift $\mathrm{lift}_b(o_h) + \mathrm{lift}_b(8A)$ and the value lift
 $Q_h$; zero on an inactive row. The link table combines the three with the weights
-$\alpha_K, \alpha_A, \alpha_V$.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/straddle/members.rs::PortFamily::plan_link_table` at `9780f8d31a` -/
+$\alpha_K, \alpha_A, \alpha_V$. -/
 def recordKey (reads : PointerReads geometry family) (bitPoint : Fin 6 → F128)
     (row : RecordRow family (geometry.shape family)) : F128 × F128 × F128 :=
   (∑ flag, row.flagValue flag * kindCode (family.pair flag).kind,

@@ -409,7 +409,7 @@ BJC_BATCH bool batch_matches(const BatchCursor& b, const bjc_bitz::Arithmetic& f
                front.aux[i].count != (uint64_t(1) << tree.columns)) return false;
   }
   const auto& last = front.aux[shape.levels-1];
-  return last.data == front.terminal && last.count == b.partial_count && last.count <= 64;
+  return last.data == front.terminal && last.count == b.partial_count && last.count <= (1u << 13);
 }
 
 BJC_BATCH F128 batch_base(bjc::PrimeWord exponent) {
@@ -422,7 +422,7 @@ BJC_BATCH F128 batch_base(bjc::PrimeWord exponent) {
   return value;
 }
 
-// The terminal discloses at most 64 partials. Each exponent is the unreduced
+// The terminal discloses at most 2^13 partials. Each exponent is the unreduced
 // unsigned column sum. The binary field generator is x, encoded by 2.
 BJC_BATCH BatchStatus batch_resident_head(BatchCursor& b, const bjc_bitz::Arithmetic& front,
                                           const F128* roots, const BatchReceipt (&head)[4]) {

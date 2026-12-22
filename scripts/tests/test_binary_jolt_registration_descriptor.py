@@ -84,7 +84,7 @@ class RegistrationDescriptorTests(unittest.TestCase):
 
     # keep: (e) the removed scope-1 continuation byte is refused
     def test_continuation_scope_one_is_refused(self):
-        for name in ("rv64im_fixture", "scoped-eth-block_64_committed"):
+        for name in ("fixture_2_committed", "scoped-eth-block_64_committed"):
             canonical = bytearray(self.rows[name].encode())
             canonical[-1] = 1
             with self.subTest(vector=name):
@@ -94,8 +94,8 @@ class RegistrationDescriptorTests(unittest.TestCase):
     def test_production_size_masks_reject_each_upper_edge(self):
         row = self.rows["scoped-eth-block_64_committed"]
         for field, maximum in (
-            ("trace_bits", 31), ("ram_bits", 32), ("bytecode_bits", 24), ("image_bits", 26),
-            ("static_row_bits", 25), ("committed_row_bits", 32),
+            ("trace_bits", 31), ("ram_bits", 32), ("bytecode_bits", 28), ("image_bits", 26),
+            ("static_row_bits", 29), ("committed_row_bits", 32),
         ):
             with self.subTest(field=field):
                 over = replace(row, sizes=replace(row.sizes, **{field: 1 << (maximum + 1)}))
@@ -120,7 +120,7 @@ class RegistrationDescriptorTests(unittest.TestCase):
 
     # keep: (e) unknown tags, versions, presence bits and identifiers are rejected
     def test_unknown_tags_versions_bits_and_ids_are_rejected(self):
-        canonical = self.rows["rv64i_fixture"].encode()
+        canonical = self.rows["fixture_1_committed"].encode()
         for offset, value in ((0, 2), (2, 2), (2, 8), (2, 9), (6, 3), (8, 2), (10, 2),
                               (12, 0), (12, 33), (20, 0), (20, 4), (len(canonical) - 1, 1)):
             damaged = bytearray(canonical)
@@ -136,7 +136,7 @@ class RegistrationDescriptorTests(unittest.TestCase):
 
     # keep: (e) wrong epochs take precedence over malformed or oversized descriptor bodies
     def test_foreign_epoch_is_rejected_before_descriptor_body(self):
-        row = self.rows["rv64i_fixture"]
+        row = self.rows["fixture_1_committed"]
         header = row.encode()[:2]
         wrong_epoch = (row.format_epoch ^ (1 << 24)).to_bytes(4, "little")
         max_payload = descriptor_codec.MAX_DESCRIPTOR_BYTES - len(header) - len(wrong_epoch)
@@ -162,7 +162,7 @@ class RegistrationDescriptorTests(unittest.TestCase):
             epoch = format_epoch(root)
             self.assertEqual(epoch, 0x01020304)
             with patch.object(descriptor_codec, "format_epoch", return_value=epoch):
-                row = replace(self.rows["rv64i_fixture"], format_epoch=epoch)
+                row = replace(self.rows["fixture_1_committed"], format_epoch=epoch)
                 canonical = row.encode()
                 self.assertEqual(canonical[2:6], b"\x04\x03\x02\x01")
                 self.assertEqual(RegistrationDescriptor.decode(canonical), row)
@@ -175,7 +175,7 @@ class RegistrationDescriptorTests(unittest.TestCase):
 
     # keep: (e) record domains out of key order, duplicated, or with a non-boolean flag are rejected
     def test_record_catalogue_order_duplicates_and_booleans_are_rejected(self):
-        row = self.rows["rv64im_fixture"]
+        row = self.rows["fixture_2_committed"]
         records = row.record_domains
         for changed in (records[1:], records[:-1] + (replace(records[-1], class_id=13),),
                         (records[0], records[0]) + records[2:], tuple(reversed(records))):
@@ -234,7 +234,7 @@ class RegistrationDescriptorTests(unittest.TestCase):
 
     # keep: (e) the codec follows the static limit up to the protocol ceiling
     def test_static_limit_respects_protocol_ceiling(self):
-        row = self.rows["rv64im_fixture"]
+        row = self.rows["fixture_2_committed"]
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             self.copy_limit_sources(root)
@@ -277,10 +277,10 @@ class RegistrationDescriptorTests(unittest.TestCase):
 
     # keep: (c) the native Keccak batch floor does not restrict either partition
     def test_keccak_local_logs_include_singletons_and_ignore_native_floor(self):
-        row = self.rows["all_addons_fixture"]
+        row = self.rows["fixture_32_committed"]
         records = row.record_domains
         index = next(i for i, record in enumerate(records) if record.component_slot == 4)
-        self.assertEqual(records[index].present_log_rows, 2_097_151)
+        self.assertEqual(records[index].present_log_rows, row.sizes.trace_bits | 1)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             self.copy_limit_sources(root)
@@ -301,7 +301,7 @@ class RegistrationDescriptorTests(unittest.TestCase):
 
     # keep: (e) every positive capacity up to the cap is legal and chunk roles require absence
     def test_interval_and_absence_are_independent(self):
-        for name in ("rv64im_fixture", "scoped-eth-block_64_committed", "node_64_committed"):
+        for name in ("fixture_2_committed", "scoped-eth-block_64_committed", "node_64_committed"):
             row = self.rows[name]
             record = replace(row.record_domains[0], present_log_rows=31, key_log_rows_max=4,
                              max_real_records=13)
@@ -336,25 +336,25 @@ class RegistrationDescriptorTests(unittest.TestCase):
     def test_length_and_record_count_are_bounded_before_decoding_records(self):
         self.assert_rejected(
             lambda: RegistrationDescriptor.decode(bytes(descriptor_codec.MAX_DESCRIPTOR_BYTES + 1)), "length")
-        canonical = self.rows["rv64i_fixture"].encode()
-        count_offset = self.records_offset(self.rows["rv64i_fixture"]) - 2
+        canonical = self.rows["fixture_1_committed"].encode()
+        count_offset = self.records_offset(self.rows["fixture_1_committed"]) - 2
         over = (descriptor_codec.MAX_RECORD_DOMAINS + 1).to_bytes(2, "little")
         self.assert_rejected(lambda: RegistrationDescriptor.decode(canonical[:count_offset] + over), "count")
 
     # keep: (e) size masks and record domains outside their implementation bounds are rejected
     def test_backend_fixture_and_record_size_limits(self):
-        row = self.rows["rv64im_fixture"]
-        for field, value in (("ram_bits", 1 << 33), ("bytecode_bits", 1 << 25), ("image_bits", 1 << 27),
-                             ("static_row_bits", 1 << 26), ("committed_row_bits", 1 << 33),
+        row = self.rows["fixture_2_committed"]
+        for field, value in (("ram_bits", 1 << 33), ("bytecode_bits", 1 << 29), ("image_bits", 1 << 27),
+                             ("static_row_bits", 1 << 30), ("committed_row_bits", 1 << 33),
                              ("ram_bits", 1 << 4), ("trace_bits", 0)):
             self.assert_rejected(lambda: replace(row, sizes=replace(row.sizes, **{field: value})).encode())
         production = self.rows["scoped-eth-block_64_committed"]
-        self.assert_rejected(lambda: replace(production, sizes=replace(production.sizes, bytecode_bits=1 << 25)).encode())
+        self.assert_rejected(lambda: replace(production, sizes=replace(production.sizes, bytecode_bits=1 << 29)).encode())
         record = row.record_domains[0]
         for field, value in (("present_log_rows", 0), ("max_real_records", 0), ("allow_absent", 1)):
             changed = (replace(record, **{field: value}),) + row.record_domains[1:]
             self.assert_rejected(lambda: replace(row, record_domains=changed).encode())
-        keccak = self.rows["all_addons_fixture"]
+        keccak = self.rows["fixture_32_committed"]
         for present, key in ((1 << 8, 9), (1, 0)):
             changed = tuple(replace(record, present_log_rows=present, key_log_rows_max=key)
                             if record.component_slot == 4 else record for record in keccak.record_domains)
@@ -362,7 +362,7 @@ class RegistrationDescriptorTests(unittest.TestCase):
 
     # keep: (e) the native policy admits six-bit multi-sheet rows and rejects values above its bounds
     def test_native_policy_preserves_six_bit_and_multi_sheet_native_rows(self):
-        row = self.rows["rv64i_fixture"]
+        row = self.rows["fixture_1_committed"]
         self.assertEqual(row.native_policy.digit_width_max, 6)
         self.assertGreaterEqual(row.native_policy.native_sheets_max, 2)
         for field, value in (("digit_width_max", 7), ("digit_count_max", 13),
@@ -376,7 +376,7 @@ class RegistrationDescriptorTests(unittest.TestCase):
         relative, name = descriptor_codec.NATIVE_WIDTH_OWNER
         source = (descriptor_codec.ROOT / relative).read_text()
         self.assertEqual(descriptor_codec._rust_constant(name, source), 6)
-        row = self.rows["rv64i_fixture"]
+        row = self.rows["fixture_1_committed"]
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             for path in (EPOCH_OWNER, relative):
@@ -391,7 +391,7 @@ class RegistrationDescriptorTests(unittest.TestCase):
 
     # keep: (e) native policy and resource caps reject values outside their bounds
     def test_native_policy_and_resource_caps_are_bounded(self):
-        row = self.rows["rv64im_fixture"]
+        row = self.rows["fixture_2_committed"]
         for field, value in (("digit_width_max", 0), ("digit_width_max", 6),
                              ("digit_count_max", 0), ("digit_count_max", 13),
                              ("native_sheets_max", 0), ("native_sheets_max", 2)):

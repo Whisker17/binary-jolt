@@ -106,7 +106,7 @@ accepting proof.
   `crates/binary-jolt-verifier/src/statement.rs::check_cycles`). Rust checks the other bounds in
   `crates/binary-jolt-arith/src/layout.rs::Layout::check_domain` and
   `crates/binary-jolt-verifier/src/statement.rs::check_layout`. Both the Rust layout and
-  Lean's `TrustedProgram.ofRows` cap the bytecode exponent at 24
+  Lean's `TrustedProgram.ofRows` cap the bytecode exponent at 28
   (`crates/binary-jolt-arith/src/configuration.rs::Configuration::max_log_bytecode`).
 * `encoded` assumes the packed-row identities `RowsEncoded`. Trusted preprocessing supplies
   the bytecode rows. `Admitted.pubAt` combines them with data from the statement and header.

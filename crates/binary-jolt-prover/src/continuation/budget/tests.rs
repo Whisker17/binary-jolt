@@ -72,6 +72,7 @@ fn keccak_record_budget_counts_joint_instances() {
     assert_eq!(native_log(&budget), Some(11));
 }
 
+// keep: (a) each Xbigint class can fill its own chunk-sized budget beyond the old T18 limit
 #[test]
 fn bigint_record_budget_is_per_class() {
     let configuration = Configuration::RV64I.with(Addon::Xbigint);
@@ -83,13 +84,13 @@ fn bigint_record_budget_is_per_class() {
         )),
         ..BytecodeRow::default()
     });
-    let mut budget = RecordBudget::new(&bytecode, &descriptor, 26).unwrap();
+    let mut budget = RecordBudget::new(&bytecode, &descriptor, 19).unwrap();
     let mul = CycleFacts::default();
     let inv = CycleFacts {
         bytecode_index: 1,
         ..CycleFacts::default()
     };
-    for _ in 0..262_144 {
+    for _ in 0..(1 << 19) {
         assert!(budget.accept(&mul));
     }
     assert!(!budget.accept(&mul));
@@ -251,10 +252,32 @@ fn fact(bytecode_index: u32) -> CycleFacts {
     }
 }
 
+// keep: (b) a segment and the row cutter both charge the rounded M capacities
+#[test]
+fn m_limit_counts_rounded_reservations_across_classes() {
+    let row = rows::fixture(Configuration::RV64I.with(Addon::M), 2).unwrap();
+    let bytecode = [m_row(MOpcode::MUL), m_row(MOpcode::REM)];
+    let mut budget = RecordBudget::new(&bytecode, &row, 28)
+        .unwrap()
+        .with_ladder(TraceExponent::literal::<28>());
+    let [mul, rem] = [0, 1].map(|index| budget.start(&fact(index)).unwrap());
+    // In units of 2^23 the ladder takes MUL from 8 to 10 and REM from 6 to 7.
+    // Each increment fits alone, but both would reserve 17 units against a limit of 16.
+    budget.add(mul, 8 << 23);
+    budget.add(rem, 6 << 23);
+    let mut added = vec![0; budget.counts.len()];
+    added[rem] = 1;
+    assert_eq!(budget.check_added(&added, false), Some(1));
+    added[mul] = 1;
+    assert_eq!(budget.check_added(&added, false), None);
+    assert!(budget.accept(&fact(0)));
+    assert!(!budget.accept(&fact(1)));
+    assert!(budget.accept(&fact(0)));
+}
+
 #[test]
 fn record_budget_checks_each_class_and_the_m_total_before_a_cut() {
-    // The M total has one trace-wide ceiling, `RecordLimits::m_records = 2^trace_bits`.
-    // At T20 every class limit also sits at that bound.
+    // At T20 the trace bounds both the M total and each class.
     let trace_bits = 20;
     let row = rows::scoped_eth_block(Configuration::ALL_ON.with(Addon::Xbigint)).unwrap();
     let bytecode = [
@@ -656,7 +679,8 @@ fn a_joint_budget_crossing_cuts_and_retries_the_operation() {
         budget.counts[domain] = edge - 1;
         budget.m_records = edge - 1;
         assert!(cut.push(multiply).unwrap().is_none());
-        assert!(cut.budget.as_ref().unwrap().fits(domain, 1));
+        // At T28 the next reservation exceeds the joint M cap before planning.
+        assert_eq!(cut.budget.as_ref().unwrap().fits(domain, 1), log_t == 26);
         let mut added = vec![0; cut.budget.as_ref().unwrap().counts.len()];
         added[domain] = 1;
         let segment = Census {
@@ -691,7 +715,7 @@ fn padded_t26() -> (ProverPreprocessing<WhirBits>, Statement, Vec<CycleFacts>) {
     words.push(asm::jolt_success());
     // An 8 MiB heap admits RAM exponent 20.
     let configuration = Configuration::RV64I.with(Addon::Xgf128);
-    let row = rows::benchmark_for_configuration(
+    let row = rows::fixture_for_scope(
         configuration,
         ProgramMode::Committed,
         ContinuationScope::TestChunks,

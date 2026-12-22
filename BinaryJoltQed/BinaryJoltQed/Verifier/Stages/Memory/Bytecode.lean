@@ -82,7 +82,7 @@ requires $r_4$ and $r_5$ to have as many coordinates as $r_3$, and `batch_from_p
 $r_3$ to have $t$. `derive_opening_points` checks the round point's length. On $x$,
 $a_{\mathrm{ram}}$, $r_3$ and the round point these checks are type facts here, as are
 the round widths that `crates/binary-jolt-verifier/src/sumcheck/stream.rs::Channel::reduce_window` checks as each round runs. The checks on $r_4$ and $r_5$ have no counterpart, since `In`
-does not carry them. `packed_bytecode_columns` rejects $b > 28$; admission bounds $b$ by 24, so Lean
+does not carry them. `packed_bytecode_columns` rejects $b > 28$; admission bounds $b$ by 28, so Lean
 has no such check. Rust passes $r_4$ and $r_5$ into the member's input points. The stage uses $r_3$
 for its input claim.
 -/

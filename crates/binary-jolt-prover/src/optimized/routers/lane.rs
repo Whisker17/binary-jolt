@@ -1,6 +1,7 @@
 //! `RouterShortCore` over the one-lane domain: the shared
 //! folds against the lane column weights instead of `eq(w, ·)`.
 
+use super::fold::packed_fold;
 use crate::plane::{BinaryJoltPlane, BinaryWitnessView, DigitWord};
 use crate::state::BinaryProofState;
 #[cfg(feature = "allocative")]
@@ -15,7 +16,8 @@ use binary_jolt_verifier::stages::router::slots::{
 };
 use jolt_field::F128;
 use jolt_kernels::{
-    KernelError, PrepareKernelWithPlane, ProverInputs, SumcheckKernel, SumcheckKernelError,
+    KernelError, LifecycleViolation, PrepareKernelWithPlane, ProverInputs, SumcheckKernel,
+    SumcheckKernelError,
 };
 use jolt_poly::UnivariatePoly;
 use jolt_sumcheck::{ProveRounds, SumcheckError};
@@ -32,10 +34,8 @@ pub(super) fn final_value_error(error: RouterError, remaining: usize) -> Sumchec
     }
 }
 
-/// Runs `fold_pass` and `RouterShortCore` against `LaneWeights::columns`, sharing
-/// preparation and the plan with batch `router.cycles`. Checks each final idle-weight
-/// scalar against `RouteWeight`. A route running the router slots on the device
-/// contracts the device folds there instead.
+/// Contracts the five lane folds against the lane column weights, sharing the
+/// validated trace and scatter plan with `router.cycles`.
 #[derive(Default)]
 pub struct RouterShortLanePrepare;
 
@@ -64,11 +64,28 @@ impl<D: DigitWord>
             .weights(inputs.challenges.lane_a, inputs.challenges.lane_b)
             .and_then(|weights| weights.columns())
             .map_err(KernelError::backend)?;
-        session.share_fold(witness, relation.r_1())?;
-        let folded = session.take_fold(relation.r_1())?;
-        let core =
-            RouterShortCore::with_output_weights(&session.router_shapes(), &weights, folded.folds)
-                .map_err(BinaryJoltKernelError::from)?;
+        let shapes = session.router_shapes();
+        let point = relation.r_1();
+        // The generic pass allocates only observed selectors and compresses long padding tails.
+        if witness.cycle_count() < 1 << 20
+            || witness
+                .replay_constant_tail
+                .is_some_and(|start| start < witness.cycle_count() / 2)
+        {
+            session.share_fold(witness, point)?;
+        }
+        // An unwritten take also marks the slot taken. Only that first consumer
+        // may compute a private fold when the outer batch didn't publish one.
+        let folds = match session.take_fold(point) {
+            Ok(tables) => tables.folds,
+            Err(KernelError::Lifecycle {
+                violation: LifecycleViolation::Unwritten,
+                ..
+            }) => packed_fold(session, witness, &shapes, point)?,
+            Err(error) => return Err(error),
+        };
+        let core = RouterShortCore::with_output_weights(&shapes, &weights, folds)
+            .map_err(BinaryJoltKernelError::from)?;
         Ok(Box::new(LaneKernel { core, bound: 0 }))
     }
 }

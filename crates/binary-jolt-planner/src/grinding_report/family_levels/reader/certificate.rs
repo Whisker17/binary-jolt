@@ -558,16 +558,9 @@ fn domains(key: (u16, u16, u8, Route)) -> &'static [Domain] {{
         )?;
         domains.sort_unstable();
         domains.dedup();
-        let test_only = route == "SingleAdvice" && suite == u64::from(HashSuite::Keccak256.id());
-        groups
-            .entry((test_only, domains))
-            .or_default()
-            .push(pattern);
+        groups.entry(domains).or_default().push(pattern);
     }
-    for ((test_only, domains), patterns) in groups {
-        if test_only {
-            output.push_str("        #[cfg(feature = \"test-utils\")]\n");
-        }
+    for (domains, patterns) in groups {
         writeln!(output, "        {} => &[", patterns.join(" | "))?;
         for domain in domains {
             writeln!(output, "            {domain},")?;

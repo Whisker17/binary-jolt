@@ -41,10 +41,7 @@ impl ExtensionCapture {
         }
         gf_pairs.extend(calls.gf_pairs);
         for row in self.rows.drain(..) {
-            let index = bytecode
-                .index_of_pc(row.pc())
-                .and_then(|i| u32::try_from(i).ok())
-                .ok_or_else(invalid)?;
+            let index = bytecode.extension_index(row.pc())?;
             cut.push_extension(index, bytecode.lowest_address(), row.ram_access())?;
         }
         Ok(())

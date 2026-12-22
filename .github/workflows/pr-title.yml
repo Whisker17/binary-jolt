@@ -1,8 +1,8 @@
 name: PR Title
 
 on:
-  pull_request_target:
-    branches-ignore: [feat/binary-jolt]
+  pull_request:
+    branches: [main]
     types: [opened, edited, reopened, synchronize, ready_for_review]
 
 permissions: {}

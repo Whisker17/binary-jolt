@@ -15,6 +15,8 @@ family exponents must be the projections of this block.
 * `Header.ofProof` reads the fields of the execution header.
 * `Shape.ofProof` pairs these fields with the placement and BitZ plan checked by admission.
 * `Instance.ofProof` uses the final PC of the same proof.
+* `Epoch1.DecodedExecution`, `Epoch1.Header.ofProof`: the same projections over the epoch-1
+  record block, whose flag exponents read family totals.
 
 ## Main results
 
@@ -125,3 +127,81 @@ def Instance.ofProof (statement : ConfiguredStatement registration.configuration
   ⟨statement, source, proof.finalPc, admitted, accepted, bytecode, listed, digest⟩
 
 end BinaryJoltQed.Spec
+
+/-! ### The epoch-1 decoded execution -/
+
+namespace BinaryJoltQed.Spec.Epoch1
+
+open Bytecode Verifier
+
+variable {dimensions : Dims} {scheme : CommitmentScheme}
+
+/-- The six flag exponents of the epoch-1 statement. A Keccak slot reads its partition. The GF,
+carry-less, load and store slots read the capacity sum of their family.
+`crates/binary-jolt-verifier/src/statement/records.rs::Flags::exponent` -/
+def recordExponents (cfg : Configuration) (records : Full.Epoch1.RecordEntries) :
+    FamilyExponents cfg :=
+  let byte := fun (enabled : Bool) (kind : Full.FamilyKind) (sponge : Bool) =>
+    show When enabled UInt8 from
+      if h : enabled = true then
+        .some h (UInt8.ofNat (Full.Epoch1.familyExponent records kind sponge))
+      else .none (by simpa using h)
+  ⟨byte cfg.xgf128 .gfMultiply false, byte cfg.xkeccak .keccak false,
+    byte cfg.xkeccak .keccak true, byte cfg.zbc .carrylessMultiply false,
+    byte cfg.zicclsm .straddleLoad false, byte cfg.zicclsm .straddleStore false⟩
+
+/-- The live counts of the M classes as the 32-bit words of the stage interface. -/
+def integerWords (cfg : Configuration) (records : Full.Epoch1.RecordEntries) :
+    When cfg.m (Vector UInt32 mClassCount) :=
+  if holds : cfg.m = true then
+    .some holds (Vector.ofFn fun mClass => UInt32.ofNat (records.liveCount (.m mClass)))
+  else .none (by simpa using holds)
+
+/-- The live counts of the Xbigint classes as 32-bit words. -/
+def bigintWords (cfg : Configuration) (records : Full.Epoch1.RecordEntries) :
+    When cfg.xbigint (Vector UInt32 bigintClassCount) :=
+  if holds : cfg.xbigint = true then
+    .some holds (Vector.ofFn fun flavour => UInt32.ofNat (records.liveCount (.bigint flavour)))
+  else .none (by simpa using holds)
+
+/-- A decoded epoch-1 execution retains the record block that supplied its header fields. Its
+counts per class, its M pointer and its flag exponents are projections of this one block.
+`crates/binary-jolt-verifier/src/proof/execution_header/stream.rs::Header::records` -/
+structure DecodedExecution (configuration : Configuration) (dimensions : Dims)
+    (scheme : CommitmentScheme) extends DecodedProof configuration dimensions scheme where
+  /-- The unique record block in this proof. -/
+  records : Full.Epoch1.RecordEntries
+  /-- The entries pass the wire checks and fit the cycle budget.
+  `crates/binary-jolt-verifier/src/format.rs::RecordBlock::read_checked` -/
+  checked : (Full.Epoch1.Header.mk (logT := dimensions.logT) dimensions.logKRam.toUInt8 records
+    finalPc).wellFormed configuration = true
+  /-- The M counts come from this block. -/
+  integer : classCounts.integer = integerWords configuration records
+  /-- The M reservation selects the arithmetic front, coverage and closing together, even when no
+  M record is live. Live counts and exponents alone cannot recover it.
+  `crates/binary-jolt-arith/src/integer/placement.rs::RecordPlacement::pointer`,
+  `crates/binary-jolt-verifier/src/bitz/prepared.rs::PreparedInteger::prepare` -/
+  pointer : integerPointer = decide (0 < Full.Epoch1.familyCapacity records .integerM)
+  /-- The Xbigint counts come from this block. -/
+  bigint : classCounts.bigint = bigintWords configuration records
+  /-- The flag exponents come from the family totals of this block. -/
+  flags : familyExponents = recordExponents configuration records
+
+/-- Read the epoch-1 execution header from the decoded proof.
+`crates/binary-jolt-verifier/src/proof/execution_header/stream.rs::Header::records` -/
+def Header.ofProof {configuration : Configuration}
+    (proof : DecodedExecution configuration dimensions scheme) :
+    Header configuration dimensions.logT :=
+  ⟨dimensions.logKRam.toUInt8, proof.finalPc, proof.records⟩
+
+open Stages.Arithmetic in
+-- keep: (b) an epoch-1 DIV reservation with no live record still requires all three segments.
+example (proof : DecodedExecution Configuration.rv64imZicclsm dimensions scheme)
+    (div : proof.records = [⟨.m 4, 16, some 0⟩]) :
+    ArithmeticFrontPlaceholder × CoverageRegistrationPlaceholder × RecordClosingPlaceholder := by
+  have present : proof.integerPointer = true := by rw [proof.pointer, div]; decide
+  exact ⟨When.get present proof.frontExtensions.arithmetic,
+    proof.coverageRegistration.get present,
+    proof.recordClosing.get (by simp [closesRecords, present])⟩
+
+end BinaryJoltQed.Spec.Epoch1

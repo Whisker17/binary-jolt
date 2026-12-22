@@ -108,16 +108,14 @@ theorem portWrite_straddle_eq_recordDelta {memorySize : ℕ} (records : List Str
 /-! ## Port reads -/
 
 /-- **The committed comparison of a straddle record** checks its old words $M_0$ and $M_1$
-against the base word and the next word of RAM.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamPortComparison` at `9780f8d31a` -/
+against the base word and the next word of RAM. -/
 theorem PortRecord.comparesRam_straddle_iff (ram : Ram) (record : StraddleRecord) :
     (PortRecord.straddle record).ComparesRam ram ↔
       record.oldLow = ram record.baseWord ∧ record.oldHigh = ram (record.baseWord + 1) := by
   simp [PortRecord.ComparesRam, PortRecord.committedOld]
 
 /-- A straddle record that agrees with a cycle matches RAM before that cycle. This specializes
-the Lean contract `Rv64i.StraddleRecord.Agrees`.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamPortComparison` at `9780f8d31a` -/
+the Lean contract `Rv64i.StraddleRecord.Agrees`. -/
 theorem PortRecord.comparesRam_of_agrees {memorySize : ℕ} {config} {state : Rv64i.State memorySize}
     {row} {base} {parts} {record : StraddleRecord}
     (h : record.Agrees config state row base parts) :

@@ -243,6 +243,7 @@ pub(super) struct StreamGeometry {
     suite: HashSuite,
     records: bool,
     grid: Grid,
+    role: Option<Role>,
 }
 
 #[derive(Debug)]
@@ -342,6 +343,7 @@ impl Shape {
             suite,
             records: cuts.iter().any(|cut| cut.families.has_integer_records()),
             grid: *first.bytecode.grid(),
+            role: None,
         });
         shape.whir = Some(trace);
         shape.whir_openings = openings;
@@ -484,6 +486,38 @@ impl Shape {
         Some(StreamInputs::new(program.shared_rows(), program.origin()))
     }
 
+    /// Oracle-only shape for a native continuation stream whose seam snapshots
+    /// outlive per-cut working arena replans. Carries an empty cut list so any
+    /// direct proof on the oracle session fails closed.
+    pub(crate) fn native_oracles(
+        statics: StaticGeometry,
+        suite: HashSuite,
+        grid: Grid,
+    ) -> Result<Self, Refusal> {
+        let mut shape = Self::new(0, 1, Vec::new());
+        shape.stream = Some(StreamGeometry {
+            statics,
+            suite,
+            records: false,
+            grid,
+            role: None,
+        });
+        shape.storage = Storage::Oracles;
+        // Reserve one non-zero table so the oracle device gets a non-null arena
+        // pointer tracked cleanly by `cudaMalloc`/`cudaFree` and VRAM auditing.
+        let _ = shape
+            .table::<u64>(1, 0..=0)
+            .map_err(|_| Refusal::Overflow)?;
+        Ok(shape)
+    }
+
+    pub(crate) fn set_working_cut(&mut self, role: Role, oracle_bytes: u64) {
+        self.external_oracles(oracle_bytes);
+        if let Some(stream) = &mut self.stream {
+            stream.role = Some(role);
+        }
+    }
+
     pub(crate) fn is_stream(&self) -> bool {
         self.stream.is_some()
     }
@@ -496,11 +530,17 @@ impl Shape {
             return Err(CapabilityMiss::Continuation);
         };
         let program = checked.preprocessing().program();
+        let role_mismatch = match stream.role {
+            Some(role) => checked.role() != role,
+            None => {
+                checked.continuation().is_some() != self.continuation_snapshot_slots().is_some()
+            }
+        };
         if checked.static_geometry() != Some(stream.statics)
             || program.metadata().grid() != stream.grid
             || checked.preprocessing().hash_suite() != stream.suite
             || self.continuation_cut(checked.families()).is_none()
-            || checked.continuation().is_some() != self.continuation_snapshot_slots().is_some()
+            || role_mismatch
         {
             return Err(CapabilityMiss::Continuation);
         }
