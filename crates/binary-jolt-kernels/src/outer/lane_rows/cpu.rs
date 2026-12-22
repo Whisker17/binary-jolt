@@ -237,21 +237,26 @@ impl PackedCycles {
                     let [a2, b2, c2] = self.value(&mut patches, base + 2, words[2], flags[2]);
                     let [a3, b3, c3] = self.value(&mut patches, base + 3, words[3], flags[3]);
 
-                    inner[0][0].fmadd(weight, a0 * b0 + c0);
-                    inner[0][1].fmadd(weight, (a0 + a1) * (b0 + b1));
-                    inner[0][2].fmadd(weight, a1 * b1 + c1);
+                    let [p0, p1, p2, p3] = crate::simd::mul([a0, a1, a2, a3], [b0, b1, b2, b3]);
+                    inner[0][0].fmadd(weight, p0 + c0);
+                    inner[0][2].fmadd(weight, p1 + c1);
 
                     let da0 = a0 + a2;
                     let da1 = a1 + a3;
                     let db0 = b0 + b2;
                     let db1 = b1 + b3;
-                    inner[1][0].fmadd(weight, da0 * db0);
+                    let [l, h, d0, d1] = crate::simd::mul(
+                        [a0 + a1, a2 + a3, da0, da1],
+                        [b0 + b1, b2 + b3, db0, db1],
+                    );
+                    inner[0][1].fmadd(weight, l);
+                    inner[1][0].fmadd(weight, d0);
                     inner[1][1].fmadd(weight, (da0 + da1) * (db0 + db1));
-                    inner[1][2].fmadd(weight, da1 * db1);
+                    inner[1][2].fmadd(weight, d1);
 
-                    inner[2][0].fmadd(weight, a2 * b2 + c2);
-                    inner[2][1].fmadd(weight, (a2 + a3) * (b2 + b3));
-                    inner[2][2].fmadd(weight, a3 * b3 + c3);
+                    inner[2][0].fmadd(weight, p2 + c2);
+                    inner[2][1].fmadd(weight, h);
+                    inner[2][2].fmadd(weight, p3 + c3);
                 }
                 let mut total = [[F128Accumulator::default(); 3]; 3];
                 for (dst, src) in total.iter_mut().zip(inner) {

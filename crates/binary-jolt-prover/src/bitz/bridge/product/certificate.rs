@@ -11,6 +11,7 @@ use jolt_poly::{
 };
 use jolt_sumcheck::{ProveRounds, SumcheckError};
 use jolt_verifier::VerifierError;
+use rayon::prelude::*;
 use std::cmp::Ordering;
 
 const COEFFICIENTS: usize = RecordRelation::MAX_DEGREE + 1;
@@ -69,10 +70,13 @@ impl MirrorProduct {
             }
         }
         for &(scale, left, right) in &self.quadratic {
-            for (sum, value) in residual
-                .iter_mut()
-                .zip(quadratic(linear(left), linear(right)))
-            {
+            let a = linear(left);
+            let b = linear(right);
+            if a[1].is_zero() && b[1].is_zero() {
+                residual[0].fmadd(scale, a[0] * b[0]);
+                continue;
+            }
+            for (sum, value) in residual.iter_mut().zip(quadratic(a, b)) {
                 sum.fmadd(scale, value);
             }
         }
@@ -192,9 +196,7 @@ impl CertificateRounds {
         };
         self.live /= 2;
         bind_eq(&mut self.equality, challenge)?;
-        for table in &mut self.tables {
-            let _ = bind_prefix_in_place(&mut table.values, challenge, table.default);
-        }
+        bind_columns(&mut self.tables, challenge);
         Ok(())
     }
 
@@ -227,17 +229,7 @@ impl CertificateRounds {
                 if weight.iter().all(Zero::is_zero) {
                     return;
                 }
-                let mut product = [F128::zero(); COEFFICIENTS];
-                product[..2].copy_from_slice(&weight);
-                for digit in 1..=self.digits {
-                    multiply_linear(
-                        &mut product[..digit + 2],
-                        self.tables[digit - 1].linear(pair),
-                    );
-                }
-                for (slot, coefficient) in sum.iter_mut().zip(&product[..self.digits + 2]) {
-                    *slot += *coefficient;
-                }
+                add_weighted_product(sum, weight, &self.tables[..self.digits], pair);
             },
             |_, equality, (sum, mirror)| (sum, mirror.map(|value| value * equality)),
             |(mut left, mut mirror), (right, other_mirror)| {
@@ -263,6 +255,61 @@ impl CertificateRounds {
             *slot += coefficient;
         }
         Ok(coefficients[..=self.degree].to_vec())
+    }
+}
+
+fn bind_columns(tables: &mut [CertificateFactor], challenge: F128) {
+    let bind = |table: &mut CertificateFactor| {
+        let _ = bind_prefix_in_place(&mut table.values, challenge, table.default);
+    };
+    // The early waves of each in-place bind are too short to split by row.
+    if tables.first().is_some_and(|t| t.values.len() >= 1 << 14) {
+        tables.par_iter_mut().for_each(bind);
+    } else {
+        tables.iter_mut().for_each(bind);
+    }
+}
+
+/// Adjacent records often agree on the high pointer digits. A digit with
+/// equal endpoints scales the product without increasing its degree.
+fn add_weighted_product(
+    sum: &mut [F128; COEFFICIENTS],
+    mut weight: [F128; 2],
+    digits: &[CertificateFactor],
+    pair: usize,
+) {
+    let mut remaining = digits;
+    let mut scale = F128::one();
+    while let Some((high, lower)) = remaining.split_last() {
+        let [constant, slope] = high.linear(pair);
+        if !slope.is_zero() {
+            break;
+        }
+        scale *= constant;
+        remaining = lower;
+    }
+    if remaining.len() != digits.len() {
+        weight = weight.map(|value| value * scale);
+    }
+    let Some((first, rest)) = remaining.split_first() else {
+        sum[0] += weight[0];
+        sum[1] += weight[1];
+        return;
+    };
+    let base = quadratic(weight, first.linear(pair));
+    if rest.is_empty() {
+        for (slot, coefficient) in sum.iter_mut().zip(base) {
+            *slot += coefficient;
+        }
+        return;
+    }
+    let mut product = [F128::zero(); COEFFICIENTS];
+    product[..3].copy_from_slice(&base);
+    for (index, digit) in rest.iter().enumerate() {
+        multiply_linear(&mut product[..index + 4], digit.linear(pair));
+    }
+    for (slot, coefficient) in sum.iter_mut().zip(&product[..remaining.len() + 2]) {
+        *slot += *coefficient;
     }
 }
 
@@ -311,6 +358,55 @@ mod tests {
     use super::*;
     use binary_jolt_verifier::points::eq_index;
 
+    // keep: (c) the weighted product agrees at more nodes than its maximum degree.
+    #[test]
+    fn constant_digit_suffixes_preserve_the_round_polynomial() {
+        let weight = [F128::from_raw(7), F128::from_raw(11)];
+        for varying in 0..=RecordRelation::MAX_DIGITS {
+            let digits = (0..RecordRelation::MAX_DIGITS)
+                .map(|i| {
+                    let low = F128::from_raw((i + 3) as u128);
+                    CertificateFactor {
+                        values: vec![low],
+                        default: if i < varying { low + F128::one() } else { low },
+                    }
+                })
+                .collect::<Vec<_>>();
+            let mut sum = [F128::zero(); COEFFICIENTS];
+            add_weighted_product(&mut sum, weight, &digits, 0);
+            let product = UnivariatePoly::new(sum.to_vec());
+            for x in (0..COEFFICIENTS as u128).map(F128::from_raw) {
+                let expected = digits.iter().fold(weight[0] + x * weight[1], |v, d| {
+                    v * bind_pair(d.values[0], d.default, x)
+                });
+                assert_eq!(product.evaluate(x), expected);
+            }
+        }
+    }
+
+    // keep: (c) each column binds against its own omitted suffix at the parallel threshold.
+    #[test]
+    fn column_binds_match_dense_pairs() {
+        let x = F128::from_raw(13);
+        for stored in [0, 1, 16383, 16384, 16385] {
+            let mut tables = [1, 2, 3].map(|i| CertificateFactor {
+                values: (0..stored).map(|row| F128::from_raw(i * row)).collect(),
+                default: F128::from_raw(i + 11),
+            });
+            let expected = tables.each_ref().map(|table| {
+                table
+                    .values
+                    .chunks(2)
+                    .map(|pair| {
+                        bind_pair(pair[0], pair.get(1).copied().unwrap_or(table.default), x)
+                    })
+                    .collect::<Vec<_>>()
+            });
+            bind_columns(&mut tables, x);
+            assert_eq!(tables.map(|table| table.values), expected);
+        }
+    }
+
     // keep: (c) a dense oracle checks every round with a constant omitted suffix.
     #[test]
     fn collapsed_certificate_rounds_match_the_dense_polynomial() {
@@ -331,6 +427,10 @@ mod tests {
             .collect();
         for (column, table) in tables.iter_mut().enumerate().take(6).skip(1) {
             table[stored..].fill(raw(column, stored));
+        }
+        // A constant mirror pair and a pair with just one constant factor.
+        for column in [1, 2, 4] {
+            tables[column][1] = tables[column][0];
         }
         tables[6] = (0..records)
             .map(|row| F128::from_raw(u128::from(row < live)))

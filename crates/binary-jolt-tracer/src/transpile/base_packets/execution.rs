@@ -64,6 +64,45 @@ pub(super) fn prepare_slab<T>(slab: &mut Vec<T>, window: usize) -> Result<(), Tr
         .map_err(|error| TranspileError::Allocation(error.to_string()))
 }
 
+impl NativeBaseBoundary {
+    pub(super) fn capture(cpu: &mut SourceCpu, lowest: u64, source_row: usize) -> Self {
+        NativeBaseBoundary {
+            source_row,
+            adapted_row: source_row,
+            pc: cpu.read_pc(),
+            registers: std::array::from_fn(|r| cpu.x[r] as u64),
+            ram_zero: cpu
+                .ram
+                .load_observed(lowest, AccessWidth::Doubleword)
+                .1
+                .value,
+        }
+    }
+}
+
+impl NativeBasePacket {
+    pub(super) fn check_capture(&self, ports: bool) -> Result<(), TranspileError> {
+        if (self.start.source_row == self.end.source_row
+            && !(self.reached_guest_end && self.start == self.end))
+            || !Stride::FULL.is_text_pc(self.end.pc)
+            || self.end.registers[0] != 0
+        {
+            return Err(TranspileError::TraceLog("invalid native base boundary"));
+        }
+        if ports && self.port_counts().is_none() {
+            return Err(TranspileError::TraceLog("native fixture counts overflow"));
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn check_row_bound(limit: usize) -> Result<(), TranspileError> {
+    if limit > usize::MAX / (1 + MAX_OVERSHOOT as usize) {
+        return Err(TranspileError::TraceLog("invalid native base row bound"));
+    }
+    Ok(())
+}
+
 impl NativeBaseLog {
     fn new(cpu: &mut SourceCpu, table: &InstructionTable) -> Result<Self, TranspileError> {
         let lowest = cpu.ram.jolt_device.memory_layout.get_lowest_address();
@@ -94,20 +133,6 @@ impl NativeBaseLog {
             start,
             len: (device.untrusted_advice.len() as u64).min(end.saturating_sub(start)),
         };
-    }
-
-    fn boundary(&self, cpu: &mut SourceCpu, lowest: u64) -> NativeBaseBoundary {
-        NativeBaseBoundary {
-            source_row: self.source_row,
-            adapted_row: self.source_row,
-            pc: cpu.read_pc(),
-            registers: std::array::from_fn(|r| cpu.x[r] as u64),
-            ram_zero: cpu
-                .ram
-                .load_observed(lowest, AccessWidth::Doubleword)
-                .1
-                .value,
-        }
     }
 
     #[expect(
@@ -197,9 +222,7 @@ impl<'p, 'a> NativeBaseExecution<'p, 'a> {
         mut execution: SourceExecution,
         max_source_rows: usize,
     ) -> Result<Self, TranspileError> {
-        if max_source_rows > usize::MAX / (1 + MAX_OVERSHOOT as usize) {
-            return Err(TranspileError::TraceLog("invalid native base row bound"));
-        }
+        check_row_bound(max_source_rows)?;
         let cpu = &mut execution.cpu;
         let lowest = cpu.ram.jolt_device.memory_layout.get_lowest_address();
         if producer.plan.lowest_address() != lowest {
@@ -208,7 +231,7 @@ impl<'p, 'a> NativeBaseExecution<'p, 'a> {
         let log = NativeBaseLog::new(cpu, &execution.program.table)?;
         Ok(Self {
             producer,
-            boundary: log.boundary(cpu, lowest),
+            boundary: NativeBaseBoundary::capture(cpu, lowest, log.source_row),
             log,
             execution,
             extensions: ExtensionCapture::default(),
@@ -338,13 +361,7 @@ impl<'p, 'a> NativeBaseExecution<'p, 'a> {
             )?;
             log.source_row += rows;
         };
-        let end = log.boundary(&mut execution.cpu, log.lowest);
-        if (start.source_row == end.source_row && !(finished && start == end))
-            || !Stride::FULL.is_text_pc(end.pc)
-            || end.registers[0] != 0
-        {
-            return Err(TranspileError::TraceLog("invalid native base boundary"));
-        }
+        let end = NativeBaseBoundary::capture(&mut execution.cpu, log.lowest, log.source_row);
         let mut packet = NativeBasePacket {
             start,
             end,
@@ -355,9 +372,7 @@ impl<'p, 'a> NativeBaseExecution<'p, 'a> {
             reached_guest_end: finished,
             cut_data: None,
         };
-        if self.producer.plan.is_fixture() && packet.port_counts().is_none() {
-            return Err(TranspileError::TraceLog("native fixture counts overflow"));
-        }
+        packet.check_capture(self.producer.plan.is_fixture())?;
         self.boundary = end;
         self.cursor = NativeBaseCutCursor {
             source_row: end.source_row,

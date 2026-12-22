@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 r"""Compare the two Reth drivers on macOS or Linux.
 
-From the Binary Jolt checkout used to build the synced tree, run
+From the benchmark workspace, run
 
-    ssh macpro "~/.local/bin/benchlock run paper 60 'Reth block comparison' -- \
-      /opt/homebrew/bin/python3 bench/eth-blocks/bj-runner/scripts/perf/eth_blocks.py \
-      --bj-commit $(git rev-parse HEAD) \
+    python3 bench/eth-blocks/bj-runner/scripts/perf/eth_blocks.py \
+      --bj-commit $(git -C bench/eth-blocks/bj-runner rev-parse HEAD) \
       --bj-driver bench/eth-blocks/target-runner/release/examples/floor_scorecard \
       --bj-elf bench/eth-blocks/guest-out/xkeccak/program.elf \
       --nullstar-driver bench/eth-blocks/nullstar/crates/magnetar/target/release/module_bench \
       --fixture bench/eth-blocks/nullstar/tests/fixtures/reth-mainnet \
-      --output results/reth.json --table results/reth.tex"
+      --output results/reth.json --table results/reth.tex
 
-The caller manages the lock. The paper runs use macOS time -l (RSS in bytes).
+Run one benchmark at a time. The paper runs use macOS time -l (RSS in bytes).
 On Linux use python3 and GNU time -v (RSS in KiB) with the same runner options.
 Nullstar runs the fixture's shipped ELF unless --nullstar-elf substitutes a guest with the
 fixture's memory layout. Each guest is either that shipped ELF, checked against its pinned digest,

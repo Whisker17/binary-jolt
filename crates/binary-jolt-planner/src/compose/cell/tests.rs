@@ -13,6 +13,29 @@ fn segment(phases: &[Phase], v: u64) -> SegmentEnvelope {
     SegmentEnvelope::from_phases(phases, inventory(v)).unwrap()
 }
 
+// keep: (c) rounding to millibits hides the cost of a long squeeze
+#[test]
+fn cell_prices_merged_squeezes_before_rounding() {
+    let mut bound = Bound::empty();
+    bound.eta = h();
+    let queries = 1 << 40;
+    let budget = |squeezed_blocks| {
+        CellInventory {
+            squeezed_blocks,
+            max_phase_blocks: squeezed_blocks.min(10),
+            other_queries: queries - squeezed_blocks,
+            ..CellInventory::default()
+        }
+        .average_budget(&bound, queries)
+        .unwrap()
+    };
+    let short = budget(10);
+    let long = budget(queries);
+    assert_eq!(budget(1), short);
+    assert!(long < short);
+    assert_eq!(milli_log2(&short), milli_log2(&long));
+}
+
 // keep: (e) later grinding cannot repair an early H2 failure
 #[test]
 fn cell_refuses_h2_even_when_h3_and_floor_pass() {

@@ -251,7 +251,7 @@ and the root, and charges each failure to separate once. With \\(r = 3\\), the t
 In \\(C\\), the maximum replaces a sum because an escape in one session must also pass the
 terminal sites of the others, and the seals keep the verifier's own outputs from choosing which
 sessions it completes ([Continuations and recursion](06-continuations.md)). The planner evaluates
-the bound at \\(N = 2^{20}\\) for both production block rows and every \\(\log T\\) from 1 to 26,
+the bound at \\(N = 2^{20}\\) for every advised continuation row and every \\(\log T\\) from 1 to 28,
 and every quantity grows with \\(N\\). The sealed bound gives 127.133 bits, where a union bound over
 all \\(2N - 1\\) sessions would give only 108.999.
 

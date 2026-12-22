@@ -273,11 +273,3 @@ pub(super) fn bind_value((lo, hi): (F128, F128), challenge: F128) -> F128 {
         lo + challenge * (lo + hi)
     }
 }
-
-#[inline]
-pub(super) fn bound_pair(values: &[F128], challenge: F128) -> [F128; 2] {
-    [
-        bind_value((values[0], values[1]), challenge),
-        bind_value((values[2], values[3]), challenge),
-    ]
-}

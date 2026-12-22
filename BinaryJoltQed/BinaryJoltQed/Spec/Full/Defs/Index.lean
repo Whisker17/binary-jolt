@@ -21,6 +21,7 @@ that the BitZ planner fixes.
 * `Choices`: the obligations on the geometry mirrors of later slices.
 * `FullShape`, `KeyFits`, `FullShape.IndexAdmitted`: the index and its admission.
 * `FullShape.IsNode`, `RequiredCounts`, `Choices.nodePlacement`: the Node row.
+* `Epoch1.admitRecords`: the epoch-1 key check, per class and per family total.
 -/
 
 namespace BinaryJoltQed.Full
@@ -592,7 +593,7 @@ structure FullShape.IndexAdmitted (choices : Choices) (required : Option Require
   `Layout::check_domain`. `crates/binary-jolt-verifier/src/statement.rs::check_layout` -/
   layout : minLogRam ≤ shape.logKRam.toNat ∧
     layoutExponentsAdmitted shape.logKBytecode shape.logKRam.toNat = true
-  /-- The capacities pass their domains and the capacity charge. -/
+  /-- The capacities fit their domains, the trace and the integer budgets. -/
   capacities : shape.registration.capacitiesAdmitted shape.logT shape.records = true
   /-- The placement is a valid placement of the capacities. -/
   placement : Placement.Admitted choices.toMirrors shape.logT shape.logKRam.toNat
@@ -658,3 +659,46 @@ def Choices.nodePlacement (choices : Choices) : Option Placement :=
   choices.choosePlacement nodeFields.configuration nodeLogT nodeLogKRam nodeLogKBytecode []
 
 end BinaryJoltQed.Full
+
+/-! ### Epoch-1 key families -/
+
+namespace BinaryJoltQed.Full.Epoch1
+
+/-- The catalogue row of a family code, `none` for a code outside the model's rows.
+`crates/binary-jolt-arith/src/family/catalogue.rs::FamilyKind::from_code` -/
+def familyOfCode (code : ℕ) : Option FamilyKind :=
+  FamilyKind.all.find? (·.code == code)
+
+/-- The binary and crossing families, whose classes share one table and one key bound.
+`crates/binary-jolt-verifier/src/key.rs::FamilyEntry::admit_records` -/
+def _root_.BinaryJoltQed.Full.FamilyKind.boundsFamilyTotal : FamilyKind → Bool
+  | .gfMultiply | .carrylessMultiply | .straddleLoad | .straddleStore => true
+  | _ => false
+
+/-- The key family admits one epoch-1 entry: the codes match and the class capacity has at most
+`n_max` index bits. `crates/binary-jolt-verifier/src/key.rs::FamilyEntry::admits_record` -/
+def admitsRecord (family : KeyFamily) (entry : RecordEntry) : Bool :=
+  family.kind == entry.type.family.code && bitWidth (entry.capacity - 1) ≤ family.nMax
+
+/-- The memory families `Rmw` and `Trap`, codes 7 and 8. Rust recognizes their codes, and the
+model has no catalogue row for them. `ValidMetadata.familiesExact` excludes them from configured
+keys. `crates/binary-jolt-arith/src/family/catalogue.rs::FamilyKind::from_code` -/
+def memoryCode (code : ℕ) : Bool :=
+  code == 7 || code == 8
+
+/-- The key family bounds its family total. A binary or crossing family reserves one table for
+all its classes, so its capacity sum must have at most `n_max` index bits. The other known
+families pass, including `Rmw` and `Trap`. An unknown code fails.
+`crates/binary-jolt-verifier/src/key.rs::FamilyEntry::admit_records` -/
+def admitsFamilyTotal (family : KeyFamily) (entries : RecordEntries) : Bool :=
+  match familyOfCode family.kind with
+  | none => memoryCode family.kind
+  | some kind => !kind.boundsFamilyTotal || bitWidth (familyCapacity entries kind - 1) ≤ family.nMax
+
+/-- `FamilyEntry::admit_records`: some key family admits every entry, and every key family bounds
+its family total. `crates/binary-jolt-verifier/src/key.rs::FamilyEntry::admit_records` -/
+def admitRecords (families : List KeyFamily) (entries : RecordEntries) : Bool :=
+  entries.all (fun entry => families.any (admitsRecord · entry)) &&
+    families.all (admitsFamilyTotal · entries)
+
+end BinaryJoltQed.Full.Epoch1

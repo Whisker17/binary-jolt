@@ -138,7 +138,7 @@ fn bigint_fixture_proves_with_m() {
     check(&prepared, &proof).unwrap();
     assert_eq!(
         hex::encode(Sha256::digest(&proof)),
-        "723ddd14f9393e48c263e61a697a09a3c8690a69b73c07d01e9374ba30476897"
+        "42ca1a754f9c55c1c852edffb044daf95b571a84112a40de267a3eadde056b1b"
     );
 }
 

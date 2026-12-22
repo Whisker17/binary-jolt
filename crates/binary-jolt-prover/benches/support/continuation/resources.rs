@@ -98,7 +98,7 @@ impl Drop for Sampler {
     }
 }
 
-pub(super) fn record_cycles(
+pub(crate) fn record_cycles(
     index: usize,
     cycles: usize,
     witness: &BinaryJoltWitness,

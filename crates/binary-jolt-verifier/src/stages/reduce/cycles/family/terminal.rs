@@ -9,7 +9,7 @@ mod plan;
 #[cfg(test)]
 pub(super) use kernels::column_block_count;
 pub(in crate::stages::reduce) use evaluate::TerminalOutput;
-pub(in crate::stages::reduce) use kernels::{bind_equality, CycleTables};
+pub(in crate::stages::reduce) use kernels::{bind_equality, project_set, CycleTables};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ReadId {

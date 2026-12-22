@@ -149,6 +149,7 @@ impl<'w, 'q> Zerocheck<'w, 'q> {
                     kernel.blocks.push(Block {
                         log_capacity: block.log_capacity,
                         offset: block.offset,
+                        paired_offset: None,
                         weights: SplitEq::empty(),
                         values: BlockValues::Dummy(dummy),
                     });
@@ -167,6 +168,7 @@ impl<'w, 'q> Zerocheck<'w, 'q> {
                 kernel.blocks.push(Block {
                     log_capacity: block.log_capacity,
                     offset: block.offset,
+                    paired_offset: None,
                     weights: SplitEq::new(&fq, scale, low),
                     values: BlockValues::Residues(tables),
                 });

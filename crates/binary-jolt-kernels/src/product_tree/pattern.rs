@@ -3,11 +3,12 @@ use super::{
     dense::DenseLayer,
     leaves::BlockStreams,
     mul_four, pair_evals, pattern_rounds, product_evals, quadratic_nodes,
-    sparse::{bind_column_weights, constant_evals, project_columns, ColumnWeights, SparseColumns},
+    sparse::{constant_evals, project_columns, ColumnWeights, SparseColumns},
     BitLeaves, Endpoint, MaterializedLayer, ProductTreeError, RoundSums, ONE, TABLE_LOG, ZERO,
 };
 use crate::round::eq::eq_table;
-use jolt_field::{Accumulator, F128Accumulator, Field, F128};
+use crate::simd::{self, Sums as LaneSums};
+use jolt_field::{Field, F128};
 use rayon::prelude::*;
 use std::ops::Range;
 
@@ -29,11 +30,12 @@ pub(super) struct PatternRounds<'a> {
     arity: usize,
     rounds: usize,
     active: Option<Vec<Range<usize>>>,
+    repeated: Vec<bool>,
     pair_sums: PairSums,
     bound: usize,
     /// `eq(r_(t+1..c), b)` over the column blocks of round t, folded after
     /// each bind.
-    column_weights: Vec<F128>,
+    column_weights: ColumnWeights,
     /// `eq` over the parent-group coordinates, shared by every pattern round.
     group_weights: Vec<F128>,
 }
@@ -81,7 +83,7 @@ impl PatternWorkspace {
         let scale = |low: &mut [F128], high: &mut [F128]| {
             low.par_chunks_mut(1024)
                 .zip(high.par_chunks_mut(1024))
-                .for_each(|(low, high)| F128::butterfly_assign(high, low, challenge));
+                .for_each(|(low, high)| simd::split(low, high, challenge));
         };
         if second {
             for bank in [&mut self.tables, &mut self.scratch] {
@@ -109,11 +111,10 @@ impl PatternWorkspace {
                 let mut scaled = [ZERO; 16];
                 let mut lows = [ZERO; 16];
                 lows[..entries].copy_from_slice(table);
-                F128::butterfly_assign(&mut scaled[..entries], &mut lows[..entries], challenge);
+                simd::split(&mut lows[..entries], &mut scaled[..entries], challenge);
                 for (row, &high) in out.chunks_exact_mut(entries).zip(&scaled) {
-                    for (slot, &low) in row.iter_mut().zip(&lows) {
-                        *slot = low + high;
-                    }
+                    row.fill(high);
+                    simd::xor_assign(row, &lows[..entries]);
                 }
             });
         std::mem::swap(&mut self.tables, &mut self.scratch);
@@ -150,25 +151,39 @@ impl<'a> PatternRounds<'a> {
             // allocated group buffers resident well after the sparse folds.
             rounds: rounds + usize::from(rounds > 0 && column_log >= rounds + 17),
             active: None,
+            repeated: Vec::new(),
             pair_sums,
             bound: 0,
-            column_weights: Vec::new(),
+            column_weights: ColumnWeights::default(),
             group_weights: Vec::new(),
         };
         if rounds > 0 {
-            pattern.column_weights = eq_table(point.get(1..column_log).unwrap_or_default(), None);
             pattern.group_weights = eq_table(point.get(column_log..).unwrap_or_default(), None);
             if let Some(streams) = &pattern.workspace.streams {
                 let groups = pattern.group_weights.len();
-                let active = (0..groups)
-                    .map(|group| streams.group_nonzero_columns(group * arity, arity))
-                    .collect::<Vec<_>>();
+                let (active, repeated): (Vec<_>, Vec<_>) = (0..groups)
+                    .into_par_iter()
+                    .map(|group| {
+                        let first = group * arity;
+                        let range = streams.group_nonzero_columns(first, arity);
+                        if !range.is_empty() && streams.repeats_half(first, arity) {
+                            (0..range.end - leaves.columns() / 2, true)
+                        } else {
+                            (range, false)
+                        }
+                    })
+                    .unzip();
+                pattern.repeated = repeated;
                 let full = groups * leaves.columns();
                 let retained = active.iter().map(Range::len).sum::<usize>();
                 if retained <= full - full.div_ceil(8) {
                     pattern.active = Some(active);
                 }
             }
+            pattern.column_weights = ColumnWeights::new(
+                eq_table(point.get(1..column_log).unwrap_or_default(), None),
+                pattern.repeated.contains(&true),
+            );
         }
         Ok(pattern)
     }
@@ -179,6 +194,10 @@ impl<'a> PatternRounds<'a> {
 
     const fn pattern_bits(&self, bound: usize) -> usize {
         pattern_bits(self.level, bound)
+    }
+
+    fn weights(&self, group: usize) -> &[F128] {
+        self.column_weights.get(self.repeated[group])
     }
 
     /// Per child h of parent group z, the pattern of its block's bits in
@@ -212,10 +231,7 @@ impl<'a> PatternRounds<'a> {
         let mask = (1u64 << width) - 1;
         for run in runs {
             let first = run.start / per_word;
-            for (i, weights) in self.column_weights[run.clone()]
-                .chunks(per_word)
-                .enumerate()
-            {
+            for (i, weights) in self.weights(z)[run.clone()].chunks(per_word).enumerate() {
                 let words = streams.group_words::<A>(z, first + i);
                 for (j, &weight) in weights.iter().enumerate() {
                     #[expect(
@@ -238,10 +254,9 @@ impl<'a> PatternRounds<'a> {
         }
         let arity = self.arity;
         let entries = 1 << self.pattern_bits(self.bound).min(8);
-        let column_weights = &self.column_weights;
-        let total_pairs = column_weights.len();
+
         let pairs_per_word = 32 >> (self.level as usize + self.bound);
-        let sparse_weights = ColumnWeights::new(column_weights);
+        let prefixes = self.column_weights.prefixes();
         let sums = self.sums();
         let evals = self
             .workspace
@@ -252,6 +267,9 @@ impl<'a> PatternRounds<'a> {
             .map_init(
                 || (None, Vec::<Range<usize>>::new()),
                 |(scratch, runs), (z, (tables, &group_weight))| {
+                    let repeated = self.repeated[z];
+                    let total_pairs = self.column_weights.get(repeated).len();
+                    let sparse_weights = &prefixes[usize::from(repeated)];
                     runs.clear();
                     let mut visited_weight = ZERO;
                     let mut active_pairs = 0usize;
@@ -316,7 +334,7 @@ impl<'a> PatternRounds<'a> {
     /// patterns per group, and round 1 at arity four has `2^8` per pair of
     /// rows (see [`Self::half_bucket_evals`]).
     fn sums(&self) -> Sums {
-        let pairs = self.column_weights.len();
+        let pairs = self.column_weights.get(false).len();
         let (sums, buckets) = match (self.level, self.bound, self.arity) {
             (0, 0, arity) => (Sums::Buckets, (1 << (2 * arity)) >> BUCKET_THRESHOLD_LOG),
             (0, 1, 4) => (Sums::HalfBuckets, HALF_PATTERNS),
@@ -389,10 +407,7 @@ impl<'a> PatternRounds<'a> {
         });
         for run in runs {
             let first = run.start / (4 / N);
-            for (word, weights) in self.column_weights[run.clone()]
-                .chunks_exact(4 / N)
-                .enumerate()
-            {
+            for (word, weights) in self.weights(z)[run.clone()].chunks_exact(4 / N).enumerate() {
                 let bytes = streams
                     .group_words::<A>(z, first + word)
                     .map(u64::to_le_bytes);
@@ -409,7 +424,7 @@ impl<'a> PatternRounds<'a> {
                 for (i, &weight) in weights.iter().enumerate() {
                     let low = row(2 * i);
                     let high = row(2 * i + 1);
-                    let slopes: [F128; A] = std::array::from_fn(|h| low[h] + high[h]);
+                    let slopes = simd::xor(low, high);
                     sums.add_of::<A>(weight, product_evals(&low, &slopes, endpoint));
                 }
             }
@@ -438,7 +453,7 @@ impl<'a> PatternRounds<'a> {
         let mut sums = RoundSums::default();
         if A == 2 {
             self.visit_pairs::<2>(z, runs, bits, |[a, b], weight| {
-                let nodes = pair_from_lut(&left, bits, a, b, endpoint);
+                let nodes = quadratic_nodes(lut_coefficients(&left, bits, a, b), endpoint);
                 sums.add_of::<2>(weight, nodes);
             });
         } else if bits == 4 {
@@ -450,14 +465,13 @@ impl<'a> PatternRounds<'a> {
             // constant and the unreduced sums live across the eight pairs.
             for run in runs {
                 let first = run.start / 8;
-                for (word, weights) in self.column_weights[run.clone()].chunks(8).enumerate() {
+                for (word, weights) in self.weights(z)[run.clone()].chunks(8).enumerate() {
                     let bytes = streams
                         .group_words::<4>(z, first + word)
                         .map(u64::to_le_bytes);
                     for (i, &weight) in weights.iter().enumerate() {
                         let [a, b, c, d] = bytes.map(|lane| usize::from(lane[i]));
-                        let low = pair_from_lut(&left, 4, a, b, endpoint);
-                        let high = pair_from_lut(&right, 4, c, d, endpoint);
+                        let [low, high] = lut_nodes(&left, &right, 4, [a, b, c, d], endpoint);
                         sums.add_of::<4>(weight, mul_four(low, high));
                     }
                 }
@@ -469,12 +483,57 @@ impl<'a> PatternRounds<'a> {
                     sums.add_one(weight);
                     return;
                 }
-                let low = pair_from_lut(&left, bits, a, b, endpoint);
-                let high = pair_from_lut(&right, bits, c, d, endpoint);
+                let [low, high] = lut_nodes(&left, &right, bits, [a, b, c, d], endpoint);
                 sums.add_of::<4>(weight, mul_four(low, high));
             });
         }
         sums
+    }
+
+    /// Pack eight bucket indices at once. The first round combines four
+    /// two-bit lanes per byte. The second combines two nibbles per byte.
+    fn visit_bytes<const WIDTH: usize>(
+        &self,
+        group: usize,
+        runs: &[Range<usize>],
+        mut visit: impl FnMut(usize, F128),
+    ) {
+        let Some(streams) = &self.workspace.streams else {
+            return;
+        };
+        let pairs = 32 / WIDTH;
+        const NIBBLES: u64 = 0x0f0f_0f0f_0f0f_0f0f;
+        const TWOS: u64 = 0x0303_0303_0303_0303;
+        for run in runs {
+            let first = run.start / pairs;
+            for (i, weights) in self.weights(group)[run.clone()]
+                .chunks_exact(pairs)
+                .enumerate()
+            {
+                let [a, b, c, d] = streams.group_words::<4>(group, first + i);
+                for j in 0..(4 / WIDTH) {
+                    let shift = j * 2 * WIDTH;
+                    let [a, b, c, d] = [a, b, c, d].map(|x| x >> shift);
+                    let (low, high) = if WIDTH == 1 {
+                        (
+                            (a & TWOS) | ((b & TWOS) << 2) | ((c & TWOS) << 4) | ((d & TWOS) << 6),
+                            0,
+                        )
+                    } else {
+                        (
+                            (c & NIBBLES) | ((d & NIBBLES) << 4),
+                            (a & NIBBLES) | ((b & NIBBLES) << 4),
+                        )
+                    };
+                    let low = low.to_le_bytes();
+                    let high = high.to_le_bytes();
+                    for k in 0..8 {
+                        let key = usize::from(u16::from_le_bytes([low[k], high[k]]));
+                        visit(key, weights[k * (4 / WIDTH) + j]);
+                    }
+                }
+            }
+        }
     }
 
     /// Group z's evaluations in round 0 over leaf children, where a column
@@ -491,6 +550,8 @@ impl<'a> PatternRounds<'a> {
             self.visit_pairs::<2>(z, runs, 1, |[a, b], weight| {
                 buckets[a | b << 2] += weight;
             });
+        } else if self.column_weights.get(false).len() >= 32 {
+            self.visit_bytes::<1>(z, runs, |key, weight| buckets[key] += weight);
         } else {
             self.visit_pairs::<4>(z, runs, 1, |[a, b, c, d], weight| {
                 buckets[a | b << 2 | c << 4 | d << 6] += weight;
@@ -553,21 +614,17 @@ impl<'a> PatternRounds<'a> {
         for (pattern, value) in highs.iter_mut().enumerate() {
             *value = half(high, pattern);
         }
-        buckets.fill([F128Accumulator::default(); 4]);
+        buckets.fill(LaneSums::default());
         // Once the pairs outnumber all joint patterns, sum their weights
         // before multiplying by the four high evaluations. Each low pattern
         // then contracts a contiguous row of the joint table.
         let mut add = |lo: usize, hi: usize, weight| {
-            for (sum, &value) in buckets[lo].iter_mut().zip(&highs[hi]) {
-                sum.fmadd(value, weight);
-            }
+            buckets[lo].fmadd::<4>(highs[hi], [weight; 4]);
         };
         if runs.iter().map(Range::len).sum::<usize>() >= HALF_PATTERNS * HALF_PATTERNS {
             joint.clear();
             joint.resize(HALF_PATTERNS * HALF_PATTERNS, ZERO);
-            self.visit_pairs::<4>(z, runs, 2, |[a, b, c, d], weight| {
-                joint[((a | b << 4) << 8) | c | d << 4] += weight;
-            });
+            self.visit_bytes::<2>(z, runs, |key, weight| joint[key] += weight);
             for (lo, row) in joint.as_chunks::<HALF_PATTERNS>().0.iter().enumerate() {
                 for (hi, &weight) in row.iter().enumerate() {
                     if weight != ZERO {
@@ -580,13 +637,11 @@ impl<'a> PatternRounds<'a> {
                 add(a | b << 4, c | d << 4, weight);
             });
         }
-        let mut evals = [F128Accumulator::default(); 4];
+        let mut evals = LaneSums::default();
         for (pattern, bucket) in buckets.iter().enumerate() {
-            for ((eval, &sum), value) in evals.iter_mut().zip(bucket).zip(half(low, pattern)) {
-                eval.fmadd(value, sum.reduce());
-            }
+            evals.fmadd::<4>(half(low, pattern), bucket.reduce());
         }
-        evals.map(F128Accumulator::reduce)
+        evals.reduce()
     }
 
     /// Binds round `bound`'s column coordinate. Each block's pattern width
@@ -616,7 +671,7 @@ impl<'a> PatternRounds<'a> {
         }
         // `eq(r, 0) + eq(r, 1) = 1`, so summing adjacent weights drops the
         // coordinate the next round binds.
-        bind_column_weights(&mut self.column_weights);
+        self.column_weights.bind();
         self.bound += 1;
         Ok(None)
     }
@@ -634,7 +689,7 @@ impl<'a> PatternRounds<'a> {
         let column_log = self.leaves.column_log() as usize - bound;
         let weights = if self.active.is_some() && column_log > 0 {
             let mut columns = std::mem::take(&mut self.column_weights);
-            bind_column_weights(&mut columns);
+            columns.bind();
             Some((columns, std::mem::take(&mut self.group_weights)))
         } else {
             None
@@ -648,7 +703,10 @@ impl<'a> PatternRounds<'a> {
             fold,
         };
         if let (Some(active), Some(weights)) = (&self.active, weights) {
-            let columns = active.iter().map(|range| project_columns(range, bound));
+            let columns = active
+                .iter()
+                .zip(&self.repeated)
+                .map(|(range, &repeated)| (project_columns(range, bound), repeated));
             let (sparse, evals) =
                 SparseColumns::from_rows(self.arity, weights, column_log, columns, &rows, endpoint);
             return Ok((MaterializedLayer::Sparse(sparse), evals));
@@ -781,7 +839,7 @@ const HALF_PATTERNS: usize = 1 << 8;
 
 struct HalfBucketScratch {
     highs: Vec<[F128; 4]>,
-    buckets: Vec<[F128Accumulator; 4]>,
+    buckets: Vec<LaneSums>,
     joint: Vec<F128>,
 }
 
@@ -789,7 +847,7 @@ impl HalfBucketScratch {
     fn new() -> Self {
         Self {
             highs: vec![[ZERO; 4]; HALF_PATTERNS],
-            buckets: vec![[F128Accumulator::default(); 4]; HALF_PATTERNS],
+            buckets: vec![LaneSums::default(); HALF_PATTERNS],
             joint: Vec::new(),
         }
     }
@@ -834,28 +892,47 @@ fn build_pair_lut(t0: &[F128], t1: &[F128], bits: usize) -> [F128; 256] {
     let mut lut = [ZERO; 256];
     for (i, &a) in t0.iter().enumerate() {
         let row = &mut lut[i << bits..][..t1.len()];
-        for (slot, &b) in row.iter_mut().zip(t1) {
-            *slot = b * a;
-        }
+        simd::scale(row, t1, a);
     }
     lut
 }
 
 #[inline(always)]
-fn pair_from_lut(
-    lut: &[F128; 256],
+fn lut_nodes(
+    left: &[F128; 256],
+    right: &[F128; 256],
     bits: usize,
-    a: usize,
-    b: usize,
+    [a, b, c, d]: [usize; 4],
     endpoint: Endpoint,
-) -> [F128; 4] {
+) -> [[F128; 4]; 2] {
+    let pairs = [
+        lut_coefficients(left, bits, a, b),
+        lut_coefficients(right, bits, c, d),
+    ];
+    #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+    {
+        let [[_, b, c], [_, e, f]] = pairs;
+        let scaled = simd::mul_word([b, c, e, f], [2, 4, 2, 4]);
+        std::array::from_fn(|i| {
+            let [a, b, c] = pairs[i];
+            let two = a + scaled[2 * i] + scaled[2 * i + 1];
+            let delta = b + c;
+            [endpoint.select(a, a + delta), c, two, two + delta]
+        })
+    }
+    #[cfg(not(all(target_arch = "x86_64", not(feature = "binary-mul-count"))))]
+    pairs.map(|p| quadratic_nodes(p, endpoint))
+}
+
+#[inline(always)]
+fn lut_coefficients(lut: &[F128; 256], bits: usize, a: usize, b: usize) -> [F128; 3] {
     let mask = (1 << bits) - 1;
     let low = (a & mask) << bits;
     let high = a & (mask << bits);
     let p00 = lut[low | (b & mask)];
     let p11 = lut[high | (b >> bits)];
     let middle = lut[low | (b >> bits)] + lut[high | (b & mask)];
-    quadratic_nodes([p00, middle, p00 + middle + p11], endpoint)
+    [p00, middle, p00 + middle + p11]
 }
 
 /// Bits of a level-`level` block's pattern once `bound` rounds are bound.

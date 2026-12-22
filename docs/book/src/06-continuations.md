@@ -22,8 +22,8 @@ Otherwise the execution has one `First` chunk, which starts at genesis, any numb
 chunks, and one `Last` chunk, which ends at the halt and runs the output check. All chunks share the
 program key, configuration, program mode, \\(\log T\\), trace parameter set and device (memory
 layout, public inputs and outputs, panic flag). Each chunk chooses its own RAM size \\(2^{a_c}\\)
-and record capacities. A configuration with Zbc but without M admits only `Single` chunks, so it
-cannot use continuations.
+and record capacities. The prover rounds each opcode's capacity before checking that the M
+opcodes together reserve at most \\(2^{27}\\) records per chunk.
 
 **The cut rule.** A cut falls after a complete instruction and before a text row. Every instruction,
 including a precompile call, executes in one cycle, and every family record belongs to the cycle
@@ -215,10 +215,10 @@ any execution with the same boundary.
 ## Certified profiles
 
 A *continuation profile* is the verifier's evidence that every chunk and certificate meets the
-security target. The certified profiles cover the two production block rows, which differ only in
-their Merkle hash (SHA3-256 or Keccak-256): configuration mask 63 in committed mode, trace parameter
-set 5, \\(\log T\\) from 1 to 26, RAM and snapshot exponents from 5 to 28, and at most \\(2^{20}\\)
-chunks. The planner certifies each profile offline by composing the sealed bound over every role,
+security target. The certified profiles cover the advised continuation row of every configuration
+with Zicclsm, including the production block rows, under both Merkle hashes (SHA3-256 and
+Keccak-256): committed mode, trace parameter set 5, \\(\log T\\) from 1 to 28, RAM and snapshot
+exponents up to 31, and at most \\(2^{20}\\) chunks. The planner certifies each profile offline by composing the sealed bound over every role,
 certificate and snapshot size, and keeps it only if the level reaches that of a single committed
 proof.
 

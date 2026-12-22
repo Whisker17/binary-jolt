@@ -22,7 +22,7 @@ use binary_jolt_prover::{
     plane::BinaryJoltWitness,
     prover::{prove_with_untrusted_advice, prove_with_untrusted_advice_in, ProverPreprocessing},
 };
-use binary_jolt_trace::{adapt_with_keccak_records, preprocess_with_configuration};
+use binary_jolt_trace::adapt_with_keccak_records;
 use binary_jolt_tracer::SourceTracerBackend;
 use binary_jolt_transcript::schedule::Item;
 use binary_jolt_verifier::admission::DescriptorPolicy;
@@ -36,7 +36,6 @@ use binary_jolt_verifier::{
         group::{ContextKeys, IntervalReceipt, NodeKind, Port},
         union::{decode_output, encode_output, GroupInput, NodePublicInput, RecursiveKeys},
     },
-    program::{MachineConfig, ProgramMode},
     proof::{admit_integer_chunk, stream::ProofReads},
     statement::{CheckedInputs, Statement},
     verifier::{verify, Chunk, VerifyRequest},
@@ -148,19 +147,14 @@ fn prove_joint_requests(mixed: bool) -> Joint {
     )
     .unwrap();
     let foreign = rows::advice_fixture(configuration).unwrap();
-    let foreign_program =
-        preprocess_with_configuration(&elf, memory, DecodeMode::Strict, configuration).unwrap();
-    let foreign_preprocessing = ProverPreprocessing::<WhirBits>::new_descriptor(
-        foreign_program.bytecode,
-        foreign_program.image,
-        MachineConfig {
-            program: ProgramMode::Committed,
-            ..MachineConfig::default()
-        },
+    let (foreign_preprocessing, _) = ProverPreprocessing::<WhirBits>::new_advice_descriptor(
+        &elf,
+        memory,
+        DecodeMode::Strict,
         (),
-        foreign.digest(),
-        &Admission::admit(DescriptorPolicy::experimental(), &foreign.encode()).unwrap(),
-        foreign_program.entry_pc,
+        false,
+        configuration,
+        &Admission::admit(DescriptorPolicy::release(), &foreign.encode()).unwrap(),
     )
     .unwrap();
     let foreign_key = foreign_preprocessing.key().unwrap().to_bytes();
@@ -346,6 +340,11 @@ struct Node {
 }
 
 impl Node {
+    fn group(output_bytes: usize) -> Self {
+        // Group and upper share a registration, so distinguish their programs with a NOP.
+        Self::new(&node_row(NodeKind::Group).unwrap(), output_bytes, true)
+    }
+
     fn new(row: &RegistrationDescriptor, output_bytes: usize, extra_nop: bool) -> Self {
         let memory = MemoryConfig {
             max_input_size: 4096,
@@ -726,7 +725,6 @@ fn build_root_for(requests: &[Packet], unified: bool, undeclared_bytes: u64) -> 
         node_row(NodeKind::Upper)
     }
     .unwrap();
-    let group_row = node_row(NodeKind::Group).unwrap();
     let first = requests.first().unwrap();
     let last = requests.last().unwrap();
     let request = Request::parse(&first.1, &first.0).unwrap();
@@ -759,7 +757,7 @@ fn build_root_for(requests: &[Packet], unified: bool, undeclared_bytes: u64) -> 
     let output_bytes = encode_output(&shape).unwrap().len();
     let upper = Node::new(&upper_row, output_bytes, false);
     let other_upper = Node::new(&upper_row, output_bytes, true);
-    let group = (!unified).then(|| Node::new(&group_row, output_bytes, false));
+    let group = (!unified).then(|| Node::group(output_bytes));
     let legacy = group.map(|group| {
         let keys = RecursiveKeys {
             group: group.digest(),
@@ -825,14 +823,13 @@ pub(super) struct GroupFrames {
 pub(super) fn group() -> &'static GroupFrames {
     static GROUP: OnceLock<GroupFrames> = OnceLock::new();
     GROUP.get_or_init(|| {
-        let row = node_row(NodeKind::Group).unwrap();
         let root = root();
         let mut receipt = Child::parse(&root.frame)
             .unwrap()
             .with_node(|node| Ok(decode_output(&node.statement.device.outputs).unwrap()))
             .unwrap();
         receipt.kind = NodeKind::Group;
-        let node = Node::new(&row, encode_output(&receipt).unwrap().len(), false);
+        let node = Node::group(encode_output(&receipt).unwrap().len());
         assert_eq!(node.key(), root.group_key());
         let output = encode_output(&receipt).unwrap();
         let keys = root.legacy_keys();

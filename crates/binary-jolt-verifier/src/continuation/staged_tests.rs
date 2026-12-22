@@ -10,15 +10,11 @@ use binary_jolt_arith::Configuration;
 // keep: (e) Zbc chunk admission rejects unsupported geometry
 #[test]
 fn zbc_chunks_keep_pad_and_atomic_block_dimensions() {
-    for configuration in Configuration::ALL.into_iter().filter(|c| c.zbc()) {
+    for configuration in (0..=u16::MAX)
+        .map_while(Configuration::from_mask)
+        .filter(|c| c.zbc())
+    {
         let minimum = 1;
-        if !configuration.m() {
-            assert!(matches!(
-                Continuation::check_admission(configuration, true, minimum, 31),
-                Err(BinaryJoltVerifierError::ContinuationStatement { check: 0 })
-            ));
-            continue;
-        }
         Continuation::check_admission(configuration, true, minimum, 31).unwrap();
         let without_pad = Continuation::check_admission(configuration, false, minimum, 6);
         if configuration.ap() {

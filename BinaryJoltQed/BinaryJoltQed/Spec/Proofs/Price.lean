@@ -19,7 +19,7 @@ open private frontier checkedSchedule levelChains scaledWork levelWork auxiliary
 
 /-- At these dimensions every choice of prime source passes the grind checks. -/
 private theorem primeValid {layout : MLayout} (bound : layout.logBound ≤ 128)
-    (slots : layout.logSlots ≤ 26) (rank : Fin 12) (prime : BitzPrime) :
+    (slots : layout.logSlots ≤ 27) (rank : Fin 12) (prime : BitzPrime) :
       let (low, projection) := match prime with
         | .fixed => (fixedPrimeAt rank, 0)
         | .sampled choice => (modulusLowAt rank choice, projectionBits layout rank choice)
@@ -43,7 +43,7 @@ private theorem primeValid {layout : MLayout} (bound : layout.logBound ≤ 128)
 
 /-- Price comparisons may return any prime source without endangering feasibility. -/
 private theorem primeExists {layout : MLayout} (bound : layout.logBound ≤ 128)
-    (slots : layout.logSlots ≤ 26) (rank : Fin 12) :
+    (slots : layout.logSlots ≤ 27) (rank : Fin 12) :
     ∃ prime, choosePrime layout rank = some prime := by
   -- A concrete rank lets the kernel reduce the fixed-prime table lookup before the logarithm.
   have valid := primeValid bound slots rank
@@ -58,8 +58,8 @@ private theorem primeExists {layout : MLayout} (bound : layout.logBound ≤ 128)
 
 /-- Bounds on the census-dependent terms of the shared schedule price. -/
 structure PriceBounds (layout : MLayout) : Prop where
-  bits : 7 ≤ layout.logBits ∧ layout.logBits ≤ 35
-  slots : layout.logSlots ≤ 26
+  bits : 7 ≤ layout.logBits ∧ layout.logBits ≤ 36
+  slots : layout.logSlots ≤ 27
   defect : layout.logBound ≤ 128
   equations :
     ((layoutClasses layout).map fun opcode => opcode.integerClass.equations.length).sum ≤ 52

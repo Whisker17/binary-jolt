@@ -4,7 +4,7 @@ use crate::bitz::bridge::weights::{term_charge, OmegaTensor, PointSlice};
 use crate::bitz::leaves::{LeafSource, LeavesError, Piece, PieceWeight};
 use crate::bitz::piop::IntegerLayout;
 use crate::points::{eq_index, equality_table};
-use binary_jolt_arith::integer::MOpcode;
+use binary_jolt_arith::integer::{MOpcode, ViewKind};
 use jolt_field::{Field, F128};
 use std::{
     ops::Range,
@@ -97,12 +97,23 @@ pub(super) fn read_plan(opcode: MOpcode) -> &'static ReadPlan {
         let mut dummy = Vec::new();
         let class = opcode.class();
         for view in class.views() {
-            let word = view.kind.value(class.width(), &opcode.dummy());
-            for bit in 0..view.kind.width(class.width()) {
+            let mut word = view.kind.value(class.width(), &opcode.dummy());
+            while word != 0 {
+                dummy.push((view.offset + word.trailing_zeros()) as usize);
+                word &= word - 1;
+            }
+            // Word and quotient views advance both indices together. Signed
+            // and gap views can read an extra source or change it at the top bit.
+            let width = view.kind.width(class.width());
+            let len = match view.kind {
+                ViewKind::Word(_) | ViewKind::Quotient => width,
+                ViewKind::Flag(_)
+                | ViewKind::Complement { .. }
+                | ViewKind::Tagged(_)
+                | ViewKind::GapWithZero => 1,
+            } as usize;
+            for bit in (0..width).step_by(len) {
                 let a = (view.offset + bit) as usize;
-                if word >> bit & 1 != 0 {
-                    dummy.push(a);
-                }
                 let Some(read) = view.kind.read(class.width(), bit) else {
                     continue;
                 };
@@ -116,7 +127,7 @@ pub(super) fn read_plan(opcode: MOpcode) -> &'static ReadPlan {
                             && a == last.a_start + last.len
                             && bit == last.bit_start + last.len
                         {
-                            last.len += 1;
+                            last.len += len;
                             continue;
                         }
                     }
@@ -124,7 +135,7 @@ pub(super) fn read_plan(opcode: MOpcode) -> &'static ReadPlan {
                         a_start: a,
                         table_idx,
                         bit_start: bit,
-                        len: 1,
+                        len,
                         overwrite: false,
                     });
                 }

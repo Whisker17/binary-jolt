@@ -70,7 +70,7 @@ fn certificate_checks_the_whole_domain() {
     let mut fields = fixture(1).fields().clone();
     fields.caps.tiles -= 1;
     assert_eq!(admit(RELEASE, &fields.encode()), Ok(fields.digest()));
-    fields.sizes.ram_bits |= 1 << 31;
+    fields.sizes.ram_bits |= 1 << 32;
     assert_eq!(
         admit(RELEASE, &fields.encode()),
         Err(AdmissionError::RouteUndefined)
@@ -123,14 +123,8 @@ fn single_advised_requires_its_own_cell() {
             } else {
                 fields.continuation_scope = ContinuationScope::SingleAdvised;
             }
-            // Only these committed domains fit a cell after the scope flip.
-            let covered = fields.program_modes == 2
-                && matches!(
-                    (name, fields.configuration.mask()),
-                    ("fixture", 1 | 2 | 16 | 18 | 19 | 25 | 51)
-                        | ("benchmark", 25)
-                        | ("advice-fixture", 19)
-                );
+            // Every committed configuration has both Single and advice coverage.
+            let covered = fields.program_modes == 2;
             let expected = covered
                 .then(|| fields.digest())
                 .ok_or(AdmissionError::RouteUndefined);

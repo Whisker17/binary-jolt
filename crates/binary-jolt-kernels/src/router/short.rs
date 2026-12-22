@@ -239,27 +239,13 @@ impl ShapeTables {
     fn sum(&self) -> F128 {
         match self {
             Self::Dense { fold, weight, .. } if fold.len() <= 4096 => {
-                let mut sum = F128Accumulator::default();
-                for (&fold, &weight) in fold.iter().zip(weight) {
-                    sum.fmadd(fold, weight);
-                }
-                sum.reduce()
+                crate::simd::dot(fold, weight)
             }
             Self::Dense { fold, weight, .. } => fold
                 .par_chunks(4096)
                 .zip(weight.par_chunks(4096))
-                .map(|(fold, weight)| {
-                    let mut sum = F128Accumulator::default();
-                    for (&fold, &weight) in fold.iter().zip(weight) {
-                        sum.fmadd(fold, weight);
-                    }
-                    sum
-                })
-                .reduce(F128Accumulator::default, |mut left, right| {
-                    left.merge(right);
-                    left
-                })
-                .reduce(),
+                .map(|(fold, weight)| crate::simd::dot(fold, weight))
+                .sum(),
             Self::Sparse { fold, weight } => {
                 let mut sum = F128Accumulator::default();
                 let mut weights = weight.values.iter().peekable();
@@ -290,15 +276,8 @@ impl ShapeTables {
                 fold_buffer.truncate(half);
                 weight_buffer.truncate(half);
                 if half <= 4096 {
-                    for (((fold_out, weight_out), fold), weight) in fold_buffer
-                        .iter_mut()
-                        .zip(weight_buffer.iter_mut())
-                        .zip(fold.as_chunks::<2>().0.iter())
-                        .zip(weight.as_chunks::<2>().0.iter())
-                    {
-                        *fold_out = fold[0] + challenge * (fold[0] + fold[1]);
-                        *weight_out = weight[0] + challenge * (weight[0] + weight[1]);
-                    }
+                    crate::simd::fold_to(fold_buffer, fold, challenge);
+                    crate::simd::fold_to(weight_buffer, weight, challenge);
                 } else {
                     fold_buffer
                         .par_chunks_mut(4096)
@@ -306,15 +285,8 @@ impl ShapeTables {
                         .zip(fold.par_chunks(8192))
                         .zip(weight.par_chunks(8192))
                         .for_each(|(((fold_out, weight_out), fold), weight)| {
-                            for (((fold_out, weight_out), fold), weight) in fold_out
-                                .iter_mut()
-                                .zip(weight_out)
-                                .zip(fold.as_chunks::<2>().0.iter())
-                                .zip(weight.as_chunks::<2>().0.iter())
-                            {
-                                *fold_out = fold[0] + challenge * (fold[0] + fold[1]);
-                                *weight_out = weight[0] + challenge * (weight[0] + weight[1]);
-                            }
+                            crate::simd::fold_to(fold_out, fold, challenge);
+                            crate::simd::fold_to(weight_out, weight, challenge);
                         });
                 }
                 std::mem::swap(fold, fold_buffer);
@@ -330,44 +302,13 @@ impl ShapeTables {
     fn message(&self) -> [F128; 2] {
         match self {
             Self::Dense { fold, weight, .. } if fold.len() <= 4096 => {
-                let mut sums = [F128Accumulator::default(); 2];
-                for (fold, weight) in fold
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .zip(weight.as_chunks::<2>().0.iter())
-                {
-                    sums[0].fmadd(fold[0], weight[0]);
-                    sums[1].fmadd(fold[0] + fold[1], weight[0] + weight[1]);
-                }
-                sums.map(Accumulator::reduce)
+                let [constant, slope, _] = crate::round::pairs::chunk_sums::<false>(fold, weight);
+                [constant.reduce(), slope.reduce()]
             }
-            Self::Dense { fold, weight, .. } => fold
-                .par_chunks(4096)
-                .zip(weight.par_chunks(4096))
-                .map(|(fold, weight)| {
-                    let mut sums = [F128Accumulator::default(); 2];
-                    for (fold, weight) in fold
-                        .as_chunks::<2>()
-                        .0
-                        .iter()
-                        .zip(weight.as_chunks::<2>().0.iter())
-                    {
-                        sums[0].fmadd(fold[0], weight[0]);
-                        sums[1].fmadd(fold[0] + fold[1], weight[0] + weight[1]);
-                    }
-                    sums
-                })
-                .reduce(
-                    || [F128Accumulator::default(); 2],
-                    |mut left, right| {
-                        for (left, right) in left.iter_mut().zip(right) {
-                            left.merge(right);
-                        }
-                        left
-                    },
-                )
-                .map(Accumulator::reduce),
+            Self::Dense { fold, weight, .. } => {
+                let [constant, slope, _] = crate::round::pairs::sums::<false>(fold, weight, 4096);
+                [constant.reduce(), slope.reduce()]
+            }
             Self::Sparse { fold, weight } => {
                 let mut folds = fold.pairs().peekable();
                 let mut weights = weight.pairs().peekable();

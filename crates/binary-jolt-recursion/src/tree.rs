@@ -2,7 +2,6 @@ use std::{env, error::Error, fs, ops::Range, path::Path, time::Instant};
 
 use serde_json::Value;
 
-use binary_jolt_arith::family::capacity::RecordType;
 use binary_jolt_verifier::join::{group::ContextKeys, group::NodeKind, union::NodePublicInput};
 use binary_jolt_verifier::{
     admission::{
@@ -10,7 +9,6 @@ use binary_jolt_verifier::{
         Admission,
     },
     key::ProgramKey,
-    proof::inspect,
     whir::WhirBits,
 };
 
@@ -235,6 +233,11 @@ pub(crate) fn prove<P: NodeProver>(
         Ok(None)
     };
     let base = tracing::info_span!("recursion.base").entered();
+    #[cfg(target_os = "macos")]
+    let base_log = match &chunks {
+        ChunkSource::Stream(stream) | ChunkSource::Profiled(stream, _) => Some(stream.log_T),
+        ChunkSource::Export(_) => None,
+    };
     let buffered = match chunks {
         ChunkSource::Stream(stream) => execute(stream, StreamPurpose::Recursive)?,
         ChunkSource::Profiled(stream, profile) => {
@@ -249,10 +252,15 @@ pub(crate) fn prove<P: NodeProver>(
         }
     }
     // Dispatch after the base stream releases its program, sealer, and chunk buffers.
+    #[cfg(target_os = "macos")]
+    if let Some(log_rows) = base_log.filter(|_| chunk_backend == ChunkBackend::Cpu) {
+        crate::node::release_trace_pages(log_rows);
+    }
     drop(base);
     let root = tracing::info_span!("recursion.nodes").in_scope(|| run.dispatch(&mut driver))?;
     let count = run.chunk_count.ok_or("missing recursion schedule")?;
     drop(driver.prover);
+    drop(run.image.prepared);
     let first = driver.chunks.first().ok_or("missing first chunk request")?;
     let request = first.parse().map_err(RootError::Request)?;
     let base_row = admission
@@ -388,8 +396,10 @@ pub(crate) fn node_context(
     )?)
 }
 
-const ROWS_PER_PROOF_BYTE: usize = 24;
-const ROWS_PER_PORT_FAMILY: usize = 1_900_000;
+// Four-chunk T26 Ethereum leaves fit at 3,189,300 request bytes and
+// overflowed at 3,222,884. With the fixed cost below, 20.9 rows per byte
+// separates those cases. The trace cap still governs retries.
+const ROWS_PER_TEN_REQUEST_BYTES: usize = 209;
 const FIXED_NODE_ROWS: usize = 300_000;
 const PER_CHILD_ADVICE_OVERHEAD: usize = 1_056;
 
@@ -403,52 +413,43 @@ fn base_group_budget() -> GroupBudget {
     }
 }
 
-fn estimate_chunks(chunks: &[ChunkRequest], scopes: &NodeScopes<'_>) -> Vec<ChunkBudget> {
-    let mut cached_key = None;
-    chunks
-        .iter()
-        .map(|chunk| {
-            let advice_bytes = chunk.request.len().next_multiple_of(8);
-            let Ok(request) = chunk.parse() else {
-                return ChunkBudget {
-                    advice_bytes,
-                    estimated_rows: advice_bytes.saturating_mul(ROWS_PER_PROOF_BYTE),
-                };
-            };
-            let proof_bytes = request.proof.len();
-            let port_families = request
-                .with_cached_parameters(
-                    &mut cached_key,
-                    KeyRoute::Framed(scopes.base),
-                    |preprocessing, _| {
-                        inspect(request.proof, preprocessing, &request.statement)
-                            .ok()
-                            .map_or(0, |header| {
-                                header
-                                    .records()
-                                    .iter()
-                                    .filter(|entry| {
-                                        matches!(
-                                            entry.ty(),
-                                            RecordType::Keccak(_)
-                                                | RecordType::StraddleLoad(_)
-                                                | RecordType::StraddleStore(_)
-                                                | RecordType::Bigint(_)
-                                        )
-                                    })
-                                    .count()
-                            })
-                    },
-                )
-                .unwrap_or(0);
-            ChunkBudget {
-                advice_bytes,
-                estimated_rows: proof_bytes
-                    .saturating_mul(ROWS_PER_PROOF_BYTE)
-                    .saturating_add(port_families.saturating_mul(ROWS_PER_PORT_FAMILY)),
-            }
-        })
-        .collect()
+fn estimate_chunk(request_bytes: usize) -> ChunkBudget {
+    ChunkBudget {
+        advice_bytes: request_bytes.next_multiple_of(8),
+        estimated_rows: request_bytes
+            .saturating_mul(ROWS_PER_TEN_REQUEST_BYTES)
+            .div_ceil(10),
+    }
+}
+
+fn plan_leaves(mut chunks: Vec<ChunkBudget>, budget: GroupBudget) -> Result<Plan, PlanError> {
+    let plan = Plan::grouped(&chunks, budget)?;
+    if plan.leaf_count() != 2 {
+        return Ok(plan);
+    }
+
+    // Even the longest prefix that fits the row cap can leave a suffix that
+    // pads to a full trace. Try reserving half the first trace in that case,
+    // but never add a leaf to save padding.
+    let half = budget.row_cap / 2;
+    let mut prefix = budget.fixed_rows;
+    let mut suffix = budget.fixed_rows;
+    for chunk in &chunks {
+        prefix = prefix.saturating_add(chunk.estimated_rows);
+        if prefix > budget.row_cap {
+            suffix = suffix.saturating_add(chunk.estimated_rows);
+        }
+    }
+    if suffix <= half || budget.fixed_rows.saturating_add(chunks[0].estimated_rows) > half {
+        return Ok(plan);
+    }
+    chunks[0].estimated_rows += budget.row_cap - half;
+    let smaller = Plan::grouped(&chunks, budget)?;
+    Ok(if smaller.leaf_count() == 2 {
+        smaller
+    } else {
+        plan
+    })
 }
 
 struct Run<I> {
@@ -544,8 +545,13 @@ impl<I> Run<I> {
         if let Some(plan) = WidePlan::new(count as usize, flag.as_deref()) {
             return Ok(nodes.wide_root(plan)?.proof);
         }
-        let estimates = estimate_chunks(&nodes.driver.chunks, &nodes.driver.scopes);
-        let plan = Plan::grouped(&estimates, base_group_budget())?;
+        let estimates: Vec<_> = nodes
+            .driver
+            .chunks
+            .iter()
+            .map(|chunk| estimate_chunk(chunk.request.len()))
+            .collect();
+        let plan = plan_leaves(estimates, base_group_budget())?;
         let leaves = plan.leaf_count();
         let mut schedule = Schedule::new(plan);
         for index in 0..leaves {
@@ -686,6 +692,24 @@ mod tests {
     #[test]
     fn grouped_plan_checks_chunk_count_and_node_arity() {
         let budget = base_group_budget();
+        for (sizes, ends) in [
+            (&[687_881, 865_209, 857_865, 778_345][..], &[4][..]),
+            (&[695_505, 860_265, 837_545, 829_569], &[3, 4]),
+            (&[688_017, 862_617, 872_329, 873_393, 814_593], &[2, 5]),
+            (&[850_000; 5], &[3, 5]),
+        ] {
+            let chunks = sizes.iter().copied().map(super::estimate_chunk).collect();
+            let plan = super::plan_leaves(chunks, budget).unwrap();
+            assert_eq!(plan.leaf_count(), ends.len());
+            let mut schedule = Schedule::new(plan);
+            let mut start = 0;
+            for (index, &end) in ends.iter().enumerate() {
+                schedule.queue(index, start..end).unwrap();
+                start = end;
+            }
+            schedule.run(&mut CheckFanIn).unwrap();
+            assert_eq!(schedule.root().unwrap(), 0..sizes.len());
+        }
         let light_chunk = ChunkBudget {
             advice_bytes: 1_024,
             estimated_rows: 100_000,

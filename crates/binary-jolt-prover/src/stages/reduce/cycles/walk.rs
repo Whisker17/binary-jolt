@@ -1,15 +1,17 @@
 //! The CPU cycle walk's round group: the bytecode product (slot 0), the RAM
-//! product (slot 1) and the mirror test (slot 3) proved by one
-//! [`ChunkCycleWalk`] over the source's bytecode, RAM and Pos groups.
+//! product (slot 1) and the mirror test (slot 3) proved together
+//! over the source's bytecode, RAM and Pos groups.
 //!
 //! The product preparations register their inputs here. The mirror
 //! preparation forms the walk when both are registered and its chunks match
 //! the certified product digits followed by Pos. Otherwise each member proves alone.
 
+mod blocks;
 pub(crate) mod rounds;
 #[cfg(test)]
 mod tests;
 
+use self::blocks::{Dictionary, Repeated};
 use self::rounds::{lock, Acknowledgement, GroupRounds, Receipt};
 use crate::plane::DigitWord;
 use crate::state::BinaryProofState;
@@ -17,7 +19,7 @@ use crate::state::BinaryProofState;
 use allocative::Allocative;
 use binary_jolt_arith::{Chunk, Layout};
 use binary_jolt_kernels::chunk_product::{
-    BytecodeLane, ChunkCycleWalk, MirrorLane, RamLane, WalkValues,
+    BytecodeLane, ChunkCycleWalk, MirrorLane, RamLane, WalkMessages, WalkValues,
 };
 use binary_jolt_kernels::BinaryJoltKernelError;
 use binary_jolt_verifier::stages::reduce::cycles::ChunkMirror;
@@ -90,7 +92,9 @@ impl<P, V: Clone> WalkMember<P, V> {
             Lane::Grouped {
                 acknowledgement, ..
             } => acknowledgement.accept_round(bind, round),
-            Lane::Pending(_) | Lane::Released => Err(SumcheckError::UnsupportedGroupAcknowledgement),
+            Lane::Pending(_) | Lane::Released => {
+                Err(SumcheckError::UnsupportedGroupAcknowledgement)
+            }
         }
     }
 
@@ -99,7 +103,9 @@ impl<P, V: Clone> WalkMember<P, V> {
             Lane::Grouped {
                 acknowledgement, ..
             } => acknowledgement.accept_finish(bind),
-            Lane::Pending(_) | Lane::Released => Err(SumcheckError::UnsupportedGroupAcknowledgement),
+            Lane::Pending(_) | Lane::Released => {
+                Err(SumcheckError::UnsupportedGroupAcknowledgement)
+            }
         }
     }
 
@@ -185,10 +191,7 @@ impl CycleWalkState {
             return Err(refuse(LifecycleViolation::Unwritten));
         };
         let (mut bytecode, mut ram) = (lock(&bytecode.lane), lock(&ram.lane));
-        if !matches!(
-            (&*bytecode, &*ram),
-            (Lane::Pending(_), Lane::Pending(_))
-        ) {
+        if !matches!((&*bytecode, &*ram), (Lane::Pending(_), Lane::Pending(_))) {
             return Err(refuse(LifecycleViolation::AlreadyTaken));
         }
         match (
@@ -257,7 +260,9 @@ pub(crate) fn form<D: DigitWord>(
     let Ok(pos_group) = session.source.take_pos_group() else {
         return Ok(None);
     };
-    let widths = pos_points.iter().map(|(chunk, _)| usize::from(chunk.bits()));
+    let widths = pos_points
+        .iter()
+        .map(|(chunk, _)| usize::from(chunk.bits()));
     if pos_group.cycles() != cycles || pos_group.widths().iter().copied().ne(widths) {
         return Err(KernelError::InvariantViolation {
             reason: "the Pos group disagrees with the mirror's Pos chunks",
@@ -281,18 +286,26 @@ pub(crate) fn form<D: DigitWord>(
             reason: "a cycle walk product left its lane",
         });
     };
-    let walk = ChunkCycleWalk::new(
-        bc,
-        ram_lane,
-        MirrorLane {
-            pos: pos_group,
-            points: pos_points.iter().map(|(_, point)| point.clone()).collect(),
-            mu: mu.to_vec(),
-            r_3: relation.r_3().to_vec(),
-        },
-    )
-    .map_err(BinaryJoltKernelError::from)?
-    .with_memory_policy(RetainedMemoryPolicy::Retain);
+    let mirror_lane = MirrorLane {
+        pos: pos_group,
+        points: pos_points.iter().map(|(_, point)| point.clone()).collect(),
+        mu: mu.to_vec(),
+        r_3: relation.r_3().to_vec(),
+    };
+    let walk = if let Some(dictionary) = Dictionary::new(&bc, &ram_lane, &mirror_lane) {
+        let blocks = Repeated::new(dictionary, bc, ram_lane, mirror_lane).ok_or(
+            KernelError::InvariantViolation {
+                reason: "invalid repeated block product geometry",
+            },
+        )?;
+        Walk::Repeated(Box::new(blocks))
+    } else {
+        Walk::Full(Box::new(
+            ChunkCycleWalk::new(bc, ram_lane, mirror_lane)
+                .map_err(BinaryJoltKernelError::from)?
+                .with_memory_policy(RetainedMemoryPolicy::Retain),
+        ))
+    };
     let mirror = Arc::new(Mutex::new(grouped(acknowledgement(3))));
     session.cycle_walk.owner = Some(CycleWalkGroup {
         walk,
@@ -314,12 +327,39 @@ fn grouped<P, V>(acknowledgement: Acknowledgement) -> Lane<P, V> {
     }
 }
 
+enum Walk {
+    Full(Box<ChunkCycleWalk>),
+    Repeated(Box<Repeated>),
+}
+
+impl Walk {
+    fn prove_round(
+        &mut self,
+        bind: Option<F128>,
+        round: usize,
+        bytecode: F128,
+        mirror: F128,
+    ) -> Result<WalkMessages, SumcheckError<F128>> {
+        match self {
+            Self::Full(walk) => walk.prove_round(bind, round, bytecode, mirror),
+            Self::Repeated(walk) => walk.prove_round(bind),
+        }
+    }
+
+    fn finish_rounds(&mut self, bind: F128) -> Result<WalkValues, SumcheckError<F128>> {
+        match self {
+            Self::Full(walk) => walk.finish_rounds(bind),
+            Self::Repeated(walk) => walk.finish_rounds(bind),
+        }
+    }
+}
+
 /// The walk's round group owner: it proves the three members' rounds and
 /// leaves each member's final values in its lane.
 #[cfg_attr(feature = "allocative", derive(Allocative))]
 pub(crate) struct CycleWalkGroup {
     #[cfg_attr(feature = "allocative", allocative(skip))]
-    walk: ChunkCycleWalk,
+    walk: Walk,
     #[cfg_attr(feature = "allocative", allocative(skip))]
     rounds: GroupRounds,
     #[cfg_attr(feature = "allocative", allocative(skip))]

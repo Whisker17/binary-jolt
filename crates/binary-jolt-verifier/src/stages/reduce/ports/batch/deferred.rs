@@ -7,7 +7,7 @@ use super::geometry::PortGeometry;
 use crate::error::BinaryJoltVerifierError;
 use crate::field::{add_product, dot};
 use crate::stages::reduce::cycles::family::{
-    terminal::{bind_equality, CycleTables, TerminalOutput},
+    terminal::{bind_equality, project_set, CycleTables, TerminalOutput},
     RecordPieces, TensorClaim, Window,
 };
 use binary_jolt_arith::family::capacity::spans;
@@ -391,7 +391,7 @@ impl DeferredPortFamily {
         &self,
         seg: usize,
         span: usize,
-        span_log: usize,
+        span_logs: &[usize],
         w: usize,
         log_t: usize,
         cycle: &[F128],
@@ -400,12 +400,13 @@ impl DeferredPortFamily {
         scratch: &mut DeferredScratch,
     ) -> Option<PreparedSpan> {
         let span_count = self.scales.len();
+        let span_log = span_logs[span];
         let rect = self.geometry.rects[seg * span_count + span];
         let col_bits = rect.log_columns as usize;
         let height = rect.log_rows as usize;
         let height_in_t = height.min(log_t);
         let row_in_t = (rect.row >> height_in_t) & ((1u64 << (log_t - height_in_t)) - 1);
-        let s_base = self.scales[span] * cycle_tables.eval_selector(cycle, height_in_t, row_in_t);
+        let s_base = self.scales[span] * cycle_tables.eval_selector(height_in_t, row_in_t);
         if s_base.is_zero() {
             return None;
         }
@@ -421,19 +422,31 @@ impl DeferredPortFamily {
         let eq_sheet_start = eq_row_start.saturating_sub(log_t);
         let eq_sheet_end = eq_row_end.saturating_sub(log_t);
 
-        let row_key = (eq_cols, eq_cycle.start, eq_cycle.end);
-        let row_val = if let Some(&(_, v)) = scratch.row_cache.iter().find(|(k, _)| *k == row_key) {
-            v
+        // The difference w - col_bits fixes both starting coordinates. Each
+        // shorter span uses a prefix of the same equality product.
+        let first = (LOG_SHEET_COLUMNS + w - col_bits) * span_count;
+        let rows = &mut scratch.row_cache[first..first + span_count];
+        let row_val = if let Some(value) = rows[span] {
+            value
         } else {
-            let mut v = F128::one();
-            for (&p, &x) in self.record[eq_cols..eq_cols + eq_cycle.len()]
-                .iter()
-                .zip(&cycle[eq_cycle.clone()])
-            {
-                v *= F128::one() + p + x;
+            let mut prefix = F128::one();
+            let mut pairs = self.record[eq_cols..].iter().zip(&cycle[eq_cycle.start..]);
+            let mut used = eq_cols;
+            let mut value = F128::one();
+            for (i, &log) in span_logs.iter().enumerate().rev() {
+                if log < eq_cols {
+                    continue;
+                }
+                for (&p, &x) in pairs.by_ref().take(log - used) {
+                    prefix *= F128::one() + p + x;
+                }
+                used = log;
+                rows[i] = Some(prefix);
+                if i == span {
+                    value = prefix;
+                }
             }
-            scratch.row_cache.push((row_key, v));
-            v
+            value
         };
         let s_row = s_base * row_val;
         if s_row.is_zero() {
@@ -534,16 +547,20 @@ impl DeferredPortFamily {
         scratch.high_eq.clear();
         high_eq_offsets[0] = 0;
         scratch.high_eq.push(F128::one());
-        scratch.row_cache.clear();
+        scratch.reset_rows(span_count, &self.segment_widths);
 
+        // The record point is fixed for this family. Reuse each projection
+        // across rank spans, keeping the row and sheet scales separate.
+        let mut projected: [Projection; LOG_SHEET_COLUMNS + 1] = Default::default();
         for seg in 0..num_segments {
             let w = usize::from(self.segment_widths[seg]);
             let (seg_start, prefix_len) = scratch.seg_offsets[seg];
-            for (span, &span_log) in span_logs[..span_count].iter().enumerate() {
+            let mut pending: Option<Contribution<'_>> = None;
+            for span in 0..span_count {
                 let Some(ps) = self.prepare_span(
                     seg,
                     span,
-                    span_log,
+                    &span_logs[..span_count],
                     w,
                     log_t,
                     cycle,
@@ -553,12 +570,7 @@ impl DeferredPortFamily {
                 ) else {
                     continue;
                 };
-                let p_width = 1usize << ps.p_cols;
-                let simple_direct = ps.p_cycle.is_empty() && ps.p_sheet_end == 0;
                 let col_range = ps.col_start..ps.col_end;
-                let high_eq = &scratch.high_eq[ps.high_range.clone()];
-                let seg_cols = &mut scratch.seg_weights[seg_start..seg_start + prefix_len];
-
                 for sheet in ps.sheets.clone() {
                     let s = ps.sheet_scale(sheet, &self.record);
                     if s.is_zero() {
@@ -572,45 +584,40 @@ impl DeferredPortFamily {
                     if s.is_zero() {
                         continue;
                     }
-                    if simple_direct {
-                        accumulate_projected_block(seg_cols, high_eq, columns, p_width, s);
-                    } else {
-                        let cw = cycle_tables.get(&ps.p_cycle);
-                        let p_sheet_v = sheet & ((1usize << ps.p_sheet_end) - 1);
-                        let base = p_sheet_v * p_width * cw.len();
-                        if high_eq.len() == 1 {
-                            for (c, &w_c) in cw.iter().enumerate() {
-                                if !w_c.is_zero() {
-                                    let sc = s * w_c;
-                                    let dst = &mut seg_cols
-                                        [base + (c << ps.p_cols)..base + ((c + 1) << ps.p_cols)];
-                                    for (d, &v) in dst.iter_mut().zip(columns) {
-                                        *d = add_product(*d, sc, v);
-                                    }
-                                }
-                            }
-                        } else {
-                            scratch.merged.clear();
-                            scratch.merged.resize(p_width, F128::zero());
-                            accumulate_projected_block(
-                                &mut scratch.merged[..p_width],
-                                high_eq,
-                                columns,
-                                p_width,
-                                s,
-                            );
-                            for (c, &w_c) in cw.iter().enumerate() {
-                                if !w_c.is_zero() {
-                                    let dst = &mut seg_cols
-                                        [base + (c << ps.p_cols)..base + ((c + 1) << ps.p_cols)];
-                                    for (d, &m) in dst.iter_mut().zip(&scratch.merged[..p_width]) {
-                                        *d = add_product(*d, w_c, m);
-                                    }
-                                }
-                            }
+                    let vertex = sheet & ((1usize << ps.p_sheet_end) - 1);
+                    // Within one segment a column slice fixes the column and
+                    // cycle widths. Only the prefix sheet vertex can differ.
+                    if let Some(prev) = &mut pending {
+                        if prev.vertex == vertex && std::ptr::eq(prev.columns, columns) {
+                            prev.scale += s;
+                            continue;
                         }
                     }
+                    let next = Contribution {
+                        columns,
+                        vertex,
+                        scale: s,
+                        p_cols: ps.p_cols,
+                        p_cycle: ps.p_cycle.clone(),
+                        high_range: ps.high_range.clone(),
+                    };
+                    if let Some(prev) = pending.replace(next) {
+                        prev.apply(
+                            &mut scratch.seg_weights[seg_start..seg_start + prefix_len],
+                            &scratch.high_eq,
+                            cycle_tables,
+                            &mut projected,
+                        );
+                    }
                 }
+            }
+            if let Some(last) = pending {
+                last.apply(
+                    &mut scratch.seg_weights[seg_start..seg_start + prefix_len],
+                    &scratch.high_eq,
+                    cycle_tables,
+                    &mut projected,
+                );
             }
         }
 
@@ -750,18 +757,18 @@ impl DeferredPortFamily {
         scratch.high_eq.clear();
         high_eq_offsets[0] = 0;
         scratch.high_eq.push(F128::one());
-        scratch.row_cache.clear();
+        scratch.reset_rows(span_count, &self.segment_widths);
         let TerminalOutput::Weights(out_weights) = output else {
             return Ok(F128::zero());
         };
         for seg in 0..num_segments {
             let w = usize::from(self.segment_widths[seg]);
             let (seg_start, prefix_len) = scratch.seg_offsets[seg];
-            for (span, &span_log) in span_logs[..span_count].iter().enumerate() {
+            for span in 0..span_count {
                 let Some(ps) = self.prepare_span(
                     seg,
                     span,
-                    span_log,
+                    &span_logs[..span_count],
                     w,
                     log_t,
                     cycle,
@@ -850,105 +857,71 @@ impl PreparedSpan {
     }
 }
 
-#[inline]
-#[expect(
-    clippy::indexing_slicing,
-    reason = "dst has length p_width and columns has length high_eq.len() * p_width"
-)]
-fn accumulate_projected_block(
-    dst: &mut [F128],
-    high_eq: &[F128],
-    columns: &[F128],
-    p_width: usize,
-    s: F128,
-) {
-    if high_eq.len() == 1 {
-        if p_width == 1 {
-            dst[0] = add_product(dst[0], s, columns[0]);
+struct Contribution<'a> {
+    columns: &'a [F128],
+    vertex: usize,
+    scale: F128,
+    p_cols: usize,
+    p_cycle: Range<usize>,
+    high_range: Range<usize>,
+}
+
+impl<'a> Contribution<'a> {
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "the prefix bits partition the segment into column, cycle and sheet ranges"
+    )]
+    fn apply(
+        self,
+        dst: &mut [F128],
+        high_eq: &[F128],
+        cycle_tables: &CycleTables,
+        projected: &mut [Projection<'a>],
+    ) {
+        if self.scale.is_zero() {
+            return;
+        }
+        let width = 1usize << self.p_cols;
+        if dst.len() == width {
+            let values = projected[self.p_cols].get(&high_eq[self.high_range], self.columns, width);
+            for (d, &v) in dst.iter_mut().zip(values) {
+                *d = add_product(*d, self.scale, v);
+            }
         } else {
-            for (d, &c) in dst.iter_mut().zip(columns) {
-                *d = add_product(*d, s, c);
+            let cw = cycle_tables.get(&self.p_cycle);
+            let base = self.vertex * width * cw.len();
+            for (c, &weight) in cw.iter().enumerate() {
+                if !weight.is_zero() {
+                    let scale = self.scale * weight;
+                    let start = base + (c << self.p_cols);
+                    for (d, &v) in dst[start..start + width].iter_mut().zip(self.columns) {
+                        *d = add_product(*d, scale, v);
+                    }
+                }
             }
         }
-        return;
     }
-    match p_width {
-        1 => {
-            dst[0] = add_product(dst[0], s, dot(high_eq, columns));
+}
+
+#[derive(Default)]
+struct Projection<'a> {
+    columns: Option<&'a [F128]>,
+    values: Vec<F128>,
+}
+
+impl<'a> Projection<'a> {
+    fn get<'b>(&'b mut self, high: &[F128], columns: &'a [F128], width: usize) -> &'b [F128] {
+        if high.len() == 1 {
+            return columns;
         }
-        2 => {
-            let mut a0 = F128::zero();
-            let mut a1 = F128::zero();
-            for (&hw, blk) in high_eq.iter().zip(columns.as_chunks::<2>().0) {
-                a0 = add_product(a0, hw, blk[0]);
-                a1 = add_product(a1, hw, blk[1]);
-            }
-            dst[0] = add_product(dst[0], s, a0);
-            dst[1] = add_product(dst[1], s, a1);
+        // One cache per width. The same immutable column slice also fixes
+        // the number of high bits, hence the prefix of the family's point.
+        if !self.columns.is_some_and(|prev| std::ptr::eq(prev, columns)) {
+            self.values.resize(width, F128::zero());
+            project_set(high, columns, &mut self.values);
+            self.columns = Some(columns);
         }
-        4 => {
-            let mut a = [F128::zero(); 4];
-            for (&hw, blk) in high_eq.iter().zip(columns.as_chunks::<4>().0) {
-                a[0] = add_product(a[0], hw, blk[0]);
-                a[1] = add_product(a[1], hw, blk[1]);
-                a[2] = add_product(a[2], hw, blk[2]);
-                a[3] = add_product(a[3], hw, blk[3]);
-            }
-            for i in 0..4 {
-                dst[i] = add_product(dst[i], s, a[i]);
-            }
-        }
-        8 => {
-            let mut a = [F128::zero(); 8];
-            for (&hw, blk) in high_eq.iter().zip(columns.as_chunks::<8>().0) {
-                for i in 0..8 {
-                    a[i] = add_product(a[i], hw, blk[i]);
-                }
-            }
-            for i in 0..8 {
-                dst[i] = add_product(dst[i], s, a[i]);
-            }
-        }
-        _ => {
-            let mut hi = 0usize;
-            while hi + 4 <= high_eq.len() {
-                let sh0 = s * high_eq[hi];
-                let sh1 = s * high_eq[hi + 1];
-                let sh2 = s * high_eq[hi + 2];
-                let sh3 = s * high_eq[hi + 3];
-                let b0 = &columns[hi * p_width..(hi + 1) * p_width];
-                let b1 = &columns[(hi + 1) * p_width..(hi + 2) * p_width];
-                let b2 = &columns[(hi + 2) * p_width..(hi + 3) * p_width];
-                let b3 = &columns[(hi + 3) * p_width..(hi + 4) * p_width];
-                for i in 0..p_width {
-                    let mut d = dst[i];
-                    d = add_product(d, sh0, b0[i]);
-                    d = add_product(d, sh1, b1[i]);
-                    d = add_product(d, sh2, b2[i]);
-                    d = add_product(d, sh3, b3[i]);
-                    dst[i] = d;
-                }
-                hi += 4;
-            }
-            if hi + 2 <= high_eq.len() {
-                let sh0 = s * high_eq[hi];
-                let sh1 = s * high_eq[hi + 1];
-                let b0 = &columns[hi * p_width..(hi + 1) * p_width];
-                let b1 = &columns[(hi + 1) * p_width..(hi + 2) * p_width];
-                for i in 0..p_width {
-                    let d = add_product(dst[i], sh0, b0[i]);
-                    dst[i] = add_product(d, sh1, b1[i]);
-                }
-                hi += 2;
-            }
-            if hi < high_eq.len() {
-                let sh = s * high_eq[hi];
-                let blk = &columns[hi * p_width..(hi + 1) * p_width];
-                for (d, &c) in dst.iter_mut().zip(blk) {
-                    *d = add_product(*d, sh, c);
-                }
-            }
-        }
+        &self.values
     }
 }
 
@@ -957,8 +930,17 @@ struct DeferredScratch {
     seg_weights: Vec<F128>,
     seg_offsets: Vec<(usize, usize)>,
     high_eq: Vec<F128>,
-    row_cache: Vec<((usize, usize, usize), F128)>,
+    row_cache: Vec<Option<F128>>,
     merged: Vec<F128>,
+}
+
+impl DeferredScratch {
+    fn reset_rows(&mut self, spans: usize, widths: &[u16]) {
+        let max_width = usize::from(widths.iter().copied().max().unwrap_or_default());
+        let stride = LOG_SHEET_COLUMNS + 1 + max_width;
+        self.row_cache.clear();
+        self.row_cache.resize(spans * stride, None);
+    }
 }
 
 /// Evaluates all deferred port families in one pass with shared `CycleTables` and scratch.

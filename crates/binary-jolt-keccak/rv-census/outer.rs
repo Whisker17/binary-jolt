@@ -35,7 +35,7 @@ pub const RV64IM_CONFIGURATION: Configuration = Configuration::RV64I.with(Addon:
 
 #[cfg(feature = "host-test-utils")]
 pub fn rv64im_row() -> Result<RegistrationDescriptor, DomainError> {
-    rows::benchmark(RV64IM_CONFIGURATION, 2)
+    rows::fixture(RV64IM_CONFIGURATION, 2)
 }
 
 pub fn has_exact_length(bytes: &[u8]) -> bool {
@@ -79,7 +79,7 @@ impl<'a> Input<'a> {
         let row = if self.configuration == RV64IM_CONFIGURATION {
             rv64im_row()
         } else if self.configuration == NODE_CONFIGURATION {
-            rows::benchmark(NODE_CONFIGURATION, 2)
+            rows::fixture(NODE_CONFIGURATION, 2)
         } else {
             return Err(42);
         }

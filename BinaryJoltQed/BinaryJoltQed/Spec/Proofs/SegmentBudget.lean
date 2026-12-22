@@ -27,22 +27,22 @@ private theorem scale (xs : List ℕ) (k : ℕ) : area (xs.map (k + ·)) = 2 ^ k
     simp only [area, List.map_cons, List.sum_cons, pow_add, Nat.mul_add] at ih ⊢
     rw [ih]
 
-/-- One span per set bit uses at most 27 entries for a canonical rank count. -/
-private theorem spans {n : ℕ} (bound : n ≤ 2 ^ 26) : (dyadicSpans n).length ≤ 27 := by
+/-- One span per set bit uses at most 29 entries for a canonical rank count. -/
+private theorem spans {n : ℕ} (bound : n ≤ 2 ^ 28) : (dyadicSpans n).length ≤ 29 := by
   rw [dyadicSpans, List.length_reverse]
   refine (List.length_filter_le ..).trans ?_
   rw [List.length_range, Nat.size_le]
   omega
 
 /-- Each straddle prefix uses at most 512 cells per reserved record. Each of its at most 100
-segments contributes at most 27 rank-span pieces for a capacity within $2^{26}$.
+segments contributes at most 29 rank-span pieces for a capacity within $2^{28}$.
 `crates/binary-jolt-arith/src/straddle/geometry.rs::Segment::pieces` -/
-private theorem familyCost {t a : ℕ} (ht : t ≤ 26) (ha : a ≤ 20)
+private theorem familyCost {t a : ℕ} (ht : t ≤ 28) (ha : a ≤ 31)
     (family : StraddleFamily) (capacity : ℕ) (fits : capacity ≤ 2 ^ t) :
     area (straddleSegments t a family capacity) ≤ 512 * 2 ^ t ∧
-      (straddleSegments t a family capacity).length ≤ 2700 := by
-  have digits : ∀ i : Fin 27, area (digitSegments 0 i.val) ≤ 120 ∧
-      (digitSegments 0 i.val).length ≤ 26 := by decide +kernel
+      (straddleSegments t a family capacity).length ≤ 2900 := by
+  have digits : ∀ i : Fin 32, area (digitSegments 0 i.val) ≤ 120 ∧
+      (digitSegments 0 i.val).length ≤ 31 := by decide +kernel
   have cycle := digits ⟨t, by omega⟩
   have ram := digits ⟨a, by omega⟩
   dsimp only at cycle ram
@@ -68,8 +68,8 @@ private theorem familyCost {t a : ℕ} (ht : t ≤ 26) (ha : a ≤ 20)
 
 /-- For placement only the trace and RAM dimensions, ranks and family capacities matter. -/
 structure Limits {cfg t} (h : Header cfg t) : Prop where
-  trace : 1 ≤ t ∧ t ≤ 26
-  ram : 5 ≤ h.logKRam.toNat ∧ h.logKRam.toNat ≤ 20
+  trace : 1 ≤ t ∧ t ≤ 28
+  ram : 5 ≤ h.logKRam.toNat ∧ h.logKRam.toNat ≤ 31
   family : ∀ f, h.familySlots f ≤ 2 ^ t
 
 /-- The integer placement uses an allowed pointer and reserves at most one rank and one upper
@@ -82,9 +82,9 @@ structure Small (t : ℕ) (l : IntegerPlacement) : Prop where
   upper : ∀ p ∈ l.upper, p.1 ≤ 2 ^ t ∧ p.2 = 5
 
 /-- The frontier is nonempty and every member meets the pointer caps. -/
-theorem frontierFacts {t : ℕ} (ht : 1 ≤ t ∧ t ≤ 26) :
+theorem frontierFacts {t : ℕ} (ht : 1 ≤ t ∧ t ≤ 28) :
     pointerFrontier t ≠ [] ∧ ∀ d ∈ pointerFrontier t, d ≤ 12 ∧ pointerCells t d ≤ 512 := by
-  have table : ∀ i : Fin 26, pointerFrontier (i.val + 1) ≠ [] := by decide +kernel
+  have table : ∀ i : Fin 28, pointerFrontier (i.val + 1) ≠ [] := by decide +kernel
   refine ⟨by simpa [Nat.sub_add_cancel ht.1] using table ⟨t - 1, by omega⟩, ?_⟩
   intro d hd
   obtain ⟨mem, valid⟩ := List.mem_filter.mp (List.mem_filter.mp (List.mem_reverse.mp hd)).1
@@ -102,10 +102,10 @@ variable {cfg t} {h : Header cfg t}
 
 /-- Reserved capacities within $2^t$ give a small advice layout. Its ranks count the reserved
 capacities, not the header's active counts. Any upper segment reserves fewer slots. -/
-theorem adviceSmall (limits : Limits h) {capacities : Fin mClassCount → ℕ}
+theorem adviceFits (trace : 1 ≤ t ∧ t ≤ 28) {capacities : Fin mClassCount → ℕ}
     (total : ∑ i, capacities i ≤ 2 ^ t) (interleave : Bool) {d : ℕ}
     (hd : d ∈ pointerFrontier t) : Small t (adviceLayout capacities interleave d) := by
-  obtain ⟨chunks, cells⟩ := (frontierFacts limits.trace).2 d hd
+  obtain ⟨chunks, cells⟩ := (frontierFacts trace).2 d hd
   refine ⟨chunks, cells, total, ?_, ?_⟩
   · simp only [adviceLayout]; split <;> decide
   · unfold adviceLayout
@@ -124,8 +124,14 @@ theorem adviceSmall (limits : Limits h) {capacities : Fin mClassCount → ℕ}
     dsimp only [mixed]
     exact upper wide live inWord total
 
+/-- `adviceFits` at the trace bounds of the header limits. -/
+theorem adviceSmall (limits : Limits h) {capacities : Fin mClassCount → ℕ}
+    (total : ∑ i, capacities i ≤ 2 ^ t) (interleave : Bool) {d : ℕ}
+    (hd : d ∈ pointerFrontier t) : Small t (adviceLayout capacities interleave d) :=
+  adviceFits limits.trace total interleave hd
+
 /-- The advice and pointer rectangles are products of dyadic partitions. -/
-private theorem integerCost {l : IntegerPlacement} (ht : t ≤ 26) (ok : Small t l) :
+theorem integerCost {l : IntegerPlacement} (ht : t ≤ 28) (ok : Small t l) :
     area (integerSegments t l) ≤ 672 * 2 ^ t ∧ (integerSegments t l).length ≤ 1000 := by
   have rankArea (k : ℕ) : area ((dyadicSpans l.ranks).map (k + ·)) = 2 ^ k * l.ranks := by
     rw [scale]; unfold area; rw [dyadicSum]
@@ -140,7 +146,7 @@ private theorem integerCost {l : IntegerPlacement} (ht : t ≤ 26) (ok : Small t
   have rankLength := spans (ok.ranks.trans (Nat.pow_le_pow_right (by decide) ht))
   have pointerLength := spans (ok.cells.trans (by decide))
   have count := sumLimit (dyadicSpans (pointerCells t l.pointerChunks))
-    (fun k => ((dyadicSpans l.ranks).map (k + ·)).length) (k := 27)
+    (fun k => ((dyadicSpans l.ranks).map (k + ·)).length) (k := 29)
     (fun _ _ => by rw [List.length_map]; exact rankLength)
   simp only [List.length_map] at count
   let stride := l.adviceWidth + if l.inWord then 1 else 0
@@ -148,7 +154,7 @@ private theorem integerCost {l : IntegerPlacement} (ht : t ≤ 26) (ok : Small t
   have lower : area ((dyadicSpans l.ranks).map (· + stride)) ≤ 128 * 2 ^ t := by
     simp only [Nat.add_comm _ stride, rankArea]
     exact Nat.mul_le_mul (Nat.pow_le_pow_right (by decide) strideLe) ok.ranks
-  have upper : area l.upperSegments ≤ 32 * 2 ^ t ∧ l.upperSegments.length ≤ 27 := by
+  have upper : area l.upperSegments ≤ 32 * 2 ^ t ∧ l.upperSegments.length ≤ 29 := by
     unfold IntegerPlacement.upperSegments
     rcases hu : l.upper with _ | ⟨slots, width⟩
     · exact ⟨Nat.zero_le _, Nat.zero_le _⟩
@@ -172,11 +178,11 @@ private theorem integerCost {l : IntegerPlacement} (ht : t ≤ 26) (ok : Small t
   dsimp only [stride] at lower
   omega
 
-/-- The segment budget leaves room for all requests in the last sixteen sheets. -/
+/-- The segment budget leaves room for all requests in the last eight sheets. -/
 theorem segmentBudget (limits : Limits h) (p : Placement) (small : ∀ l ∈ p.integer, Small t l) :
-    area (p.segments h) ≤ 4096 * 2 ^ t ∧ (p.segments h).length ≤ 2 ^ 16 := by
+    area (p.segments h) ≤ 2048 * 2 ^ t ∧ (p.segments h).length ≤ 2 ^ 16 := by
   have family (f : StraddleFamily) :
-      area (h.straddlePrefix f) ≤ 512 * 2 ^ t ∧ (h.straddlePrefix f).length ≤ 2700 := by
+      area (h.straddlePrefix f) ≤ 512 * 2 ^ t ∧ (h.straddlePrefix f).length ≤ 2900 := by
     exact familyCost limits.trace.2 limits.ram.2 f _ (limits.family f)
   have load := family .load
   have store := family .store

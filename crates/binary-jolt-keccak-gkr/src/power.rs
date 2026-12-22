@@ -14,6 +14,8 @@ use crate::primitives::packed::gf2_64::mul_wide;
 use crate::primitives::packed::FIELD_WORDS;
 use crate::F128;
 use jolt_field::{One, Zero};
+#[cfg(target_arch = "x86_64")]
+use std::arch::is_x86_feature_detected as has;
 
 use crate::basis::{PolyEval, PowerBasis};
 
@@ -23,11 +25,15 @@ pub type Element = [u64; FIELD_WORDS];
 macro_rules! row_kernel {
     ($width:expr, $kernel:ident($($arg:expr),*), $portable:expr) => {
         cfg_select! {
-            all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq") => {
-                if $width.is_multiple_of(x86::STEP) {
-                    // SAFETY: the features are enabled at compile time, and the caller bounds every row.
-                    #[expect(unsafe_code, reason = "compile-time SIMD selection and checked row bounds")]
-                    unsafe { x86::$kernel($($arg),*) }
+            target_arch = "x86_64" => {
+                if $width.is_multiple_of(8) && has!("avx512f") && has!("vpclmulqdq") {
+                    // SAFETY: the caller bounds all rows. Each run contains full registers.
+                    #[expect(unsafe_code, reason = "checked AVX-512F, VPCLMULQDQ and row bounds")]
+                    unsafe { x86::avx512::$kernel($($arg),*) }
+                } else if $width.is_multiple_of(4) && has!("avx2") && has!("pclmulqdq") {
+                    // SAFETY: the caller bounds all rows. Each run contains full registers.
+                    #[expect(unsafe_code, reason = "checked AVX2, PCLMULQDQ and row bounds")]
+                    unsafe { x86::avx2::$kernel($($arg),*) }
                 } else {
                     $portable
                 }
@@ -338,104 +344,145 @@ pub fn set(row: &mut [u64], width: usize, j: usize, value: &Element) {
 }
 
 /// Each 128-bit lane holds two consecutive row entries.
-#[cfg(all(
-    target_arch = "x86_64",
-    target_feature = "avx2",
-    target_feature = "pclmulqdq"
-))]
-#[expect(unsafe_code, reason = "compile-time selected PCLMULQDQ row kernels")]
+#[cfg(target_arch = "x86_64")]
+#[expect(
+    unsafe_code,
+    reason = "row_kernel checks the target features and row bounds"
+)]
 mod x86 {
     use super::{quad_terms, Element, PowerField};
-    use core::mem;
 
-    cfg_select! {
-        all(target_feature = "avx512f", target_feature = "vpclmulqdq") => {
-            use core::arch::x86_64::{
-                __m512i as Register, _mm512_loadu_si512 as load, _mm512_storeu_si512 as store,
-                _mm512_setzero_si512 as zero, _mm512_set1_epi64 as splat, _mm512_xor_si512 as xor,
-                _mm512_clmulepi64_epi128 as clmul, _mm512_unpacklo_epi64 as unpacklo, _mm512_unpackhi_epi64 as unpackhi,
-            };
-        }
-        target_feature = "vpclmulqdq" => {
-            use core::arch::x86_64::{
-                __m256i as Register, _mm256_loadu_si256 as load, _mm256_storeu_si256 as store,
-                _mm256_setzero_si256 as zero, _mm256_set1_epi64x as splat, _mm256_xor_si256 as xor,
-                _mm256_clmulepi64_epi128 as clmul, _mm256_unpacklo_epi64 as unpacklo, _mm256_unpackhi_epi64 as unpackhi,
-            };
-        }
-        _ => {
-            use core::arch::x86_64::{
-                __m128i as Register, _mm_loadu_si128 as load, _mm_storeu_si128 as store,
-                _mm_setzero_si128 as zero, _mm_set1_epi64x as splat, _mm_xor_si128 as xor,
-                _mm_clmulepi64_si128 as clmul, _mm_unpacklo_epi64 as unpacklo, _mm_unpackhi_epi64 as unpackhi,
-            };
-        }
+    trait Lane: Copy {
+        const STEP: usize = size_of::<Self>() / size_of::<u64>();
+        unsafe fn load(p: *const u64) -> Self;
+        unsafe fn store(p: *mut u64, value: Self);
+        fn zero() -> Self;
+        fn splat(x: u64) -> Self;
+        fn xor(self, other: Self) -> Self;
+        fn clmul<const IMM: i32>(self, other: Self) -> Self;
+        fn high(self) -> Self;
+        fn unpacklo(self, other: Self) -> Self;
+        fn sum(self) -> u128;
     }
 
-    #[derive(Clone, Copy)]
-    struct V(Register);
-
-    impl V {
-        #[inline(always)]
-        unsafe fn load(p: *const u64) -> Self {
-            // SAFETY: the caller provides a full register of readable words; the load accepts unaligned pointers.
-            unsafe { Self(load(p.cast())) }
-        }
-        #[inline(always)]
-        unsafe fn store(p: *mut u64, value: Self) {
-            // SAFETY: the caller provides a full register of writable words; the store accepts unaligned pointers.
-            unsafe { store(p.cast(), value.0) }
-        }
-        #[inline(always)]
-        fn zero() -> Self {
-            // SAFETY: the module selects register instructions by compile-time features.
-            unsafe { Self(zero()) }
-        }
-        #[inline(always)]
-        fn splat(x: u64) -> Self {
-            // SAFETY: the module selects register instructions by compile-time features.
-            unsafe { Self(splat(x.cast_signed())) }
-        }
-        #[inline(always)]
-        fn xor(self, other: Self) -> Self {
-            // SAFETY: the module selects register instructions by compile-time features.
-            unsafe { Self(xor(self.0, other.0)) }
-        }
-        #[inline(always)]
-        fn clmul<const IMM: i32>(self, other: Self) -> Self {
-            // SAFETY: the selected width has PCLMULQDQ or VPCLMULQDQ enabled.
-            unsafe { Self(clmul::<IMM>(self.0, other.0)) }
-        }
-        #[inline(always)]
-        fn high(self) -> Self {
-            // SAFETY: the x86_64 AVX2 gate covers SSE2 and AVX2 unpack instructions.
-            // The 512-bit variant also requires AVX-512F at compile time.
-            unsafe { Self(unpackhi(self.0, zero())) }
-        }
-        #[inline(always)]
-        fn unpacklo(self, other: Self) -> Self {
-            // SAFETY: the module selects register instructions by compile-time features.
-            unsafe { Self(unpacklo(self.0, other.0)) }
-        }
-        #[inline(always)]
-        fn sum(self) -> u128 {
-            // SAFETY: the vector consists of complete 128-bit lanes and all bit patterns are valid.
-            let lanes: [u128; STEP / 2] = unsafe { mem::transmute(self.0) };
-            lanes.into_iter().fold(0, |sum, lane| sum ^ lane)
-        }
+    macro_rules! kernel {
+        ($features:literal, $name:ident $(<$n:ident>)? ($($arg:ident: $ty:ty),*) $(-> $ret:ty)?) => {
+            #[target_feature(enable = $features)]
+            pub(in super::super) unsafe fn $name $(<const $n: usize>)? ($($arg: $ty),*) $(-> $ret)? {
+                // SAFETY: row_kernel checks every row length, source interval and stride.
+                unsafe { super::$name::<Register $(, $n)?>($($arg),*) }
+            }
+        };
     }
 
-    /// Entries to a register.
-    pub(super) const STEP: usize = mem::size_of::<Register>() / mem::size_of::<u64>();
+    macro_rules! row_ops {
+        ($features:literal) => {
+            use super::{Element, Lane, PowerField};
+            impl Lane for Register {
+                #[inline(always)]
+                unsafe fn load(p: *const u64) -> Self {
+                    // SAFETY: the caller provides a full register of readable words.
+                    unsafe { load(p.cast()) }
+                }
+                #[inline(always)]
+                unsafe fn store(p: *mut u64, value: Self) {
+                    // SAFETY: the caller provides a full register of writable words.
+                    unsafe { store(p.cast(), value) }
+                }
+                #[inline(always)]
+                fn zero() -> Self {
+                    // SAFETY: row_kernel checks this register's features before entry.
+                    unsafe { zero() }
+                }
+                #[inline(always)]
+                fn splat(x: u64) -> Self {
+                    // SAFETY: row_kernel checks this register's features before entry.
+                    unsafe { splat(x.cast_signed()) }
+                }
+                #[inline(always)]
+                fn xor(self, other: Self) -> Self {
+                    // SAFETY: row_kernel checks this register's features before entry.
+                    unsafe { xor(self, other) }
+                }
+                #[inline(always)]
+                fn clmul<const IMM: i32>(self, other: Self) -> Self {
+                    // SAFETY: row_kernel checks for PCLMULQDQ or VPCLMULQDQ.
+                    unsafe { clmul::<IMM>(self, other) }
+                }
+                #[inline(always)]
+                fn high(self) -> Self {
+                    // SAFETY: row_kernel checks this register's features before entry.
+                    unsafe { unpackhi(self, zero()) }
+                }
+                #[inline(always)]
+                fn unpacklo(self, other: Self) -> Self {
+                    // SAFETY: row_kernel checks this register's features before entry.
+                    unsafe { unpacklo(self, other) }
+                }
+                #[inline(always)]
+                fn sum(self) -> u128 {
+                    // SAFETY: each lane is 128 bits and every bit pattern is valid.
+                    let lanes: [u128; Self::STEP / 2] = unsafe { core::mem::transmute(self) };
+                    lanes.into_iter().fold(0, |sum, lane| sum ^ lane)
+                }
+            }
+
+            kernel!($features, quad_sums(field: &PowerField, weights: &[u64], constant: &[u64],
+                rows: [&[u64]; 4], width: usize, run: usize, sources: &[(usize, usize)]) -> [[u64; 4]; 8]);
+            kernel!($features, reduce_row(field: &PowerField, dst: &mut [u64],
+                wide: &[u64], width: usize));
+            kernel!($features, fold_row<N>(field: &PowerField, dst: &mut [u64], lo: &[u64],
+                others: [(&[u64], &Element); N], width: usize));
+        };
+    }
+
+    pub(super) mod avx512 {
+        use core::arch::x86_64::{
+            __m512i as Register, _mm512_clmulepi64_epi128 as clmul, _mm512_loadu_si512 as load,
+            _mm512_set1_epi64 as splat, _mm512_setzero_si512 as zero, _mm512_storeu_si512 as store,
+            _mm512_unpackhi_epi64 as unpackhi, _mm512_unpacklo_epi64 as unpacklo,
+            _mm512_xor_si512 as xor,
+        };
+        row_ops!("avx512f,vpclmulqdq");
+    }
+
+    pub(super) mod avx2 {
+        #[cfg(target_feature = "vpclmulqdq")]
+        use core::arch::x86_64::_mm256_clmulepi64_epi128 as clmul;
+        use core::arch::x86_64::{
+            __m256i as Register, _mm256_loadu_si256 as load, _mm256_set1_epi64x as splat,
+            _mm256_setzero_si256 as zero, _mm256_storeu_si256 as store,
+            _mm256_unpackhi_epi64 as unpackhi, _mm256_unpacklo_epi64 as unpacklo,
+            _mm256_xor_si256 as xor,
+        };
+
+        #[cfg(not(target_feature = "vpclmulqdq"))]
+        #[inline(always)]
+        unsafe fn clmul<const IMM: i32>(a: Register, b: Register) -> Register {
+            use core::arch::x86_64::{
+                _mm256_castsi256_si128 as lo, _mm256_extracti128_si256 as extract,
+                _mm256_set_m128i, _mm_clmulepi64_si128 as mul,
+            };
+            // SAFETY: row_kernel checks AVX2 and PCLMULQDQ for the two 128-bit products.
+            unsafe {
+                _mm256_set_m128i(
+                    mul::<IMM>(extract::<1>(a), extract::<1>(b)),
+                    mul::<IMM>(lo(a), lo(b)),
+                )
+            }
+        }
+
+        row_ops!("avx2,pclmulqdq");
+    }
 
     #[inline(always)]
-    unsafe fn load2(row: &[u64], width: usize, j: usize) -> [V; 2] {
+    unsafe fn load2<V: Lane>(row: &[u64], width: usize, j: usize) -> [V; 2] {
         // SAFETY: j + STEP <= width and the row contains both width-word planes.
         unsafe { std::array::from_fn(|k| V::load(row.as_ptr().add(k * width + j))) }
     }
 
     #[inline(always)]
-    unsafe fn store2(row: &mut [u64], width: usize, j: usize, value: [V; 2]) {
+    unsafe fn store2<V: Lane>(row: &mut [u64], width: usize, j: usize, value: [V; 2]) {
         for (k, v) in value.into_iter().enumerate() {
             // SAFETY: j + STEP <= width and the row contains both width-word planes.
             unsafe { V::store(row.as_mut_ptr().add(k * width + j), v) };
@@ -443,13 +490,13 @@ mod x86 {
     }
 
     #[inline(always)]
-    fn xor2(a: &[V; 2], b: &[V; 2]) -> [V; 2] {
+    fn xor2<V: Lane>(a: &[V; 2], b: &[V; 2]) -> [V; 2] {
         std::array::from_fn(|k| a[k].xor(b[k]))
     }
 
     /// Leave Karatsuba's middle product intact until all entries have been summed.
     #[inline(always)]
-    fn partial(a: &[V; 2], b: &[V; 2]) -> [[V; 3]; 2] {
+    fn partial<V: Lane>(a: &[V; 2], b: &[V; 2]) -> [[V; 3]; 2] {
         let product = |x: V, y: V| [x.clmul::<0x00>(y), x.clmul::<0x11>(y)];
         let (p0, p1, m) = (
             product(a[0], b[0]),
@@ -461,7 +508,7 @@ mod x86 {
 
     /// Word `w` of a product from its partial sums by offset, in the low word of each lane.
     #[inline(always)]
-    fn word(sums: &[V; 3], w: usize) -> V {
+    fn word<V: Lane>(sums: &[V; 3], w: usize) -> V {
         let low = if w < 3 { sums[w] } else { V::zero() };
         let high = if w > 0 { sums[w - 1].high() } else { V::zero() };
         low.xor(high)
@@ -469,17 +516,15 @@ mod x86 {
 
     /// [`PowerField::reduce3`] of the polynomials given by their words in the low word of each lane.
     #[inline(always)]
-    fn reduce3(field: &PowerField, p: &[V; 3]) -> [V; 2] {
+    fn reduce3<V: Lane>(field: &PowerField, p: &[V; 3]) -> [V; 2] {
         let q = p[2].xor(p[2].clmul::<0x00>(V::splat(field.barrett[1])).high());
         let r: [V; 2] = std::array::from_fn(|k| q.clmul::<0x00>(V::splat(field.modulus[k])));
         std::array::from_fn(|k| word(&[r[0], r[1], V::zero()], k).xor(p[k]))
     }
 
-    /// `sums += a * c`, for the entries of `a` and the elements `c` whose split constants are `split`
-    /// ([`PowerField::split`]): word `k` of an entry times constant `k`, summed by word offset for the even and
-    /// the odd entries.
+    /// Keep the even and odd entries of each product separate until reduction.
     #[inline(always)]
-    fn add_split(sums: &mut [[V; 3]; 2], a: &[V; 2], split: &[[V; 2]; 2]) {
+    fn add_split<V: Lane>(sums: &mut [[V; 3]; 2], a: &[V; 2], split: &[[V; 2]; 2]) {
         for (a, c) in a.iter().zip(split) {
             for (m, &c) in c.iter().enumerate() {
                 sums[0][m] = sums[0][m].xor(a.clmul::<0x00>(c));
@@ -490,19 +535,20 @@ mod x86 {
 
     /// The even and the odd entries' reductions, interleaved back.
     #[inline(always)]
-    fn reduce_pair(field: &PowerField, sums: &[[V; 3]; 2]) -> [V; 2] {
+    fn reduce_pair<V: Lane>(field: &PowerField, sums: &[[V; 3]; 2]) -> [V; 2] {
         let [even, odd] = sums.map(|sums| reduce3(field, &std::array::from_fn(|w| word(&sums, w))));
         std::array::from_fn(|k| even[k].unpacklo(odd[k]))
     }
 
     #[inline(always)]
-    fn mul_split(field: &PowerField, a: &[V; 2], split: &[[V; 2]; 2]) -> [V; 2] {
+    fn mul_split<V: Lane>(field: &PowerField, a: &[V; 2], split: &[[V; 2]; 2]) -> [V; 2] {
         let mut sums = [[V::zero(); 3]; 2];
         add_split(&mut sums, a, split);
         reduce_pair(field, &sums)
     }
 
-    pub(super) unsafe fn quad_sums(
+    #[inline(always)]
+    unsafe fn quad_sums<V: Lane>(
         field: &PowerField,
         weights: &[u64],
         constant: &[u64],
@@ -513,13 +559,13 @@ mod x86 {
     ) -> [[u64; 4]; 8] {
         let mut acc = [[V::zero(); 3]; 8];
         for (base, &(s1, s2)) in (0..width).step_by(run).zip(sources) {
-            for offset in (0..run).step_by(STEP) {
+            for offset in (0..run).step_by(V::STEP) {
                 // SAFETY: the caller bounds each source interval and both rows of split
                 // weights. STEP divides run, so the last load fits in its interval.
                 let (split, affine_constant, x, y) = unsafe {
                     (
                         [0, 1].map(|k| load2(&weights[2 * k * width..], width, base + offset)),
-                        load2(constant, width, base + offset),
+                        load2::<V>(constant, width, base + offset),
                         rows.map(|row| load2(row, width, s1 + offset)),
                         rows.map(|row| load2(row, width, s2 + offset)),
                     )
@@ -550,31 +596,23 @@ mod x86 {
     }
 
     #[inline(always)]
-    pub(super) unsafe fn reduce_row(
-        field: &PowerField,
-        dst: &mut [u64],
-        wide: &[u64],
-        width: usize,
-    ) {
+    unsafe fn reduce_row<V: Lane>(field: &PowerField, dst: &mut [u64], wide: &[u64], width: usize) {
         // SAFETY: the caller checked both row lengths and that STEP divides width.
         unsafe {
-            for j in (0..width).step_by(STEP) {
+            for j in (0..width).step_by(V::STEP) {
                 let w: [V; 3] = std::array::from_fn(|k| V::load(wide.as_ptr().add(k * width + j)));
                 let [even, odd] = [0, 1].map(|half| {
                     let at = |x: V| if half == 0 { x } else { x.high() };
                     reduce3(field, &w.map(at))
                 });
-                store2(
-                    dst,
-                    width,
-                    j,
-                    std::array::from_fn(|k| even[k].unpacklo(odd[k])),
-                );
+                let reduced = std::array::from_fn(|k| even[k].unpacklo(odd[k]));
+                store2(dst, width, j, reduced);
             }
         }
     }
 
-    pub(super) unsafe fn fold_row<const N: usize>(
+    #[inline(always)]
+    unsafe fn fold_row<V: Lane, const N: usize>(
         field: &PowerField,
         dst: &mut [u64],
         lo: &[u64],
@@ -585,8 +623,8 @@ mod x86 {
             others.map(|(row, weight)| (row, field.split(weight).map(|c| c.map(V::splat))));
         // SAFETY: the caller checked all row lengths and that STEP divides width.
         unsafe {
-            for j in (0..width).step_by(STEP) {
-                let l = load2(lo, width, j);
+            for j in (0..width).step_by(V::STEP) {
+                let l = load2::<V>(lo, width, j);
                 let mut sums = [[V::zero(); 3]; 2];
                 for (row, split) in &others {
                     add_split(&mut sums, &xor2(&l, &load2(row, width, j)), split);
@@ -835,7 +873,7 @@ mod tests {
         let mut rng = Rng::new(41);
         let s = rng.ext();
         let field = PowerField::new(s).unwrap();
-        for (width, run) in [(1, 1), (2, 2), (3, 1), (16, 8), (64, 8)] {
+        for (width, run) in [(1, 1), (2, 2), (3, 1), (12, 4), (16, 8), (64, 8)] {
             for _ in 0..3 {
                 let mut elements = || {
                     let values = rng.ext_vec(width);
@@ -884,17 +922,9 @@ mod tests {
                 ];
                 let eval = PolyEval::new(s, 32);
                 assert_eq!(sums.map(|sum| eval.eval(&sum)), expected);
-                assert_eq!(
-                    eval.eval(&field.row_sum(
-                        &split,
-                        &encoded_constant,
-                        rows[3],
-                        width,
-                        run,
-                        &sources
-                    )),
-                    affine(3)
-                );
+                let direct =
+                    field.row_sum(&split, &encoded_constant, rows[3], width, run, &sources);
+                assert_eq!(eval.eval(&direct), affine(3));
 
                 let pair = [rows[0], rows[1], rows[0], rows[1]];
                 let sums = field.quad_sums(&split, &encoded_constant, pair, width, run, &sources);

@@ -95,8 +95,8 @@ def recordSpans {α : Type} (items : List α) : List (List α) :=
 /-- One segment per power-of-two block of a straddle pointer digit. Each segment maps a span
 of record slots to its cells, and the indicator varies faster than the record slot.
 `crates/binary-jolt-arith/src/straddle/geometry.rs::Family::segments` -/
-def straddleIndicators (bits : ℕ) (cell : ℕ → PointerIndicator → RecordCell) :
-    List (List ℕ → List RecordCell) :=
+def straddleIndicators {Cell : Type} (bits : ℕ) (cell : ℕ → PointerIndicator → Cell) :
+    List (List ℕ → List Cell) :=
   (pointerIndicators (straddleWidths bits)).flatMap fun digit =>
     (recordSpans digit).map fun block slots => slots.flatMap fun slot => block.map (cell slot)
 

@@ -57,13 +57,7 @@ impl InlineCalls<'_, '_, '_> {
         log: &mut NativeBaseLog,
         site: &mut CallSite,
     ) -> Result<(), TranspileError> {
-        let invalid = || TranspileError::TraceLog("invalid native fixture call site");
-        let lowered = self
-            .producer
-            .plan
-            .index_of_pc(site.pc)
-            .and_then(|index| u32::try_from(index).ok())
-            .ok_or_else(invalid)?;
+        let lowered = self.producer.plan.port_index(site.pc)?;
         let (facts, _) = context.run_fixture_call(site.pc, site.source_row, site.ports, None)?;
         self.port_calls.extend(facts);
         // SAFETY: C reserves one index for the complete fixture call.

@@ -2,18 +2,17 @@ name: BinaryJoltQed Sail
 
 on:
   pull_request:
-    branches: [epoch/4, feat/binary-jolt]
+    branches: [main]
     paths:
       - "third-party/sail-riscv-lean/**"
       - "BinaryJoltQed/lean-toolchain"
       - ".github/workflows/binary-jolt-qed-sail.yml"
   push:
-    branches: [feat/binary-jolt]
+    branches: [main]
     paths:
       - "third-party/sail-riscv-lean/**"
       - "BinaryJoltQed/lean-toolchain"
       - ".github/workflows/binary-jolt-qed-sail.yml"
-  # GitHub schedules only the default branch, so nightly runs start once epoch 4 merges into feat/binary-jolt.
   schedule:
     - cron: "17 7 * * *"
   workflow_dispatch:

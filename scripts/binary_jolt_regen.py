@@ -5,7 +5,8 @@ Generators run in a synchronized copy of the checkout (REGEN_ROOT) and must put
 their final files at their repository-relative paths under REGEN_OUT.
 REGEN_SOURCE names the original checkout. REGEN_INPUTS locates pinned
 external inputs independently of the checkout. Without an input directory,
-the guest stage can rebuild a missing SDK archive from the pinned Git commit.
+the CPU stage can unpack the bundled block inputs and the guest stage can
+rebuild a missing SDK archive from the pinned Git commit.
 
 Use --write cpu to regenerate the MUL schedule and continuation proof
 vectors, or --check cpu to compare them with the manifest. CPU writers run
@@ -38,6 +39,10 @@ else:
 MANIFEST = Path("scripts/binary-jolt-epoch-artifacts.json")
 STAGES = ("cpu", "guests", "keys", "frames")
 EXTERNAL = "$REGEN_INPUTS/"
+SHAPE_PLAN = PurePosixPath("shape-inputs/block-26437503-plan.json")
+SHAPE_GUEST = PurePosixPath("shape-inputs/jeth-guest-c040eb49.elf")
+SHAPE_ARCHIVE = PurePosixPath(f"{SHAPE_GUEST}.xz")
+SHAPE_GUEST_BYTES = 34_174_472
 
 
 def relative_path(value):
@@ -294,11 +299,6 @@ def _run_locked(argv, *, cwd=None, env=None, lock_fd=None, grace=5.0):
         raise subprocess.CalledProcessError(rc, argv)
 
 
-def _stamp(path):
-    info = path.lstat()
-    return [info.st_ino, info.st_size, info.st_mode, info.st_mtime_ns, info.st_ctime_ns]
-
-
 def _sync_git(root, staged, excluded):
     """Keep local edits and untracked inputs. Never link a writer to the working tree."""
     listing = subprocess.check_output(
@@ -310,9 +310,6 @@ def _sync_git(root, staged, excluded):
             continue
         if {".git", "target", "__pycache__"}.isdisjoint(name.split("/")):
             files.add(name)
-    snapshot = staged.parent / "snapshot.json"
-    old = json.loads(snapshot.read_text()) if snapshot.exists() else {}
-    fresh = {}
     # Remove stale files (including generator scratch) before creating any parents.
     for directory, dirs, names in os.walk(staged, topdown=False):
         for name in names + dirs:
@@ -327,24 +324,20 @@ def _sync_git(root, staged, excluded):
         src, dst = root / rel, staged / rel
         if not os.path.lexists(src):
             continue
-        stamp = _stamp(src)
-        previous = _stamp(dst) if os.path.lexists(dst) else None
-        if old.get(rel) != [stamp, previous]:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            if dst.is_symlink():
-                dst.unlink()
-            if src.is_symlink():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if src.is_symlink():
+            target = os.readlink(src)
+            if not dst.is_symlink() or os.readlink(dst) != target:
                 dst.unlink(missing_ok=True)
-                dst.symlink_to(os.readlink(src))
-            elif not previous or not dst.exists() or file_digest(src) != file_digest(dst):
-                shutil.copy(src, dst)
-            elif stamp[2] != previous[2]:
-                shutil.copymode(src, dst)
-            previous = _stamp(dst)
-        fresh[rel] = [stamp, previous]
-    temporary = snapshot.with_suffix(".tmp")
-    temporary.write_text(json.dumps(fresh, separators=(",", ":")))
-    temporary.replace(snapshot)
+                dst.symlink_to(target)
+            continue
+        if dst.is_symlink():
+            dst.unlink()
+        # Equal sizes and timestamps can hide edits on either side within one clock tick.
+        if not dst.exists() or file_digest(src) != file_digest(dst):
+            shutil.copy(src, dst)
+        elif src.stat().st_mode != dst.stat().st_mode:
+            shutil.copymode(src, dst)
 
 
 # The manifest retains standalone recipes, including the pinned capture revision,
@@ -355,6 +348,7 @@ _LIB = " --features test-utils --lib --run-ignored only "
 _RUN = "cargo run --locked --profile ci -p binary-jolt-"
 CPU_WRITERS = {
     _NEXT + "verifier" + _LIB + "--no-tests=fail -E 'test(=admission::descriptor::tests::write_generated_mul_schedule)'": "mul",
+    _NEXT + "verifier" + _LIB + "--no-tests=fail -E 'test(=admission::descriptor::tests::write_registration_vectors)'": "registration",
     _REST + "-E 'test(=bitz::staged::continuations::budgeted::generate_budgeted_integer_continuation_vectors) "
             "| test(=bitz::staged::determinism::generate_late_integer_sha3_proof_vectors)'": "continuations",
     "python3 -I scripts/binary_jolt_bitz_planner_vectors.py --write": "bitz",
@@ -377,8 +371,7 @@ def bootstrap_cpu(manifest, root, staged, commands):
     # The verifier test needs session vectors. The prover test also embeds
     # the MUL schedule and digest fixtures. Run their independent recipes first.
     order = ("session_vectors.json", "generated_mul_schedule.rs", "digest_vectors.json", "wire-sha3.bin")
-    # The verifier embeds these inputs even in their own writers, and the
-    # registration writer preserves the unscoped records from its input.
+    # The verifier embeds these inputs even in their own writers.
     embedded = {"lane_routes.bin", "soundness_generated.rs", "block-key.bin", "registration_descriptor.json"}
     early = {}
     for artifact in manifest.select("cpu"):
@@ -456,8 +449,50 @@ def copy_checkout(root, destination, cargo_target, lock_fd=None, *, git_sync=Fal
     _run_locked([*command, f"{root}/", destination], lock_fd=lock_fd)
 
 
+def unpack_shape_guest(archive, destination):
+    try:
+        import lzma
+    except ImportError as error:
+        raise ValueError("bundled CPU inputs need Python with lzma support or --inputs-dir") from error
+
+    decoder = lzma.LZMADecompressor(format=lzma.FORMAT_XZ, memlimit=128 << 20)
+    remaining = SHAPE_GUEST_BYTES
+    with archive.open("rb") as source, destination.open("xb") as output:
+        while not decoder.eof:
+            chunk = source.read(64 << 10)
+            if not chunk:
+                raise ValueError(f"{archive}: truncated XZ stream")
+            try:
+                data = decoder.decompress(chunk, max_length=remaining + 1)
+            except lzma.LZMAError as error:
+                raise ValueError(f"{archive}: invalid XZ stream: {error}") from error
+            remaining -= len(data)
+            if remaining < 0:
+                raise ValueError(f"{archive}: guest exceeds {SHAPE_GUEST_BYTES} bytes")
+            output.write(data)
+        if decoder.unused_data or source.read(1):
+            raise ValueError(f"{archive}: trailing data after XZ stream")
+
+
+def default_cpu_inputs(root, required, temporary):
+    if {item.path for item in required if item.external} != {SHAPE_PLAN, SHAPE_GUEST}:
+        return root
+    if os.path.lexists(root / "shape-inputs"):
+        return root
+
+    fixtures = root / "scripts/fixtures"
+    inputs = temporary / "inputs"
+    inputs.mkdir()
+    (inputs / "shape-inputs").mkdir()
+    shutil.copyfile(fixtures / SHAPE_PLAN, inputs / SHAPE_PLAN)
+    unpack_shape_guest(fixtures / SHAPE_ARCHIVE, inputs / SHAPE_GUEST)
+    return inputs
+
+
 def stage_inputs(root, manifest, stage, inputs, temporary):
     required = [item for item in manifest.inputs if stage in item.stages]
+    if inputs is None and stage == "cpu":
+        inputs = default_cpu_inputs(root, required, temporary)
     if inputs is None and stage == "guests":
         revision = manifest.document["toolchains"].get("sdk_cli_source")
         archive = PurePosixPath(f"binary-jolt-sdk-{revision}.tar.gz")
@@ -596,7 +631,12 @@ def main():
     action.add_argument("--write", choices=STAGES, help="publish the regenerated stage")
     action.add_argument("--check", choices=STAGES, help="compare regenerated SHA-256 digests")
     parser.add_argument("--directory", type=Path, help="keep outputs in an empty directory")
-    parser.add_argument("--inputs-dir", type=Path, help="read external inputs from this directory")
+    parser.add_argument(
+        "--inputs-dir", type=Path,
+        help="read external inputs here, overriding REGEN_INPUTS. With neither set, CPU uses "
+             "shape-inputs/ at the checkout root if present, otherwise it stages the plan and "
+             "decompresses the guest from scripts/fixtures/shape-inputs/ in a temporary directory.",
+    )
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     inputs = args.inputs_dir or os.environ.get("REGEN_INPUTS")

@@ -158,6 +158,10 @@ macro_rules! buckets {
             /// caller, not checked here, detected by the verifier through the resulting claims.
             #[inline]
             pub fn position_bits(position: &[F128; $entries]) -> [F128; $bits] {
+                #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+                if let Some(bits) = crate::simd::marginals(position) {
+                    return bits;
+                }
                 std::array::from_fn(|bit| bit_sum(position, bit))
             }
 

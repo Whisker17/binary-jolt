@@ -128,7 +128,7 @@ impl CpuReductionTables {
         }
         let bind_chunk = |values: &mut [F128]| {
             if let Some((plan, bind)) = fold {
-                F128::fold_adjacent_assign(&mut values[..plan.active_prefix()], bind);
+                crate::simd::fold(&mut values[..plan.active_prefix()], bind);
             }
         };
         if legs.is_empty() {
@@ -355,6 +355,11 @@ impl CpuReductionTables {
     #[inline]
     fn sum_one(output: &[F128], inner: &[F128]) -> F128Accumulator {
         let mut sum = F128Accumulator::default();
+        #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+        if let Some([value]) = crate::simd::delta_sums(output, [inner]) {
+            sum.add(value);
+            return sum;
+        }
         let (groups, tail) = output.as_chunks::<8>();
         let (weights, rest) = inner.as_chunks::<4>();
         if !groups.is_empty() {
@@ -378,6 +383,12 @@ impl CpuReductionTables {
     fn sum_two(output: &[F128], first: &[F128], second: &[F128]) -> [F128Accumulator; 2] {
         let mut a = F128Accumulator::default();
         let mut b = F128Accumulator::default();
+        #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+        if let Some([x, y]) = crate::simd::delta_sums(output, [first, second]) {
+            a.add(x);
+            b.add(y);
+            return [a, b];
+        }
         for ((&[lo, hi], &first), &second) in
             output.as_chunks::<2>().0.iter().zip(first).zip(second)
         {

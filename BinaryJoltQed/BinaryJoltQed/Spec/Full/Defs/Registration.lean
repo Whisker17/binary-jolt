@@ -18,7 +18,7 @@ Every function here is executable. This lets `decide` evaluate the Node row.
 * `FamilyKind`, `familyKinds`, `familyCodes`: the catalogue rows of a configuration.
 * `RecordType`: the 29 record types of the record header, in wire order.
 * `DomainKey`, `domainKeys`: the record keys of a configuration, in descriptor order.
-* `RecordDomain`, `RecordPolicy.domain`, `Registration`: the descriptor fields.
+* `RecordDomain`, `recordDomain`, `Registration`: the descriptor fields.
 * `Registration.valid`: the parameter checks of `RegistrationDescriptor::new`.
 * `Route`, `Registration.route`, `Registration.supportsSingleAdvice`: the route of a row.
 * `nodeFields`: the Node row.
@@ -72,7 +72,7 @@ def logTMax : ℕ := 31
 
 /-- `StaticGeometry::MAX_SCHEDULED_LOG_ROWS`, the largest row exponent of the static table.
 `crates/binary-jolt-verifier/src/commitment.rs::StaticGeometry::MAX_SCHEDULED_LOG_ROWS` -/
-def maxStaticLogRows : ℕ := 25
+def maxStaticLogRows : ℕ := 29
 
 /-- `StaticGeometry::MAX_LOG_IMAGE_WORDS`, the largest image exponent of a key.
 `crates/binary-jolt-verifier/src/commitment.rs::StaticGeometry::MAX_LOG_IMAGE_WORDS` -/
@@ -83,9 +83,9 @@ exponent of the four words in one static row.
 `crates/binary-jolt-verifier/src/commitment.rs::StaticGeometry::MIN_LOG_IMAGE_WORDS` -/
 def minLogImageWords : ℕ := 2
 
-/-- `Configuration::max_log_bytecode`, which is 24 for every configuration.
+/-- `Configuration::max_log_bytecode`, which is 28 for every configuration.
 `crates/binary-jolt-arith/src/configuration.rs::Configuration::max_log_bytecode` -/
-def maxLogBytecode : ℕ := 24
+def maxLogBytecode : ℕ := 28
 
 /-- `Configuration::min_log_ram`, which is 5 for every configuration: the five register address
 bits exceed the one bit of the two straddle words.
@@ -132,9 +132,76 @@ def nodeAdviceBytes : ℕ := 2 ^ 22
 `crates/binary-jolt-verifier/src/stages/link/binary/descriptor/keccak.rs::KeccakRecordShape::MAX_RECORDS` -/
 def keccakMaxRecords : ℕ := 32
 
-/-- `BIGINT_RECORD_LOG_MAX`, the record exponent of a standard Xbigint domain.
-`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::BIGINT_RECORD_LOG_MAX` -/
-def bigintRecordLogMax : ℕ := 18
+/-- `MAX_M_RECORDS`, the aggregate M capacity cap ($2^{27}$ records).
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::MAX_M_RECORDS` -/
+def mCapacityMax : ℕ := 2 ^ 27
+
+/-- `XBIGINT_JOINT_LOGICAL_BITS_MAX`, the Xbigint joint logical-bit cap ($2^{32}$ bits).
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::XBIGINT_JOINT_LOGICAL_BITS_MAX` -/
+def xbigintJointLogicalBitsMax : ℕ := 2 ^ 32
+
+/-- `XBIGINT_MID_LOGICAL_BITS_MAX`, the Xbigint mid-tier logical-bit cap ($2^{33}$ bits).
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::XBIGINT_MID_LOGICAL_BITS_MAX` -/
+def xbigintMidLogicalBitsMax : ℕ := 2 ^ 33
+
+/-- `XBIGINT_MID_TILE_CHARGE_MAX`, the Xbigint mid-tier tile-charge cap ($350$).
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::XBIGINT_MID_TILE_CHARGE_MAX` -/
+def xbigintMidTileChargeMax : ℕ := 350
+
+/-- `XBIGINT_WIDE_LOGICAL_BITS_MAX`, the Xbigint widened logical-bit cap ($2^{35}$ bits).
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::XBIGINT_WIDE_LOGICAL_BITS_MAX` -/
+def xbigintWideLogicalBitsMax : ℕ := 2 ^ 35
+
+/-- `XBIGINT_WIDE_TILE_CHARGE_MAX`, the Xbigint widened-tier tile-charge cap ($232$).
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::XBIGINT_WIDE_TILE_CHARGE_MAX` -/
+def xbigintWideTileChargeMax : ℕ := 232
+
+/-- `XBIGINT_JOINT_RECORDS_MAX`, the Xbigint joint record-count cap ($2^{23}$ records).
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::XBIGINT_JOINT_RECORDS_MAX` -/
+def xbigintJointRecordsMax : ℕ := 2 ^ 23
+
+/-- `XBIGINT_M_ONLY_RECORDS_MAX`, the Xbigint M-only record-count cap ($2^{26}$ records).
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::XBIGINT_M_ONLY_RECORDS_MAX` -/
+def xbigintMOnlyRecordsMax : ℕ := 2 ^ 26
+
+/-- `XBIGINT_SINGLE_FAMILY_LOGICAL_BITS_MAX`, the Xbigint single-family logical-bit cap ($2^{34}$
+bits).
+`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::XBIGINT_SINGLE_FAMILY_LOGICAL_BITS_MAX` -/
+def xbigintSingleFamilyLogicalBitsMax : ℕ := 2 ^ 34
+
+/-- Logical Fq bits per record of each M opcode, in `MOpcode::ALL` order.
+`crates/binary-jolt-verifier/src/bitz/plan/catalog.rs::IntegerClass::descriptor` -/
+def mOpcodeLogicalBits (opcode : Fin 13) : ℕ :=
+  match opcode.val with
+  | 0 | 1 | 2 | 3 => 256
+  | 4 => 258
+  | 5 | 7 => 257
+  | 6 => 320
+  | 8 => 128
+  | 9 => 130
+  | 10 | 12 => 129
+  | _ => 160
+
+/-- Widened power-of-two logical Fq bits ($2^{\lceil \log_2 b_c \rceil}$) of each M opcode.
+`crates/binary-jolt-verifier/src/bitz/plan/catalog.rs::IntegerClass::descriptor` -/
+def mOpcodeWideLogicalBits (opcode : Fin 13) : ℕ :=
+  match opcode.val with
+  | 0 | 1 | 2 | 3 => 256
+  | 4 | 5 | 6 | 7 => 512
+  | 8 => 128
+  | _ => 256
+
+/-- Logical Fq bits per record of each Xbigint flavour: 1281 for `MulMod` (even index) and 1024 for
+`InvMod` (odd index).
+`crates/binary-jolt-verifier/src/bitz/plan/catalog.rs::IntegerClass::descriptor` -/
+def bigintFlavourLogicalBits (flavour : Fin 10) : ℕ :=
+  if flavour.val % 2 == 0 then 1281 else 1024
+
+/-- Widened power-of-two logical Fq bits of each Xbigint flavour: 2048 for `MulMod` and 1024 for
+`InvMod`.
+`crates/binary-jolt-verifier/src/bitz/plan/catalog.rs::IntegerClass::descriptor` -/
+def bigintFlavourWideLogicalBits (flavour : Fin 10) : ℕ :=
+  if flavour.val % 2 == 0 then 2048 else 1024
 
 /-- `MAX_CHUNKS`, the most digits of one native address.
 `crates/binary-jolt-arith/src/layout.rs::MAX_CHUNKS` -/
@@ -148,9 +215,9 @@ def maxExecutionChunkBits : ℕ := 6
 `crates/binary-jolt-verifier/src/whir/params.rs::DEFAULT_SET_ID` -/
 def registeredSet : ℕ := 5
 
-/-- `BENCHMARK_TRACE_MAX`, the largest trace exponent of the Node row.
-`crates/binary-jolt-verifier/src/admission/descriptor/rows.rs::BENCHMARK_TRACE_MAX` -/
-def benchmarkTraceMax : ℕ := 26
+/-- `NODE_TRACE_MAX_LOG`, the largest trace exponent of the Node row.
+`crates/binary-jolt-verifier/src/join/union.rs::NODE_TRACE_MAX_LOG` -/
+def nodeTraceMax : ℕ := 26
 
 /-! ### Families and record types -/
 
@@ -355,33 +422,17 @@ structure RecordDomain where
   allowAbsent : Bool
   deriving DecidableEq, Repr
 
-/-- How a catalogue row sizes its record domains.
-`crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::RecordPolicy` -/
-inductive RecordPolicy
-  /-- At most $2^{\mathrm{regularMax}}$ records, and $2^{18}$ for Xbigint. -/
-  | standard (regularMax : ℕ)
-  /-- At most $2^{\mathrm{traceMax}}$ records, and $2^{32}$ for Keccak. -/
-  | advised (traceMax : ℕ)
-  deriving DecidableEq, Repr
-
-/-- The record domain that a catalogue row builds for `key`, `none` where Rust rejects the policy.
-`traceMax` is the exponent of the largest trace of the row, which bounds the straddle families
-under either policy. `port_cap` rejects an exponent of 64 or more. The model rejects such an
-exponent in every arm, though Rust shifts the M, Xgf128 and Zbc arms without a check.
+/-- The record domain that a catalogue row builds for `key`, `none` where Rust rejects the
+exponent. `traceMax` is the exponent of the largest trace of the row. Each record takes one
+cycle, so a class holds at most $2^{\mathrm{traceMax}}$ records; a Keccak class also stays within
+$2^{32}$ records. `port_cap` rejects an exponent of 64 or more.
 `crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::Component::record_domain`,
 `crates/binary-jolt-verifier/src/admission/descriptor/versions.rs::port_cap` -/
-def RecordPolicy.domain (policy : RecordPolicy) (key : DomainKey) (traceMax : ℕ) :
-    Option RecordDomain := do
-  let portCap := fun exponent : ℕ => if exponent < 64 then some (2 ^ exponent) else none
-  let maxRealRecords ←
-    match key, policy with
-    | .straddleLoad, _ => portCap traceMax
-    | .straddleStore, _ => portCap traceMax
-    | .bigint _, .advised advisedMax => portCap advisedMax
-    | .keccak, .advised advisedMax => (portCap advisedMax).map (min · (2 ^ keccakMaxRecords))
-    | .bigint _, .standard _ => some (2 ^ bigintRecordLogMax)
-    | _, .advised advisedMax => portCap advisedMax
-    | _, .standard regularMax => portCap regularMax
+def recordDomain (key : DomainKey) (traceMax : ℕ) : Option RecordDomain := do
+  let cycles ← if traceMax < 64 then some (2 ^ traceMax) else none
+  let maxRealRecords := match key with
+    | .keccak => min cycles (2 ^ keccakMaxRecords)
+    | _ => cycles
   let maximum := clog2 maxRealRecords
   some
     { presentLogRows := exponentMask 0 maximum
@@ -610,14 +661,14 @@ inductive Route
   | singleAdvice
   deriving DecidableEq, Repr
 
-/-- How the record domains of a row compare with the advised catalogue domains.
+/-- How the record domains of a row compare with the catalogue domains of its largest trace.
 `crates/binary-jolt-verifier/src/admission/descriptor/route.rs::RecordForm` -/
 inductive RecordForm
   /-- The configuration has no record key. -/
   | empty
-  /-- Every domain is the advised domain of the largest trace exponent. -/
+  /-- Every domain is the catalogue domain of the largest trace exponent. -/
   | exact
-  /-- Some domain differs from the advised domain. -/
+  /-- Some domain differs from the catalogue domain. -/
   | declared
   deriving DecidableEq, Repr
 
@@ -632,7 +683,7 @@ def Registration.recordForm (r : Registration) : RecordForm :=
   else
     let traceMax := Nat.log2 r.sizes.traceBits
     if keys.all fun key =>
-        (RecordPolicy.advised traceMax).domain key traceMax == some (r.domain key) then
+        recordDomain key traceMax == some (r.domain key) then
       .exact
     else
       .declared
@@ -707,14 +758,14 @@ def nodeConfiguration : Configuration :=
 /-- The size masks of the Node row. Traces range from 1 to 26, RAM from 5 to 24 and program
 tables from 1 to 24. Images range from 2 to 22, static rows from 2 to 25 and committed rows from 1
 to 27.
-`crates/binary-jolt-verifier/src/admission/descriptor/continuation/advice.rs::scoped_eth_fields` -/
+`crates/binary-jolt-verifier/src/admission/descriptor/rows.rs::node_fields` -/
 def nodeSizes : SizeMasks where
-  traceBits := exponentMask 1 benchmarkTraceMax
+  traceBits := exponentMask 1 nodeTraceMax
   ramBits := exponentMask minLogRam 24
-  bytecodeBits := exponentMask 1 (maxStaticLogRows - 1)
+  bytecodeBits := exponentMask 1 24
   imageBits := exponentMask 2 22
-  staticRowBits := exponentMask 2 maxStaticLogRows
-  committedRowBits := exponentMask 1 (benchmarkTraceMax + 1)
+  staticRowBits := exponentMask 2 25
+  committedRowBits := exponentMask 1 (nodeTraceMax + 1)
 
 /-- The Node row: mask 63, SHA3-256, WHIR set 5 and a committed program. It has the advised
 domains of trace exponent 26, the Node statement caps and the scope of single advised executions.
@@ -727,7 +778,7 @@ def nodeFields : Registration where
   configuration := nodeConfiguration
   programMode := .committed
   sizes := nodeSizes
-  domain key := ((RecordPolicy.advised benchmarkTraceMax).domain key benchmarkTraceMax).get
+  domain key := (recordDomain key nodeTraceMax).get
     (by cases key <;> rfl)
   nativePolicy := { digitWidthMax := 5, digitCountMax := maxChunks, nativeSheetsMax := 1 }
   caps :=

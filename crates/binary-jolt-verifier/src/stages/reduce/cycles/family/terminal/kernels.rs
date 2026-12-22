@@ -1,25 +1,22 @@
-use super::super::{eq_bit, MAX_TABLE_VARIABLES};
+use super::super::MAX_TABLE_VARIABLES;
 use crate::field::{add_product, dot};
 use jolt_field::{One, Zero, F128};
 use std::ops::Range;
 
 const CYCLE_WIDTHS: usize = MAX_TABLE_VARIABLES + 1;
-const CHUNK_BITS: usize = 8;
+const CHUNK_BITS: usize = 4;
 const CHUNK_SIZE: usize = 1 << CHUNK_BITS;
-const MAX_CHUNKS: usize = 4;
 
 pub(in crate::stages::reduce) struct CycleTables {
     offsets: Vec<usize>,
     tables: Vec<F128>,
     zero_suffix: Vec<F128>,
-    log_t: usize,
-    chunk_count: usize,
-    chunk_tables: Vec<F128>,
+    selectors: Vec<[F128; CHUNK_SIZE]>,
 }
 
 #[expect(
     clippy::indexing_slicing,
-    reason = "cycle ranges and 8-bit chunk indices are bounded by log_t and MAX_TABLE_VARIABLES"
+    reason = "cycle ranges are checked by the plan and each selector digit is masked"
 )]
 impl CycleTables {
     pub(in crate::stages::reduce) fn new(cycle: &[F128]) -> Self {
@@ -30,63 +27,36 @@ impl CycleTables {
             acc *= F128::one() + cycle[index];
             zero_suffix[index] = acc;
         }
-        let chunk_count = (log_t / CHUNK_BITS).min(MAX_CHUNKS);
-        let mut chunk_tables = vec![F128::zero(); chunk_count * CHUNK_SIZE];
-        for chunk in 0..chunk_count {
-            let start = chunk * CHUNK_BITS;
-            let dst = &mut chunk_tables[chunk * CHUNK_SIZE..(chunk + 1) * CHUNK_SIZE];
-            bind_equality(&cycle[start..start + CHUNK_BITS], F128::one(), dst);
+        // A selector can start at any bit. Include short final windows so the
+        // lookup needs no bit-at-a-time prefix or tail.
+        let mut selectors = vec![[F128::zero(); CHUNK_SIZE]; log_t];
+        for (start, table) in selectors.iter_mut().enumerate() {
+            bind_equality(&cycle[start..(start + CHUNK_BITS).min(log_t)], F128::one(), table);
         }
         Self {
             offsets: vec![0; (log_t + 1) * CYCLE_WIDTHS],
             tables: vec![F128::one()],
             zero_suffix,
-            log_t,
-            chunk_count,
-            chunk_tables,
+            selectors,
         }
     }
 
     #[inline]
-    pub(in crate::stages::reduce) fn eval_selector(
-        &self,
-        cycle: &[F128],
-        first: usize,
-        mut row: u64,
-    ) -> F128 {
+    pub(in crate::stages::reduce) fn eval_selector(&self, mut first: usize, mut row: u64) -> F128 {
         if row == 0 {
             return self.zero_suffix[first];
         }
-        let mut pos = first;
         let mut acc = F128::one();
-        let leading_end = ((pos + CHUNK_BITS) & !(CHUNK_BITS - 1)).min(self.log_t);
-        if pos & (CHUNK_BITS - 1) != 0 {
-            while pos < leading_end && row != 0 {
-                acc *= eq_bit(row & 1 != 0, cycle[pos]);
-                row >>= 1;
-                pos += 1;
-            }
-            if row == 0 {
-                return acc * self.zero_suffix[pos];
-            }
-        }
-        let mut chunk = pos >> 3;
-        while chunk < self.chunk_count && row != 0 {
-            let byte = (row & 0xFF) as usize;
-            acc *= self.chunk_tables[chunk * CHUNK_SIZE + byte];
+        while first < self.selectors.len() {
+            let digit = row as usize & (CHUNK_SIZE - 1);
+            acc *= self.selectors[first][digit];
+            first += CHUNK_BITS;
             row >>= CHUNK_BITS;
-            pos += CHUNK_BITS;
-            chunk += 1;
+            if row == 0 && first < self.selectors.len() {
+                return acc * self.zero_suffix[first];
+            }
         }
-        if row == 0 {
-            return acc * self.zero_suffix[pos];
-        }
-        while pos < self.log_t && row != 0 {
-            acc *= eq_bit(row & 1 != 0, cycle[pos]);
-            row >>= 1;
-            pos += 1;
-        }
-        acc * self.zero_suffix[pos]
+        acc
     }
 
     pub(in crate::stages::reduce) fn ensure(&mut self, range: &Range<usize>, cycle: &[F128]) {
@@ -456,7 +426,7 @@ mod tests {
     use crate::stages::reduce::cycles::family::eq_bit;
     use jolt_field::{One, F128};
 
-    // keep: (c) 8-bit chunked selector evaluation matches the bit-by-bit definition
+    // keep: (c) chunked selector evaluation matches the bit-by-bit definition
     #[test]
     fn chunked_selectors_match_bit_definition() {
         for log_t in [0, 1, 7, 8, 9, 16, 20, 26] {
@@ -489,7 +459,7 @@ mod tests {
                         expected *= eq_bit((row >> bit) & 1 != 0, x);
                     }
                     assert_eq!(
-                        tables.eval_selector(&cycle, first, row),
+                        tables.eval_selector(first, row),
                         expected,
                         "log_t={log_t} first={first} row={row:#x}"
                     );

@@ -2,11 +2,12 @@
 
 use super::super::failure;
 use super::GatherTables;
+use binary_jolt_arith::BitLinearMap;
 use binary_jolt_kernels::packed::buckets::{project_words, NibbleBuckets};
 use binary_jolt_verifier::bitz::bridge::claims::SourceShape;
 use binary_jolt_verifier::bitz::bridge::weights::{Omega, OmegaTensor, TableBits};
 use binary_jolt_verifier::points::{eq_index, equality_table};
-use jolt_field::{One, Zero, F128};
+use jolt_field::{Accumulator, F128Accumulator, One, Zero, F128};
 use jolt_verifier::VerifierError;
 use rayon::prelude::*;
 use std::collections::hash_map::Entry;
@@ -300,6 +301,7 @@ struct ProjectedTile<'a> {
 
 struct Output<'a> {
     mode: OutputMode,
+    maps: &'a [Vec<BitLinearMap<F128>>],
     values: &'a mut [Vec<F128>],
     buckets: &'a mut [F128; NibbleBuckets::ELEMENTS_PER_WORD],
 }
@@ -454,9 +456,9 @@ impl<'a> Projection<'a> {
         &self,
         load: impl Fn(Range<usize>, &mut [Vec<u64>]) -> Result<(), E> + Sync,
     ) -> Result<Vec<F128>, E> {
-        // Keep the bit sums when they fit in scratch, and otherwise contract
-        // each tile before decoding the next one.
-        let contract = self.part_bytes(false) > WORK_BYTES / 2;
+        // Short inputs can reuse the gather scratch. Longer ones contract
+        // each tile directly into one field element per job.
+        let contract = self.live >= TILE || self.part_bytes(false) > WORK_BYTES / 2;
         let mode = if contract {
             OutputMode::Split
         } else {
@@ -568,6 +570,28 @@ impl<'a> Projection<'a> {
         (self.word_entries + scalar) * size_of::<F128>() + self.parts * size_of::<Vec<F128>>()
     }
 
+    // A split needs only the contracted value. For long windows, evaluate
+    // each word before the dot product instead of rebuilding 64 bit sums per tile.
+    fn split_maps(&self) -> Vec<Vec<BitLinearMap<F128>>> {
+        let mut remaining = WORK_BYTES / size_of::<BitLinearMap<F128>>();
+        self.jobs
+            .iter()
+            .map(|job| {
+                if job.shape != SourceShape::Word
+                    || job.low > remaining
+                    || job.tensor.point().len() < TILE.ilog2() as usize
+                {
+                    return Vec::new();
+                }
+                remaining -= job.low;
+                job.tensor
+                    .word_rows()
+                    .map(|row| BitLinearMap::new(&row))
+                    .collect()
+            })
+            .collect()
+    }
+
     fn run<E: Send>(
         &self,
         mode: OutputMode,
@@ -584,6 +608,11 @@ impl<'a> Projection<'a> {
             / (4 * (self.sources.max(1) * size_of::<u64>() + size_of::<F128>())))
         .max(1);
         let tile = 1 << TILE.min(tile_bound).ilog2();
+        let maps = if contract {
+            self.split_maps()
+        } else {
+            Vec::new()
+        };
         let scratch_per_worker = tile * (self.sources * size_of::<u64>() + size_of::<F128>())
             + size_of::<[F128; NibbleBuckets::ELEMENTS_PER_WORD]>()
             + self.sources * (size_of::<Vec<u64>>() + size_of::<usize>())
@@ -618,6 +647,7 @@ impl<'a> Projection<'a> {
                     let mut remaining = active.as_slice();
                     let mut output = Output {
                         mode,
+                        maps: &maps,
                         values: &mut output,
                         buckets: &mut buckets,
                     };
@@ -722,6 +752,12 @@ impl<'a> Projection<'a> {
                         };
                         output.values[at][0] += value * job.tensor.table()[low];
                     }
+                } else if let Some(map) = output.maps.get(id).and_then(|maps| maps.get(low)) {
+                    let mut sum = F128Accumulator::default();
+                    for (&word, &weight) in words.iter().step_by(window.low).zip(weights) {
+                        sum.fmadd(map.evaluate(word), weight);
+                    }
+                    output.values[id][0] += sum.reduce();
                 } else {
                     let sums = word_sums(words, window.low, weights, output.buckets);
                     if output.mode == OutputMode::Split {

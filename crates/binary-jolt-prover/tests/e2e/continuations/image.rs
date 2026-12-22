@@ -73,7 +73,7 @@ fn check_image(text_offset: u64, heap_size: u64, symbols: &[TestSymbol], word: O
     )
     .unwrap()
     .trace;
-    let row = rows::benchmark_for_configuration(
+    let row = rows::fixture_for_scope(
         Configuration::RV64I,
         ProgramMode::Public,
         ContinuationScope::TestChunks,

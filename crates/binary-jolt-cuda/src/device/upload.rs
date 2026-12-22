@@ -2,16 +2,84 @@
 
 use std::marker::PhantomData;
 use std::mem::{align_of, size_of, MaybeUninit};
+use std::ops::{Deref, DerefMut};
 use std::ptr;
 use std::slice;
-use std::sync::{MutexGuard, TryLockError};
+#[cfg(all(test, not(feature = "cuda")))]
+use std::sync::mpsc::Sender;
+use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::thread::{self, ThreadId};
 
 use rayon::prelude::*;
 
-use crate::device::context::{ProofContext, STAGE_CHUNK_BYTES};
+use crate::device::context::{lock, ProofContext, STAGE_CHUNK_BYTES};
 use crate::device::error::{GpuError, OpError};
 use crate::device::plan::TableId;
 use crate::device::table::{byte_len, DeviceCopy, DeviceTable};
+
+#[derive(Debug, Default)]
+pub(super) struct UploadLock {
+    next: Mutex<usize>,
+    owner: Mutex<Option<ThreadId>>,
+    #[cfg(all(test, not(feature = "cuda")))]
+    pub(super) contention: Mutex<Option<Sender<()>>>,
+}
+
+pub(super) struct UploadGuard<'a> {
+    next: MutexGuard<'a, usize>,
+    owner: &'a Mutex<Option<ThreadId>>,
+}
+
+impl UploadLock {
+    pub(super) fn lock(&self) -> Result<UploadGuard<'_>, GpuError> {
+        self.acquire(true)
+    }
+
+    fn acquire(&self, wait: bool) -> Result<UploadGuard<'_>, GpuError> {
+        let current = thread::current().id();
+        let next = match self.next.try_lock() {
+            Ok(next) => next,
+            Err(TryLockError::Poisoned(error)) => error.into_inner(),
+            Err(TryLockError::WouldBlock) => {
+                // Never hold the owner mutex while waiting for the slot.
+                if !wait || *lock(&self.owner) == Some(current) {
+                    return Err(OpError::UploadBusy.into());
+                }
+                #[cfg(all(test, not(feature = "cuda")))]
+                if let Some(signal) = lock(&self.contention).take() {
+                    let _ = signal.send(());
+                }
+                lock(&self.next)
+            }
+        };
+        *lock(&self.owner) = Some(current);
+        Ok(UploadGuard {
+            next,
+            owner: &self.owner,
+        })
+    }
+}
+
+impl Deref for UploadGuard<'_> {
+    type Target = usize;
+
+    fn deref(&self) -> &Self::Target {
+        &self.next
+    }
+}
+
+impl DerefMut for UploadGuard<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.next
+    }
+}
+
+impl Drop for UploadGuard<'_> {
+    fn drop(&mut self) {
+        // Clear ownership before the slot mutex can pass to another thread.
+        *lock(self.owner) = None;
+    }
+}
 
 /// A typed view of the device's upload slots.
 pub struct PinnedUpload<T: DeviceCopy> {
@@ -28,7 +96,7 @@ enum StagedPayload<T: DeviceCopy> {
 /// Holds a filled pinned slot until it is submitted or discarded.
 pub struct StagedUpload<'a, T: DeviceCopy> {
     ctx: &'a ProofContext,
-    slot: MutexGuard<'a, usize>,
+    slot: UploadGuard<'a>,
     payload: StagedPayload<T>,
 }
 
@@ -80,12 +148,16 @@ impl<T: DeviceCopy> PinnedUpload<T> {
             self.ctx.stage_table(&table, values)?;
             return Ok(table);
         }
-        self.stage(values)?.submit(id)
+        self.stage_inner(values, true)?.submit(id)
     }
 
     /// Fills the next slot after its previous transfer, independently of compute
     /// submissions on other threads.
     pub fn stage(&self, values: &[T]) -> Result<StagedUpload<'_, T>, GpuError> {
+        self.stage_inner(values, false)
+    }
+
+    fn stage_inner(&self, values: &[T], wait: bool) -> Result<StagedUpload<'_, T>, GpuError> {
         if values.len() > self.capacity {
             return Err(OpError::Capacity {
                 needed: values.len(),
@@ -95,11 +167,7 @@ impl<T: DeviceCopy> PinnedUpload<T> {
         }
         let bytes = byte_len::<T>(values.len())?;
         let device = self.ctx.device();
-        let slot = match device.upload_next.try_lock() {
-            Ok(slot) => slot,
-            Err(TryLockError::Poisoned(error)) => error.into_inner(),
-            Err(TryLockError::WouldBlock) => return Err(OpError::UploadBusy.into()),
-        };
+        let slot = device.upload_next.acquire(wait)?;
         if bytes > device.upload_slot_bytes() {
             return Ok(StagedUpload {
                 ctx: &self.ctx,

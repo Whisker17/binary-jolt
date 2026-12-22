@@ -32,6 +32,8 @@ degree two in each cycle coordinate.
   followed by the hosted members, the native part of their output, and the first router.
 * `configuredCore`, `linkPhase`, `configuredProtocol`: the batch core, the link phase, and the
   configured batch.
+* `checkedCore`, `checkedProtocol`: the same with the epoch-1 output checks before the terminal
+  check.
 * `configuredCoreInputLanguage`, `configuredInputLanguage`, `configuredOutputLanguage`: the true
   claims after the link phase, before it, and after the batch.
 * `configuredSlotPoint`, `configuredCyclePoint`: the shared points of an output.
@@ -216,6 +218,58 @@ def configuredProtocol {oracles : ConfiguredOracles admitted} {Stmt : Type} :
       run linked, oracles _linkedTable : oracles.bundle ← linkPhase admitted phase native
       run fun _ => configuredCore admitted (native.batch.withHosted admitted hosted)
         (native.batch.firstRouter admitted hosted) linked
+
+/-- **A batch core with the epoch-1 output checks.** It is `configuredCore` with two checks
+between the opening message and the terminal check, in Rust's order: the verifier rejects hosted
+outputs that do not decode (`ProofShape`, when `fits` fails), then port links without their shared
+cells (`StageClaimSumcheckFailed` for `router.cycles:ports`, when `members` fails).
+`crates/binary-jolt-verifier/src/verifier/lanes.rs::RouterSession::cycle_batch`,
+`crates/binary-jolt-verifier/src/stages/router/cycles/ports/members.rs::PortLinks::members` -/
+def checkedCore {B : OracleBundle} {Stmt : Type} (batch : MemberBatch admitted B Stmt)
+    (lead : Fin batch.count) (fits members : Bool) :
+    Choreo.OracleScript Stmt B batch.Out B
+      (configuredCoreSpec admitted.logT batch.count batch.Opening) Unit Unit :=
+  protocol
+    input statement
+    run claim, oracles table : B ← fun _ =>
+      Batching.combineClaims (B := B)
+        (Stmt := fun k => (batch.member statement k).toSummand.Stmt admitted.logT)
+        (independentGenerator (Fin batch.count) F128) Unit
+        fun k => (batch.claim statement k, FixedCycleCoordinates.initial admitted)
+    run (s, (β, fixed)), oracles tables ← fun _ =>
+      (Summand.sumOf fun k => (batch.member statement k).toSummand).sumcheckWith ![0, 1]
+        quinticCodec admitted.logT Unit claim
+      using OracleMap.tuple fun _ => table
+    prover sends opening : batch.Opening :=
+      batch.openingAt statement (FixedCycleCoordinates.toPoint (fixed lead)) (tables lead)
+    verifier checks "ProofShape: bigint coverage tail" : fits = true
+    verifier checks "router.cycles:ports: a port link needs inc_link and Advice(r_3)" :
+      members = true
+    verifier checks "router cycles" :
+      s = ∑ k, β k *
+        batch.terminal statement (FixedCycleCoordinates.toPoint (fixed lead)) opening k
+    output batch.output statement (FixedCycleCoordinates.toPoint (fixed lead)) opening,
+      oracles (OracleMap.component _ lead).comp tables
+
+/-- **The configured batch with the epoch-1 output checks**: `configuredProtocol` with
+`checkedCore` as its core.
+`crates/binary-jolt-verifier/src/verifier/lanes.rs::RouterSession::read_cycles` -/
+def checkedProtocol {oracles : ConfiguredOracles admitted} {Stmt : Type} (fits members : Bool) :
+    (phase : Option LinkPhase) → (native : NativeConfiguration admitted oracles Stmt phase) →
+    (hosted : Option native.batch.Hosted) →
+    Choreo.OracleScript Stmt oracles.bundle (native.batch.withHosted admitted hosted).Out
+      oracles.bundle
+      (configuredProtocolSpec admitted.logT phase (native.batch.withHosted admitted hosted).count
+        (native.batch.withHosted admitted hosted).Opening) Unit Unit
+  | none, native, hosted =>
+    checkedCore admitted (native.batch.withHosted admitted hosted)
+      (native.batch.firstRouter admitted hosted) fits members
+  | some phase, native, hosted =>
+    protocol
+      input statement
+      run linked, oracles _linkedTable : oracles.bundle ← linkPhase admitted phase native
+      run fun _ => checkedCore admitted (native.batch.withHosted admitted hosted)
+        (native.batch.firstRouter admitted hosted) fits members linked
 
 /-! ### Languages -/
 

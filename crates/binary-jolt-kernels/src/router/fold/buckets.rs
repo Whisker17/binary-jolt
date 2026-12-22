@@ -294,6 +294,15 @@ pub(super) fn gather_plan(shapes: &[ShapeLayout]) -> (Vec<usize>, Vec<usize>, Ve
 
 pub(super) const PERIOD: usize = 8;
 
+#[inline]
+pub(super) fn period_weights(weights: &[F128; DIGIT_TILE_CYCLES]) -> [F128; PERIOD] {
+    let mut mass = [F128::from_raw(0); PERIOD];
+    for chunk in weights.as_chunks::<PERIOD>().0 {
+        mass = crate::simd::xor(mass, *chunk);
+    }
+    mass
+}
+
 #[expect(
     clippy::too_many_arguments,
     reason = "one selector slot and its strided tile of cycle weights"

@@ -26,12 +26,15 @@ fn buffer(builder: &mut ChunkBuilder<'_, WhirBits>, facts: &[CycleFacts]) {
 // keep: (a) the builder emits a chunk only once a successor fact proves it nonterminal
 #[test]
 fn builder_defers_full_chunks_and_rejects_incomplete_executions() {
-    let e = execution(Configuration::RV64I.with(Addon::Zbc), ProgramMode::Public);
+    let e = execution(
+        Configuration::RV64I.with(Addon::Xgf128),
+        ProgramMode::Public,
+    );
     let mut builder = e.builder(LOG_12, None);
     buffer(&mut builder, &e.facts);
     let single = builder.finish().unwrap();
     assert!(single.statement.continuation.is_none());
-    // Zbc without PAD support is refused only when a second chunk exists.
+    // Xgf128 requires a PAD row only when a second chunk exists.
     let mut builder = e.builder(LOG_10, None);
     buffer(&mut builder, &e.facts[..1024]);
     assert!(matches!(
@@ -40,7 +43,7 @@ fn builder_defers_full_chunks_and_rejects_incomplete_executions() {
     ));
     assert!(matches!(builder.finish(), Err(ChunkingError::Dimension)));
 
-    let mut e = rv64i(ProgramMode::Public);
+    let mut e = execution(Configuration::RV64I.with(Addon::Zbc), ProgramMode::Public);
     let mut builder = e.builder(LOG_10, None);
     buffer(&mut builder, &e.facts[..1024]);
     let chunk = builder.push(e.facts[1024]).unwrap().unwrap();

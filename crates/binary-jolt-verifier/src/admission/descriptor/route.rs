@@ -1,6 +1,4 @@
-use super::{
-    rows, versions::RecordPolicy, ContinuationScope, DescriptorFields, RegistrationDescriptor,
-};
+use super::{rows, ContinuationScope, DescriptorFields, RegistrationDescriptor};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Route {
@@ -28,10 +26,11 @@ impl DescriptorFields {
             return RecordForm::Declared;
         };
         let trace_max = trace_max as u8;
-        let policy = RecordPolicy::Advised { trace_max };
-        if self.record_domains.iter().all(|domain| {
-            rows::record_domain(domain.key, &policy, trace_max).as_ref() == Ok(domain)
-        }) {
+        if self
+            .record_domains
+            .iter()
+            .all(|domain| rows::record_domain(domain.key, trace_max).as_ref() == Ok(domain))
+        {
             RecordForm::Exact
         } else {
             RecordForm::Declared

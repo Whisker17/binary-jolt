@@ -1,97 +1,65 @@
 use super::*;
+use std::fmt::Write;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::admission::descriptor) enum Named {
-    Benchmark,
-    Group,
     Advice,
-    Union,
     ContinuationAdvice,
-    IntegerContinuation,
     Node,
 }
 
-type NamedRow = (Named, &'static str, &'static [u16], &'static [u8], bool);
+type NamedRow = (
+    Named,
+    &'static str,
+    fn(Configuration) -> bool,
+    &'static [u8],
+    bool,
+);
 
-/// Every named instance: each shape's test name, configuration masks and program modes,
-/// and whether only the SHA3 suite carries it. Constructors admit exactly these, and the
-/// catalogue iterates them.
+/// Every named shape: its test name, the configurations and program modes it covers, and
+/// whether only the SHA3 suite carries it. Constructors admit exactly these, and the
+/// catalogue iterates them. The production block is the advised continuation row of the
+/// full configuration, so that configuration appears only under its production name.
 pub(in crate::admission::descriptor) const NAMED: &[NamedRow] = &[
-    (
-        Named::Benchmark,
-        "benchmark",
-        &[0, 1, 3, 12, 13, 17, 19, 25, 31],
-        &MODES,
-        false,
-    ),
-    (
-        Named::Group,
-        "group-benchmark",
-        &[UNION_CONFIGURATION.mask()],
-        &[2],
-        false,
-    ),
-    (
-        Named::Advice,
-        "advice-fixture",
-        &[0, 1, 2, 16, 18, 19, 25, 51],
-        &[2],
-        false,
-    ),
-    (
-        Named::Union,
-        "union-benchmark",
-        &[UNION_CONFIGURATION.mask()],
-        &[2],
-        false,
-    ),
+    (Named::Advice, "advice-fixture", |_| true, &[2], false),
     (
         Named::ContinuationAdvice,
         "continuation-advice-benchmark",
-        &[19, 51],
-        &[2],
-        true,
-    ),
-    (
-        Named::IntegerContinuation,
-        "integer-continuation-benchmark",
-        &[INTEGER_CONTINUATION_CONFIGURATION.mask()],
+        |configuration| configuration.zicclsm() && configuration != RV64IM_ALL_XBIGINT,
         &[2],
         false,
     ),
     (
         Named::Node,
         "node",
-        &[RV64IM_ALL_XBIGINT.mask()],
+        |configuration| configuration == RV64IM_ALL_XBIGINT,
         &[2],
         true,
     ),
 ];
 
 impl Named {
-    fn uses_single_advised_scope(self) -> bool {
-        match self {
-            Self::Node | Self::Group | Self::Advice | Self::Union => true,
-            Self::Benchmark | Self::ContinuationAdvice | Self::IntegerContinuation => false,
-        }
+    fn covers(
+        &(_, _, configurations, modes, sha3_only): &NamedRow,
+        configuration: Configuration,
+        mode: u8,
+        suite: u16,
+    ) -> bool {
+        configurations(configuration)
+            && modes.contains(&mode)
+            && (!sha3_only || suite == SHA3_HASH_SUITE)
     }
 
     /// The table's instances for one hash suite, in configuration, mode and shape order.
     fn instances(suite: u16) -> impl Iterator<Item = (Self, &'static str, Configuration, u8)> {
-        (0..=u16::MAX)
-            .map_while(Configuration::from_mask)
-            .flat_map(move |configuration| {
-                MODES.into_iter().flat_map(move |mode| {
-                    NAMED
-                        .iter()
-                        .filter(move |(_, _, masks, modes, sha3_only)| {
-                            masks.contains(&configuration.mask())
-                                && modes.contains(&mode)
-                                && (!sha3_only || suite == SHA3_HASH_SUITE)
-                        })
-                        .map(move |&(shape, name, ..)| (shape, name, configuration, mode))
-                })
+        configurations().flat_map(move |configuration| {
+            MODES.into_iter().flat_map(move |mode| {
+                NAMED
+                    .iter()
+                    .filter(move |row| Self::covers(row, configuration, mode, suite))
+                    .map(move |&(shape, name, ..)| (shape, name, configuration, mode))
             })
+        })
     }
 
     pub(super) fn fields(
@@ -100,48 +68,23 @@ impl Named {
         mode: u8,
         suite: u16,
     ) -> Result<DescriptorFields, DomainError> {
-        if !NAMED.iter().any(|&(shape, _, masks, modes, sha3_only)| {
-            shape == self
-                && masks.contains(&configuration.mask())
-                && modes.contains(&mode)
-                && (!sha3_only || suite == SHA3_HASH_SUITE)
-        }) {
+        if !NAMED
+            .iter()
+            .any(|row| row.0 == self && Self::covers(row, configuration, mode, suite))
+        {
             return Err(DomainError::Context(
                 "named registration configuration or program mode",
             ));
         }
-        let sizes = benchmark_sizes(configuration);
-        let mut fields = match self {
-            Self::Benchmark => exact_benchmark_fields(configuration, mode, suite, sizes)?,
-            Self::Group => {
-                let min_log_ram = configuration.min_log_ram() as u8;
-                let ram_bits = exponent_mask(min_log_ram, GROUP_RAM_LOG);
-                exact_benchmark_fields(configuration, 2, suite, SizeMasks { ram_bits, ..sizes })?
+        match self {
+            Self::Advice => {
+                let mut fields = fixture_fields(configuration, 2, suite)?;
+                fields.continuation_scope = ContinuationScope::SingleAdvised;
+                Ok(fields)
             }
-            Self::Advice => advice_fixture_fields(configuration, suite, MAX_TRACE_BITS)?,
-            Self::Union => advice_fixture_fields(configuration, suite, BENCHMARK_TRACE_MAX)?,
-            Self::Node => return node_fields(),
-            Self::ContinuationAdvice => advice::benchmark_fields(configuration)?,
-            Self::IntegerContinuation => {
-                let trace_bits = exponent_mask(
-                    Continuation::min_log_trace(configuration),
-                    BENCHMARK_TRACE_MAX,
-                );
-                exact_benchmark_fields(
-                    configuration,
-                    mode,
-                    suite,
-                    SizeMasks {
-                        trace_bits,
-                        ..sizes
-                    },
-                )?
-            }
-        };
-        if self.uses_single_advised_scope() {
-            fields.continuation_scope = ContinuationScope::SingleAdvised;
+            Self::ContinuationAdvice => advised_fields(configuration, suite),
+            Self::Node => node_fields(),
         }
-        Ok(fields)
     }
 
     pub(in crate::admission::descriptor) fn row(
@@ -206,4 +149,37 @@ pub fn catalogue_for_suite(
         rows.push((name, shape.row(configuration, mode, suite)?));
     }
     Ok(rows)
+}
+
+/// The catalogue under both hash suites as JSON that names each row and gives its canonical
+/// bytes. `python3 -B -m scripts.binary_jolt_registration_descriptor --expand-vectors`
+/// decodes the bytes with the independent codec and adds each row's fields and digest.
+pub fn registration_vectors() -> Result<String, DomainError> {
+    let mut entries = Vec::new();
+    for suite in HashSuite::ALL {
+        let suffix = match suite {
+            HashSuite::Sha3_256 => "",
+            HashSuite::Keccak256 => "_keccak",
+        };
+        for (name, row) in catalogue_for_suite(suite.id())? {
+            let fields = row.fields();
+            let mode = if fields.program_modes == 1 {
+                "public"
+            } else {
+                "committed"
+            };
+            let id = u32::from(fields.configuration.mask()) + 1;
+            let mut hex = String::new();
+            for byte in row.encode() {
+                write!(hex, "{byte:02x}").map_err(|_| DomainError::Context("vector hex"))?;
+            }
+            entries.push(format!(
+                "    {{\"name\": \"{name}_{id}_{mode}{suffix}\", \"canonical_hex\": \"{hex}\"}}"
+            ));
+        }
+    }
+    Ok(format!(
+        "{{\n  \"schema\": 1,\n  \"vectors\": [\n{}\n  ]\n}}\n",
+        entries.join(",\n")
+    ))
 }

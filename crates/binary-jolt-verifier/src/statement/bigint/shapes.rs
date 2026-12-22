@@ -91,8 +91,9 @@ struct ShapePlan {
 
 impl ShapePlan {
     fn compile<S: BitsCommitmentScheme>(
-        checked: &CheckedInputs<'_, S>,
-    ) -> Result<Self, BinaryJoltVerifierError> {
+        checked: &mut CheckedInputs<'_, S>,
+        retain: bool,
+    ) -> Result<Option<Arc<Self>>, BinaryJoltVerifierError> {
         let family_terminal = Arc::new(FamilyTerminalPlan::compile(
             &checked.families,
             &checked.port_families,
@@ -106,16 +107,20 @@ impl ShapePlan {
                     .map_err(FrontError::from)
             })
             .transpose()?;
-        Ok(Self {
-            family_terminal,
-            bigint_advice,
-            families: checked.families.clone(),
-            integer: checked.integer.clone(),
-            ports: checked.ports.clone(),
-            port_families: checked.port_families.clone(),
-            port_records: checked.port_records.clone(),
-            port_links: checked.port_links.clone(),
-        })
+        checked.family_terminal = Some(Arc::clone(&family_terminal));
+        checked.bigint_advice.clone_from(&bigint_advice);
+        Ok(retain.then(|| {
+            Arc::new(Self {
+                family_terminal,
+                bigint_advice,
+                families: checked.families.clone(),
+                integer: checked.integer.clone(),
+                ports: checked.ports.clone(),
+                port_families: checked.port_families.clone(),
+                port_records: checked.port_records.clone(),
+                port_links: checked.port_links.clone(),
+            })
+        }))
     }
 
     fn attach<S: BitsCommitmentScheme>(&self, checked: &mut CheckedInputs<'_, S>) {
@@ -347,9 +352,7 @@ impl<'a, S: BitsCommitmentScheme> CheckedInputs<'a, S> {
             return plan.instantiate(preprocessing, statement, header.final_pc, row);
         }
         let mut checked = prepare()?;
-        let plan = Arc::new(ShapePlan::compile(&checked)?);
-        plan.attach(&mut checked);
-        if cache.len < MAX_CHILDREN {
+        if let Some(plan) = ShapePlan::compile(&mut checked, cache.len < MAX_CHILDREN)? {
             let shapes = &mut cache
                 .plans
                 .entry(key)
@@ -412,6 +415,16 @@ impl<'a, S: BitsCommitmentScheme> CheckedInputs<'a, S> {
             )),
             None => None,
         };
+        // No sibling can follow a completion port. Keeping a new snapshot
+        // would force live-count binding to copy the guest's arithmetic plan.
+        let retain = cache
+            .as_ref()
+            .is_some_and(|(shapes, _)| shapes.len < MAX_CHILDREN)
+            && !(cfg!(target_os = "zkvm")
+                && statement
+                    .continuation
+                    .as_ref()
+                    .is_some_and(|chunk| !chunk.has_output()));
         let cached = cache
             .as_ref()
             .and_then(|(shapes, key)| shapes.plans.get(key));
@@ -440,7 +453,7 @@ impl<'a, S: BitsCommitmentScheme> CheckedInputs<'a, S> {
                 integer.final_pc,
                 Some(row),
             )?;
-            native = Some(families.clone());
+            native = retain.then(|| families.clone());
             Self::pack_unported_header(
                 preprocessing,
                 statement,
@@ -454,9 +467,8 @@ impl<'a, S: BitsCommitmentScheme> CheckedInputs<'a, S> {
             .with_key_port_plan(Some(&header))?
             .prepare_bigint_shape(header, BigintSchedule::Plan, row, true)?
             .with_key_port_families()?;
-        let plan = Arc::new(ShapePlan::compile(&checked)?);
-        plan.attach(&mut checked);
-        if let Some((mut shapes, key)) = cache.filter(|(shapes, _)| shapes.len < MAX_CHILDREN) {
+        let plan = ShapePlan::compile(&mut checked, retain)?;
+        if let (Some((mut shapes, key)), Some(plan)) = (cache, plan) {
             if let Some(native) = native {
                 let _ = shapes.plans.insert(
                     key.clone(),
@@ -467,7 +479,7 @@ impl<'a, S: BitsCommitmentScheme> CheckedInputs<'a, S> {
                 );
             }
             if let Some(native) = shapes.plans.get_mut(&key) {
-                let _ = native.shapes.insert(counts, Arc::clone(&plan));
+                let _ = native.shapes.insert(counts, plan);
                 shapes.len += 1;
             }
         }

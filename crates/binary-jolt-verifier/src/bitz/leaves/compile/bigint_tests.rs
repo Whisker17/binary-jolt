@@ -8,6 +8,7 @@
 use binary_jolt_arith::family::segments::Rect;
 use binary_jolt_arith::integer::bigint::{BigintClass, BigintInput, BigintRecord};
 use num_bigint::BigUint;
+use std::sync::Arc;
 
 use super::super::{AdviceKind, CompiledLeaves, NormalizedLeaves};
 use super::{
@@ -192,10 +193,10 @@ impl Fixture {
 
 /// The two distinct original tensors at one row split: rows and column equality weights each.
 struct Points {
-    rows: Vec<F128>,
+    rows: Arc<Vec<F128>>,
     columns: Vec<F128>,
     columns_weights: Vec<F128>,
-    second_rows: Vec<F128>,
+    second_rows: Arc<Vec<F128>>,
     second_columns: Vec<F128>,
     second_weights: Vec<F128>,
 }
@@ -207,9 +208,9 @@ impl Points {
         let second_columns = vec![F128::from_raw(7); columns.len()];
         Self {
             columns_weights: equality_table(&columns).unwrap(),
-            second_rows: vec![F128::from_raw(1 << 100); rows.len()],
+            second_rows: Arc::new(vec![F128::from_raw(1 << 100); rows.len()]),
             second_weights: equality_table(&second_columns).unwrap(),
-            rows,
+            rows: Arc::new(rows),
             columns,
             second_columns,
         }
@@ -374,7 +375,7 @@ fn nine_spans_share_one_pre_claim() {
         .iter()
         .map(|size| Piece::new(size.class))
         .collect::<Vec<_>>();
-    let rows = vec![F128::from_raw(5); 256];
+    let rows = Arc::new(vec![F128::from_raw(5); 256]);
     let columns = vec![F128::from_raw(3); layout.log_bits() - 8];
     let _ = super::original(&layout, &rows, &columns, &mut pieces).unwrap();
     assert_eq!(pieces.len(), 11);

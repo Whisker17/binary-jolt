@@ -4,28 +4,24 @@ on:
   schedule:
     - cron: "31 6 * * *"
   workflow_dispatch:
-  # Every PR checks drift and indexes. PRs into the default branch and the epoch stack
-  # also build Lean when they change a build input.
+  # Every PR checks drift and indexes. Changes to build inputs also trigger a Lean build.
   push:
-    branches: [feat/binary-jolt]
+    branches: [main]
   pull_request:
-    branches: [quang/qed, feat/binary-jolt, epoch/4]
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
   group: binary-jolt-qed-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  # A newer PR head supersedes a running check. A push to feat/binary-jolt is not cancelled, so
+  # A newer PR head supersedes a running check. A push to main is not cancelled, so
   # its Lean build finishes and saves the cache.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # A PR into epoch/4 or a push to feat/binary-jolt runs the Lean build only when it changes an
-  # input of that build: QED, the vendored Sail model, the Lean generator, the session vectors the
-  # Lean tests embed, or this workflow. A Rust change that breaks the route check surfaces in the
-  # daily run. `--no-renames` checks a move out of a watched path as a deletion, and an error
-  # fails the job.
+  # On PRs and pushes, build Lean when a build input changes. Count moves out of
+  # watched paths as deletions. The daily run also catches Rust-only route changes.
   scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -45,12 +41,10 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          if [[ "$EVENT" == pull_request && "$BASE_REF" == epoch/4 ]]; then
-            range="$PR_BASE_SHA...$PR_HEAD_SHA"
-          elif [[ "$EVENT" == push && "$REF" == refs/heads/feat/binary-jolt &&
+          if [[ "$EVENT" == push && "$REF" == refs/heads/main &&
                   -n "$PUSH_BEFORE" && ! "$PUSH_BEFORE" =~ ^0+$ ]]; then
             range="$PUSH_BEFORE..$GITHUB_SHA"
-          elif [[ "$EVENT" == pull_request && "$BASE_REF" == feat/binary-jolt ]]; then
+          elif [[ "$EVENT" == pull_request && "$BASE_REF" == main ]]; then
             range="$PR_BASE_SHA...$PR_HEAD_SHA"
           else
             echo lean=true >> "$GITHUB_OUTPUT"
@@ -79,7 +73,7 @@ jobs:
         with:
           cache: false
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Check the generated Lean files are current
@@ -88,7 +82,7 @@ jobs:
         run: python3 BinaryJoltQed/scripts/gen_index.py --check
       - name: Check Rust citations
         env:
-          RATCHET: ${{ github.event_name == 'pull_request' && (github.base_ref == 'feat/binary-jolt' || github.base_ref == 'epoch/4') }}
+          RATCHET: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -125,7 +119,7 @@ jobs:
           # generator builds cold.
           cache: false
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Run fixture generator unit tests
@@ -144,7 +138,7 @@ jobs:
     timeout-minutes: 150
     permissions:
       contents: read
-      # Deletes the superseded saved Lean builds after a run on feat/binary-jolt.
+      # Deletes the superseded saved Lean builds after a run on main.
       actions: write
     steps:
       # The Lean build and the route check's Rust build together need more disk than the runner
@@ -167,7 +161,7 @@ jobs:
           # Mirror and Hart import Mathlib directly.
           use-mathlib-cache: true
       # A build without a cache takes over an hour. Restoring the build of the last run on
-      # feat/binary-jolt, the default branch, whose caches every branch and PR can read, lets Lake
+      # main, the default branch, whose caches every branch and PR can read, lets Lake
       # rebuild only the modules whose inputs changed. The cache holds the builds of this package,
       # the dependencies Lake builds from source, and the RISC-V Sail model. Mathlib and its
       # dependencies come from their own cache, and the whole `.lake` (7 GB) would evict the
@@ -206,7 +200,7 @@ jobs:
       - name: Run compiled Lean fixture checks
         working-directory: BinaryJoltQed
         run: |
-          tests=(test-fixtures test-route-fixtures verify-fixtures whir-schedule-cases whir-arith-cases whir-bridge-cases whir-tree-cases whir-wire-cases)
+          tests=(test-fixtures test-route-fixtures verify-fixtures whir-schedule-cases whir-arith-cases whir-bridge-cases whir-tree-cases whir-wire-cases whir-walk-cases)
           lake build "${tests[@]}"
           for target in "${tests[@]}"; do
             ".lake/build/bin/$target"
@@ -216,11 +210,11 @@ jobs:
       - name: Check the proof axiom boundary
         working-directory: BinaryJoltQed
         run: lake lean CheckAxioms.lean
-      # Saved before the Rust build fills the disk. Only runs on feat/binary-jolt save (pushes,
+      # Saved before the Rust build fills the disk. Only runs on main save (pushes,
       # the daily schedule and manual runs), and the older entries are deleted, so one saved build
       # stays in the cache.
       - name: Save the Lean build
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feat/binary-jolt'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -235,7 +229,7 @@ jobs:
             third-party/sail-riscv-lean/.lake/build
           key: ${{ steps.lean-cache.outputs.prefix }}${{ github.sha }}
       - name: Delete the superseded Lean builds
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/feat/binary-jolt'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         # Cleanup is housekeeping: an API error here must not fail the push or skip the
         # route comparison below.
         continue-on-error: true
@@ -247,12 +241,12 @@ jobs:
           # The save step succeeds even when its upload fails, and a rerun of an older commit
           # must not evict a newer build: prune only when this commit is the tip and its
           # build is listed.
-          tip=$(gh api "repos/$GH_REPO/git/ref/heads/feat/binary-jolt" --jq .object.sha)
+          tip=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
           if [ "$tip" != "$GITHUB_SHA" ]; then
-            echo "feat/binary-jolt is now at $tip; keeping every Lean build"
+            echo "main is now at $tip; keeping every Lean build"
             exit 0
           fi
-          caches=$(gh cache list --ref refs/heads/feat/binary-jolt --key qed-lean- --limit 100 --json id,key)
+          caches=$(gh cache list --ref refs/heads/main --key qed-lean- --limit 100 --json id,key)
           if ! jq -e --arg keep "$KEEP" 'any(.[]; .key == $keep)' <<<"$caches" >/dev/null; then
             echo "::warning::The Lean build $KEEP was not saved; keeping the previous builds"
             exit 0
@@ -267,8 +261,3 @@ jobs:
           cache: false
       - name: Compare the Lean route tensors with Rust entry by entry
         run: cargo run --locked -q -p binary-jolt-lean-gen -- check-routes
-
-  # scripts/release/manifest.toml requires an exact match for these two lines of the old
-  # trigger policy during export. The previous policy selected Lean on the daily schedule, a
-  # manual run and pushes to quang/qed or epoch/4, and on pushes to feat/binary-jolt and PRs into
-  # epoch/4 only when they change an input of the build. PRs into feat/binary-jolt skip it.

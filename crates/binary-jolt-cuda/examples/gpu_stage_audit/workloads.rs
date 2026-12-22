@@ -180,7 +180,7 @@ pub(super) fn budget(
 }
 
 fn registered_program(program: Program) -> Result<ProverPreprocessing<WhirBits>, Failure> {
-    let row = rows::benchmark(program.bytecode.configuration(), 2)?;
+    let row = rows::fixture(program.bytecode.configuration(), 2)?;
     let admission = Admission::admit(DescriptorPolicy::experimental(), &row.encode())?;
     let machine = MachineConfig {
         program: ProgramMode::Committed,

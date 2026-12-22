@@ -153,7 +153,7 @@ fn make(dir: &Path, live: bool, words: usize, policy: Policy) -> Result<(), Benc
     let extent = program.bytecode.extent();
     let log_k = program.bytecode.log_K();
     let memory = program.memory_config;
-    let descriptor = rows::benchmark(configuration, 2)?;
+    let descriptor = rows::fixture(configuration, 2)?;
     let admission = policy.admit(&descriptor.encode())?;
     let preprocessing = ProverPreprocessing::<WhirBits>::new_descriptor(
         program.bytecode,
@@ -279,7 +279,7 @@ fn replay(dir: &Path, policy: Policy) -> Result<(), BenchError> {
     if fixture.mode != "committed" {
         return Err("expected a committed RV64IM fixture".into());
     }
-    let descriptor = rows::benchmark(Configuration::RV64I.with(Addon::M), 2)?;
+    let descriptor = rows::fixture(Configuration::RV64I.with(Addon::M), 2)?;
     let admission = policy.admit(&descriptor.encode())?;
     let key = ProgramKey::<WhirBits>::from_bytes_descriptor(
         &(),

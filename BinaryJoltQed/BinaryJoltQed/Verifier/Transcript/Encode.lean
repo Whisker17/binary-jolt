@@ -162,3 +162,27 @@ def PaddedBytes.checked (body : ByteArray) (maximum : UInt64) : Except PayloadEr
   if body.size ≤ maximum.toNat then .ok (.paddedBytes body) else .error .length
 
 end BinaryJoltQed.Verifier.Transcript
+
+/-! ### Epoch-1 constants -/
+
+namespace BinaryJoltQed.Verifier.Transcript.Epoch1
+
+/-- `FORMAT_EPOCH` of the epoch-1 wire format. The prefix reader, the prefix writer and the
+session id switch to it together with their test vectors.
+`crates/binary-jolt-verifier/src/format.rs::FORMAT_EPOCH` -/
+def formatEpoch : UInt32 := 1
+
+/-- The epoch-1 name of a protocol tag.
+`crates/binary-jolt-verifier/src/transcript/session.rs::ProtocolTag::bytes` -/
+def tagName : ProtocolTag → String
+  | .continuation => "binary-jolt/continuation/v1"
+  | .advisedExecution => "binary-jolt/advised-exec/v1"
+
+/-- Every epoch-1 tag name fits in 32 bytes. -/
+theorem tagName_size (t : ProtocolTag) : (tagName t).toUTF8.size ≤ 32 := by
+  cases t <;> decide
+
+/-- The 32 bytes of an epoch-1 tag. -/
+def protocolTagBytes (t : ProtocolTag) : ByteArray := tagBytes (tagName t) (tagName_size t)
+
+end BinaryJoltQed.Verifier.Transcript.Epoch1

@@ -94,48 +94,16 @@ fn shape_rejects_genesis_successor_indices_and_wrong_register_widths() {
 #[test]
 fn admission_pins_native_and_m_feature_masks_and_dimension_bounds() {
     let rv64im = Configuration::RV64I.with(Addon::M);
-    let admitted = [
-        (Configuration::RV64I, false),
-        (Configuration::RV64I, true),
-        (rv64im, false),
-        (rv64im, true),
-        (Configuration::RV64I.with(Addon::Zicclsm), false),
-        (Configuration::RV64I.with(Addon::Zicclsm), true),
-        (rv64im.with(Addon::Zicclsm), false),
-        (rv64im.with(Addon::Zicclsm), true),
-        (Configuration::RV64I.with(Addon::Xgf128), true),
-        (rv64im.with(Addon::Xgf128), true),
-        (
-            Configuration::RV64I
-                .with(Addon::Xgf128)
-                .with(Addon::Zicclsm),
-            true,
-        ),
-        (rv64im.with(Addon::Xgf128).with(Addon::Zicclsm), true),
-        (rv64im.with(Addon::Zbc), false),
-        (rv64im.with(Addon::Zbc), true),
-        (rv64im.with(Addon::Zbc).with(Addon::Zicclsm), false),
-        (rv64im.with(Addon::Zbc).with(Addon::Zicclsm), true),
-        (rv64im.with(Addon::Zbc).with(Addon::Xgf128), true),
-        (
-            rv64im
-                .with(Addon::Zbc)
-                .with(Addon::Xgf128)
-                .with(Addon::Zicclsm),
-            true,
-        ),
-    ];
-    for configuration in Configuration::ALL.into_iter().filter(|c| !c.xkeccak()) {
-        for has_pad in [false, true] {
-            let result = Continuation::check_admission(configuration, has_pad, 5, 6);
-            if admitted.contains(&(configuration, has_pad)) {
-                result.unwrap();
-            } else {
-                assert!(matches!(
-                    result,
-                    Err(BinaryJoltVerifierError::ContinuationStatement { check: 0 })
-                ));
-            }
+    for configuration in (0..64).map(|mask| Configuration::from_mask(mask).unwrap()) {
+        Continuation::check_admission(configuration, true, 5, 6).unwrap();
+        let unpadded = Continuation::check_admission(configuration, false, 5, 6);
+        if configuration.xgf128() || configuration.xkeccak() || configuration.xbigint() {
+            assert!(matches!(
+                unpadded,
+                Err(BinaryJoltVerifierError::ContinuationStatement { check: 0 })
+            ));
+        } else {
+            unpadded.unwrap();
         }
     }
     for (configuration, has_pad, minimum) in [
@@ -186,13 +154,6 @@ fn admission_pins_native_and_m_feature_masks_and_dimension_bounds() {
 fn xkeccak_port_chunks_require_a_pad_option() {
     for configuration in Configuration::ALL.into_iter().filter(|c| c.xkeccak()) {
         let minimum = 1;
-        if configuration.zbc() && !configuration.m() {
-            assert!(matches!(
-                Continuation::check_admission(configuration, true, minimum, 6),
-                Err(BinaryJoltVerifierError::ContinuationStatement { check: 0 })
-            ));
-            continue;
-        }
         Continuation::check_admission(configuration, true, minimum, 6).unwrap();
         for (has_pad, log_t) in [(false, minimum), (true, minimum - 1)] {
             assert!(matches!(
@@ -399,10 +360,7 @@ fn committed_cuts_require_a_text_successor_and_exact_padding() {
     use binary_jolt_isa::decode_instruction;
 
     let t = TraceExponent::literal::<1>();
-    for config in (0..=u16::MAX)
-        .map_while(Configuration::from_mask)
-        .filter(|&c| Continuation::supports_configuration(c))
-    {
+    for config in (0..=u16::MAX).map_while(Configuration::from_mask) {
         let layout = Layout::new_with_configuration(2, 8, 0, config).unwrap();
         // FMUL128 and an SD crossing a word boundary each fall through in one cycle.
         let words = [
@@ -594,9 +552,7 @@ fn min_log_trace_counts_a_straddle_as_one_cycle() {
             Continuation::min_log_trace(without),
             "{configuration}"
         );
-        if Continuation::supports_configuration(configuration) {
-            Continuation::check_admission(configuration, configuration.ap(), 1, 5).unwrap();
-        }
+        Continuation::check_admission(configuration, configuration.ap(), 1, 5).unwrap();
     }
 }
 

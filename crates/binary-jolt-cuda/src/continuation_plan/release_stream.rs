@@ -6,7 +6,7 @@
 use std::{
     error::Error,
     slice,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex, PoisonError, Weak},
     thread,
 };
 
@@ -419,7 +419,7 @@ pub struct WorkingCut {
     shape: Box<Shape>,
     oracle_bytes: u64,
     inputs: Option<Arc<StreamInputs>>,
-    early: Arc<Mutex<Option<EarlyPrebuildSlot>>>,
+    early: Weak<Mutex<Option<EarlyPrebuildSlot>>>,
     strict_teardown: bool,
     #[cfg(feature = "cuda")]
     rects: Vec<Rect>,
@@ -434,8 +434,10 @@ impl WorkingCut {
             return;
         }
         if let (Some(inputs), Some(layout)) = (&self.inputs, self.shape.expand_layout()) {
-            if EarlyPrebuildSlot::adopt(&self.early, self.index, inputs, witness) {
-                return;
+            if let Some(early) = self.early.upgrade() {
+                if EarlyPrebuildSlot::adopt(&early, self.index, inputs, witness) {
+                    return;
+                }
             }
             inputs.start_prebuild(layout, witness, self.index, self.strict_teardown);
         }
@@ -465,6 +467,7 @@ impl ReleaseStream<'_> {
         } = self;
         #[cfg(feature = "cuda")]
         drop(staging);
+        oracles.clear_early_prebuild();
         let WorkingArena { warm, backend } =
             working.into_inner().unwrap_or_else(PoisonError::into_inner);
         let mut first_error = None;
@@ -541,7 +544,9 @@ impl ReleaseStream<'_> {
         let strict_teardown = self.is_strict_teardown();
         if index > 0 {
             if let (Some(inputs), Some(layout)) = (&inputs, plan.shape.expand_layout()) {
-                EarlyPrebuildSlot::register(&early, index, inputs, layout, strict_teardown);
+                if let Some(slot) = early.upgrade() {
+                    EarlyPrebuildSlot::register(&slot, index, inputs, layout, strict_teardown);
+                }
             }
         }
         Ok(WorkingCut {

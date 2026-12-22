@@ -280,8 +280,11 @@ impl RegistrationDescriptor {
             native
                 .clone()
                 .with_bigint_placement(preprocessing, self, header, geometry)?
-        } else {
+        } else if self.fields().configuration.m() {
             native.clone().with_integer_counts(&header.integer_counts)?
+        } else {
+            // With no arithmetic extension, the checked native placement is complete.
+            native.clone()
         };
         families
             .bind_registration(self)

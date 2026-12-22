@@ -108,9 +108,7 @@ impl ScratchPool {
                         let start = chunk * MERGE_CHUNK;
                         let end = start + destination.len();
                         for source in remaining.iter() {
-                            for (left, &right) in destination.iter_mut().zip(&source[start..end]) {
-                                *left += right;
-                            }
+                            crate::simd::xor_assign(destination, &source[start..end]);
                         }
                     },
                 );

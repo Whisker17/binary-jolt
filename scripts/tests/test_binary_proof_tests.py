@@ -66,7 +66,7 @@ class BinaryProofTests(unittest.TestCase):
         self.calls = self.directory / "calls"
         self.summary = self.directory / "summary.md"
 
-    def run_suite(self, selections, rows=(), *, suite_name="tamper", base="feat/binary-jolt",
+    def run_suite(self, selections, rows=(), *, suite_name="tamper", base="main",
                   features="test-utils"):
         (self.directory / "ci/epoch-stale.json").write_text(json.dumps(rows))
         path = self.directory / "ci/proof-selections.json"
@@ -95,7 +95,7 @@ class BinaryProofTests(unittest.TestCase):
         for args in (["init", "-q"], ["add", str(INVENTORY)],
                      ["-c", "user.name=Test", "-c", "user.email=epoch@example.test", "-c", "core.hooksPath=/dev/null",
                       "commit", "--no-gpg-sign", "-qm", "Record eligibility"],
-                     ["update-ref", "refs/remotes/origin/feat/binary-jolt", "HEAD"]):
+                     ["update-ref", "refs/remotes/origin/main", "HEAD"]):
             subprocess.run(["git", *args], cwd=self.directory, check=True)
 
         result = self.run_suite(["all()"], [cpu, gpu], base="epoch/1")

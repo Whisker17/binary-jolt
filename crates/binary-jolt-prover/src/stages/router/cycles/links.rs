@@ -248,7 +248,7 @@ impl EqHalves {
 }
 
 /// A record's cycle pointer, checked against the `rounds`-variable trace.
-fn checked_cycle(rounds: usize, cycle: usize) -> Result<u32, SumcheckError<F128>> {
+pub(crate) fn checked_cycle(rounds: usize, cycle: usize) -> Result<u32, SumcheckError<F128>> {
     u32::try_from(cycle)
         .ok()
         .filter(|_| cycle >> rounds == 0)
@@ -289,7 +289,7 @@ impl LinkGroup {
     ) -> Result<Self, SumcheckError<F128>> {
         let r_call = draw.r_link.as_slice();
         let flavours = link.flavours.len();
-        let call_weights = eq_table(r_call, None);
+        let call_weights = EqHalves::new(r_call);
         // Columns `0..flavours` are the weights and column `flavours` is `count_P`.
         let weights = CycleSupport::gather(records.len(), flavours + 1, |g, pushes| {
             let record = &records[g];
@@ -303,17 +303,11 @@ impl LinkGroup {
                     variables: flavours,
                 }));
             }
-            let weight = call_weights.get(g).copied().ok_or_else(|| {
-                backend(PointsError::Index {
-                    index: g,
-                    variables: r_call.len(),
-                })
-            })?;
+            let weight = call_weights.at(g).map_err(backend)?;
             pushes.push(flavour, cycle, weight);
             pushes.push(flavours, cycle, F128::one());
             Ok(())
         })?;
-        drop(call_weights);
         if !weights.last().is_some_and(|count| count.increasing()) {
             return Err(missing("flag link cycles must strictly increase"));
         }

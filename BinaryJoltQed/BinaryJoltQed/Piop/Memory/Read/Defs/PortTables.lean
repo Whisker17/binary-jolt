@@ -40,7 +40,6 @@ $z_{0,P} = \sum_x \mathrm{eq}(\rho_{0,P}, x) \sum_\pi \beta_\pi \widetilde V_\pi
 ## References
 
 * `crates/binary-jolt-verifier/src/claims/val_evaluation.rs::RamValEvaluationSymbolic`
-* `crates/binary-jolt-prover/src/stages/memory/ports.rs::draw_comparisons` at `9780f8d31a`
 -/
 
 noncomputable section
@@ -167,8 +166,7 @@ def comparedHistoryBit (accessor : Fin (accessorCount plan)) (shape : Comparison
     portRamVal config hooks bits data k bit cycle
 
 /-- The discrepancy between one recorded old bit and the selected bit of the RAM
-history. The comparison point, port coefficients and folds have yet to be drawn.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/members.rs::PortFamily::plan_table` at `9780f8d31a` -/
+history. The comparison point, port coefficients and folds have yet to be drawn. -/
 def comparisonResidual (accessor : Fin (accessorCount plan)) (shape : ComparisonShape)
     (laneRecord : Fin (2 ^ shape.pointBits)) (port : Fin shape.ports) (bit : Fin 64) : F128 :=
   hooks.oldWords (comparisonPosition plan accessor) shape data laneRecord port bit -

@@ -4,11 +4,11 @@
   "certificates": [
     {
       "bytes": 1296,
-      "sha3_256": "64fafadd8d4927bb6f5b6238a81ef9593e9e1b5b85e9ec03f8da21530b158198"
+      "sha3_256": "e6e49d1e456b69576ee710b5a109d60099ca87df157a6f7e1e478be85ebbcd5c"
     },
     {
       "bytes": 1296,
-      "sha3_256": "f60af55734b6d67c8b0113571443393168bd2a90f6aa1e661ff939b01eaad8fe"
+      "sha3_256": "ae95d3a8e4e5322d83229d7f1123f1d375db5764046ad39cdcd48758a764efa7"
     }
   ],
   "configuration": "rv64im",
@@ -16,16 +16,16 @@
   "program_mode": "committed",
   "proofs": [
     {
-      "bytes": 43472,
-      "sha3_256": "39ce842f6a9c42f5df6426c13635023866a9646bf0880f65e8eaae05624dc7f6"
+      "bytes": 41840,
+      "sha3_256": "69a1e9b44ba4dde59db5b04e97e13a5c06a6922172f2f2a0e69b594f76b33439"
     },
     {
-      "bytes": 41104,
-      "sha3_256": "f4ea28653426179036f11fd904eed770e77ce55a1dd059f1c669f48b18ec0cf6"
+      "bytes": 42064,
+      "sha3_256": "670b58339c1851c9c709dcdba7ddf071c3f51b783d05ce630871672dfbebc18d"
     },
     {
-      "bytes": 37736,
-      "sha3_256": "78c02502341bf2f7bc4d3aab3a8c5e362e5aaddf9eb483c8fe501a26fee31278"
+      "bytes": 38440,
+      "sha3_256": "7592237f5cd57f815cda85d8a16e2335763fc77a395c971abfa35d07e60c1a99"
     }
   ],
   "roles": [
@@ -36,15 +36,15 @@
   "seals": [
     {
       "bytes": 32,
-      "sha3_256": "4dc213ae8134758ce591e2cc4b7f1ceea1e1ee0f083620ee9d0284cca959abd8"
+      "sha3_256": "e1d5451b37b4bce890a4a05b333783d179a7022c62467a6c867fa144a23fd98f"
     },
     {
       "bytes": 32,
-      "sha3_256": "ced5f5c0debba40c848b1151f3a70021f44417591e8ab2fcd32e62e88d8a264b"
+      "sha3_256": "4e073ffaa9a5688152c3926b0e33c9109118b4bd34b5f3d31081225ec1deb92a"
     },
     {
       "bytes": 32,
-      "sha3_256": "63dcd645fe77b25fbaf9f515d539fb3eb410879b3d2af11233c5d94c94e02de6"
+      "sha3_256": "84e467a344b4d735fb3963ecd2608422ab80bf4a09a6bfa8fa4509af011ee45d"
     }
   ],
   "terminal_protocol": "bytecode-halt/v2"

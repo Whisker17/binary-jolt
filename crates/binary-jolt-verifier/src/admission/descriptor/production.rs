@@ -14,11 +14,6 @@ use crate::{
 };
 use binary_jolt_arith::{Addon, Configuration};
 
-#[cfg(feature = "test-utils")]
-pub(super) const TRACE_MAX: u8 = 28;
-// Placement can double the committed sheets of a full trace.
-#[cfg(feature = "test-utils")]
-pub(super) const COMMITTED_ROWS_MAX: u8 = TRACE_MAX + 1;
 use crate::snapshot::SNAPSHOT_BITS_MAX;
 #[cfg(any(test, feature = "test-utils"))]
 pub(super) const GF128_CYCLES: u8 = 1;

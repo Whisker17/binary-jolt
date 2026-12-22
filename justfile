@@ -24,7 +24,7 @@ typos:
 
 # Style invariants against the default branch, as the quick-lints job checks them
 style:
-    python3 scripts/check_style_invariants.py --base origin/feat/binary-jolt
+    python3 scripts/check_style_invariants.py --base origin/main
 
 # Find unused dependencies, as the rust.yml machete job does
 machete:

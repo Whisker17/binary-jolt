@@ -1,8 +1,10 @@
 name: Owned file sizes
 
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches: [feat/binary-jolt]
+    branches: [main]
 
 permissions:
   contents: read
@@ -19,9 +21,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Report pushed file sizes
+      - name: Report file sizes
         env:
-          BASE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if git merge-base -- "$BASE" HEAD >/dev/null 2>&1; then
             python3 -B scripts/check_file_sizes.py --base "$BASE" --report

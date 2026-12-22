@@ -56,7 +56,7 @@ enum Sample {
 impl Recovery {
     fn run(arm: Arm, elf: &[u8], sample: Sample) -> Result<()> {
         let descriptor = match (arm, sample) {
-            (Arm::Software, Sample::Single) => rows::benchmark(arm.configuration(), 1)?,
+            (Arm::Software, Sample::Single) => rows::fixture(arm.configuration(), 1)?,
             (_, Sample::Chunks { .. }) | (Arm::Precompile, Sample::Single) => {
                 rows::fixture(arm.configuration(), 1)?
             }

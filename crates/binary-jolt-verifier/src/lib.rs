@@ -78,6 +78,7 @@ pub mod transcript;
 pub mod verifier;
 pub mod whir;
 
+pub mod certified_advice;
 pub mod continuation;
 pub mod snapshot;
 

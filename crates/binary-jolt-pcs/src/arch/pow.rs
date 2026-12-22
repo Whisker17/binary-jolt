@@ -24,6 +24,51 @@ pub(crate) fn search(pow: &PreparedPow, bits: GrindBits) -> GrindSearch {
     GrindSearch::Answered(found.map(|n| n as u32))
 }
 
+#[cfg(target_arch = "x86_64")]
+pub(super) mod x86;
+
+#[cfg(any(
+    target_arch = "x86_64",
+    all(
+        target_arch = "aarch64",
+        target_feature = "neon",
+        target_endian = "little"
+    )
+))]
+mod constants {
+    pub(super) const RHO_RIGHT: [i32; 25] = [
+        0, 63, 2, 36, 37, 28, 20, 58, 9, 44, 61, 54, 21, 39, 25, 23, 19, 49, 43, 56, 46, 62, 3, 8,
+        50,
+    ];
+
+    pub(super) const RC_U64: [u64; 24] = [
+        0x0000_0000_0000_0001,
+        0x0000_0000_0000_8082,
+        0x8000_0000_0000_808a,
+        0x8000_0000_8000_8000,
+        0x0000_0000_0000_808b,
+        0x0000_0000_8000_0001,
+        0x8000_0000_8000_8081,
+        0x8000_0000_0000_8009,
+        0x0000_0000_0000_008a,
+        0x0000_0000_0000_0088,
+        0x0000_0000_8000_8009,
+        0x0000_0000_8000_000a,
+        0x0000_0000_8000_808b,
+        0x8000_0000_0000_008b,
+        0x8000_0000_0000_8089,
+        0x8000_0000_0000_8003,
+        0x8000_0000_0000_8002,
+        0x8000_0000_0000_0080,
+        0x0000_0000_0000_800a,
+        0x8000_0000_8000_000a,
+        0x8000_0000_8000_8081,
+        0x8000_0000_0000_8080,
+        0x0000_0000_8000_0001,
+        0x8000_0000_8000_8008,
+    ];
+}
+
 fn search_domain(
     pow: &PreparedPow,
     nonce_idx: usize,
@@ -42,6 +87,21 @@ fn search_domain(
         return run_parallel(bound, bits, |start, end, best| {
             // SAFETY: `sha3_available()` verified ARMv8.2-SHA3 support.
             unsafe { arm_sha3::search_range(pow, &pre, start, end, mask, best) }
+        });
+    }
+
+    #[cfg(target_arch = "x86_64")]
+    if super::x86::avx512() || is_x86_feature_detected!("avx2") {
+        use x86::Initial;
+        let pre = Initial::new(pow);
+        return run_parallel(bound, bits, |start, end, best| {
+            if super::x86::avx512() {
+                // SAFETY: AVX-512F is enabled or detected.
+                unsafe { x86::search8(pow, &pre, start, end, mask, best) }
+            } else {
+                // SAFETY: the outer condition verified AVX2.
+                unsafe { x86::search4(pow, &pre, start, end, mask, best) }
+            }
         });
     }
 
@@ -95,11 +155,11 @@ fn sha3_available() -> bool {
 }
 
 #[cfg(feature = "test-utils")]
-fn trace_portable_batch(
+fn trace_batch<const WIDTH: usize>(
     pow: &PreparedPow,
     nonce_idx: usize,
     n: u64,
-    state: &[[u64; VECTOR_LEN]; 25],
+    state: &[[u64; WIDTH]; 25],
 ) {
     let lanes = pow.lanes();
     for (offset, _) in state[0].iter().enumerate() {
@@ -136,7 +196,7 @@ fn search_range_portable(
         }
         binary_jolt_keccak_f::permute(&mut state);
         #[cfg(feature = "test-utils")]
-        trace_portable_batch(pow, nonce_idx, n, &state);
+        trace_batch(pow, nonce_idx, n, &state);
         let rem = (end - n).min(VECTOR_LEN as u64) as usize;
         for (offset, &word) in state[0][..rem].iter().enumerate() {
             if (word & mask) == 0 {
@@ -162,37 +222,7 @@ mod arm_sha3 {
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    const RHO_RIGHT: [i32; 25] = [
-        0, 63, 2, 36, 37, 28, 20, 58, 9, 44, 61, 54, 21, 39, 25, 23, 19, 49, 43, 56, 46, 62, 3, 8,
-        50,
-    ];
-
-    const RC_U64: [u64; 24] = [
-        0x0000_0000_0000_0001,
-        0x0000_0000_0000_8082,
-        0x8000_0000_0000_808a,
-        0x8000_0000_8000_8000,
-        0x0000_0000_0000_808b,
-        0x0000_0000_8000_0001,
-        0x8000_0000_8000_8081,
-        0x8000_0000_0000_8009,
-        0x0000_0000_0000_008a,
-        0x0000_0000_0000_0088,
-        0x0000_0000_8000_8009,
-        0x0000_0000_8000_000a,
-        0x0000_0000_8000_808b,
-        0x8000_0000_0000_008b,
-        0x8000_0000_0000_8089,
-        0x8000_0000_0000_8003,
-        0x8000_0000_0000_8002,
-        0x8000_0000_0000_0080,
-        0x0000_0000_0000_800a,
-        0x8000_0000_8000_000a,
-        0x8000_0000_8000_8081,
-        0x8000_0000_0000_8080,
-        0x0000_0000_8000_0001,
-        0x8000_0000_8000_8008,
-    ];
+    use super::constants::{RC_U64, RHO_RIGHT};
 
     /// Round-0 constants for a fixed base state and nonce lane index.
     ///
@@ -723,6 +753,18 @@ mod tests {
             for difficulty in [1u32, 7, 13, 15] {
                 let bits = GrindBits::new(difficulty).unwrap();
                 let expected = pow.search(difficulty).unwrap().map(|n| n as u32);
+                if difficulty == 7 {
+                    let bound = bits.nonce_bound();
+                    let portable = search_range_portable(
+                        &pow,
+                        pow.nonce_word_index(),
+                        0,
+                        bound,
+                        (1u64 << difficulty) - 1,
+                        &AtomicU64::new(bound),
+                    );
+                    assert_eq!(portable.map(|n| n as u32), expected);
+                }
                 assert_eq!(
                     search(&pow, bits),
                     GrindSearch::Answered(expected),

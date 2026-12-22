@@ -13,7 +13,7 @@ from scripts.check_file_sizes import UPSTREAM, upstream_paths
 
 ALL_FILES = "all"
 SHA = re.compile(r"[0-9a-f]{40}")
-FEAT = "refs/remotes/origin/feat/binary-jolt"
+FEAT = "refs/remotes/origin/main"
 CHECKPOINT = "ci/line-cap-checkpoint.sha"
 CHECKPOINT_REF = "refs/remotes/origin/ci/line-cap-checkpoint"
 
@@ -86,7 +86,7 @@ def size_baseline(report: bool) -> str:
         feat_base = "is unavailable" if common.returncode else "is HEAD"
         raise ValueError(
             f"{UPSTREAM}: inventory provenance failure: {tip} is unavailable and the merge base "
-            f"with origin/feat/binary-jolt {feat_base}. {reason} "
+            f"with origin/main {feat_base}. {reason} "
             "Fetch the previous tip and rerun the line-cap check."
         )
 

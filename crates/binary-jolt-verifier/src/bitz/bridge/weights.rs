@@ -149,7 +149,7 @@ impl PointSlice {
         }
     }
 
-    fn prefix(&self, len: usize) -> Self {
+    pub(super) fn prefix(&self, len: usize) -> Self {
         let len = len.min(self.len);
         if len == 0 {
             Self::empty()
@@ -365,6 +365,12 @@ impl OmegaTensor {
     pub fn point(&self) -> &[F128] {
         self.point.as_slice()
     }
+    pub(in crate::bitz) fn point_owner(&self, len: usize) -> Option<&Arc<Vec<F128>>> {
+        self.point
+            .owner
+            .as_ref()
+            .filter(|p| p.len() == len && self.point.len == len)
+    }
     pub fn bits(&self) -> TableBits {
         self.bits
     }
@@ -431,11 +437,12 @@ impl OmegaTensor {
     }
 
     fn evaluate_rows(&self, record: &[F128], rows: &[F128]) -> Result<F128, VerifierError> {
-        let (low, rest) = record
-            .split_at_checked(self.low_log)
-            .ok_or_else(|| failure("compact weight wider than the record space"))?;
-        let (high, outside) = rest
-            .split_at_checked(self.point.len())
+        Ok(self.record_factor(record)? * self.low_value(record, rows)?)
+    }
+
+    fn low_value(&self, record: &[F128], rows: &[F128]) -> Result<F128, VerifierError> {
+        let low = record
+            .get(..self.low_log)
             .ok_or_else(|| failure("compact weight wider than the record space"))?;
         let value = if low.is_empty() {
             rows.first().copied().unwrap_or_default()
@@ -455,11 +462,15 @@ impl OmegaTensor {
             let low_weights = equality_table(low).map_err(|error| failure(error.to_string()))?;
             crate::field::dot(&low_weights, rows)
         };
-        let value = if high.is_empty() {
-            value
-        } else {
-            value * eq(high, self.point()).map_err(|error| failure(error.to_string()))?
-        };
+        Ok(value)
+    }
+
+    fn record_factor(&self, record: &[F128]) -> Result<F128, VerifierError> {
+        let (high, outside) = record
+            .get(self.low_log..)
+            .and_then(|rest| rest.split_at_checked(self.point.len()))
+            .ok_or_else(|| failure("compact weight wider than the record space"))?;
+        let value = eq(high, self.point()).map_err(|error| failure(error.to_string()))?;
         let index = self.start >> self.local_log();
         if outside.is_empty() && index == 0 {
             Ok(value)
@@ -469,14 +480,18 @@ impl OmegaTensor {
     }
 }
 
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
-struct TensorIdentity {
+#[derive(PartialEq, Eq)]
+struct RecordIdentity {
     point: (usize, usize),
-    table: usize,
     start: usize,
-    row: usize,
     low_log: usize,
-    bits: TableBits,
+}
+
+struct LaneTerm {
+    record: RecordIdentity,
+    factor: F128,
+    table: (usize, usize, TableBits),
+    value: F128,
 }
 
 #[derive(Default)]
@@ -517,13 +532,19 @@ enum FoldedTable {
 /// Shared bit rows are contracted once per table owner and reused across windows.
 #[derive(Default)]
 pub(super) struct WeightContractions {
-    // The maintained verifier guest runs without an entropy source.
-    values: BTreeMap<TensorIdentity, F128>,
+    // Adjacent lanes have the same tile order. Keep the last term at each
+    // position and check its geometry and row owner before reusing either factor.
+    values: Vec<LaneTerm>,
+    tables: FoldedTables,
+}
+
+#[derive(Default)]
+struct FoldedTables {
     folded: BTreeMap<(usize, TableBits), FoldedTable>,
     bit_weights: BitWeights,
 }
 
-impl WeightContractions {
+impl FoldedTables {
     fn folded_rows(
         &mut self,
         tensor: &OmegaTensor,
@@ -575,39 +596,57 @@ impl WeightContractions {
                 }
             }
         }
-        values
-            .get(range)
-            .ok_or_else(|| failure("a tile leaves its low weight table"))
+        Ok(slice)
     }
+}
 
+impl WeightContractions {
     pub(super) fn evaluate(
         &mut self,
         weight: &Omega,
         record: &[F128],
         bits: &[F128],
     ) -> Result<F128, VerifierError> {
-        weight
-            .table_tensors()
-            .iter()
-            .try_fold(F128::zero(), |sum, tensor| {
-                let key = TensorIdentity {
-                    point: tensor.point.identity(),
-                    table: Arc::as_ptr(&tensor.table).addr(),
-                    start: tensor.start,
-                    row: tensor.row,
-                    low_log: tensor.low_log,
-                    bits: tensor.bits,
+        let mut sum = F128::zero();
+        let terms = weight.table_tensors();
+        self.values
+            .reserve(terms.len().saturating_sub(self.values.len()));
+        for (index, tensor) in terms.iter().enumerate() {
+            let record_key = RecordIdentity {
+                point: tensor.point.identity(),
+                start: tensor.start,
+                low_log: tensor.low_log,
+            };
+            let table = (Arc::as_ptr(&tensor.table).addr(), tensor.row, tensor.bits);
+            let cached = self
+                .values
+                .get(index)
+                .filter(|term| term.record == record_key);
+            let factor = match cached {
+                Some(term) => term.factor,
+                None => tensor.record_factor(record)?,
+            };
+            let value = if let Some(term) = cached.filter(|term| term.table == table) {
+                term.value
+            } else {
+                let rows = self.tables.folded_rows(tensor, bits)?;
+                let value = factor * tensor.low_value(record, rows)?;
+                let term = LaneTerm {
+                    record: record_key,
+                    factor,
+                    table,
+                    value,
                 };
-                let value = if let Some(&value) = self.values.get(&key) {
-                    value
+                if let Some(slot) = self.values.get_mut(index) {
+                    *slot = term;
                 } else {
-                    let rows = self.folded_rows(tensor, bits)?;
-                    let value = tensor.evaluate_rows(record, rows)?;
-                    let _ = self.values.insert(key, value);
-                    value
-                };
-                Ok(sum + tensor.coefficient * value)
-            })
+                    self.values.push(term);
+                }
+                value
+            };
+            sum = crate::field::add_product(sum, tensor.coefficient, value);
+        }
+        Ok(sum)
     }
 }
 
@@ -841,7 +880,7 @@ impl Omega {
         if r_bit.len() != WORD_BITS {
             return Err(failure("word-bit point does not have six coordinates"));
         }
-        let mut cache = WeightContractions::default();
+        let mut cache = FoldedTables::default();
         let mut sum = F128::zero();
         for group in self.tensors.chunk_by(|a, b| {
             a.row == b.row

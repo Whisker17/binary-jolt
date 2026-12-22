@@ -31,8 +31,8 @@ structure ProgramMetadata where
   entryPc : UInt64
   /-- `lowest_address`, the lowest RAM byte address. -/
   lowestAddress : UInt64
-  /-- $1 \le b \le 24$; `Configuration::max_log_bytecode` is 24 for every configuration. -/
-  dimension : 1 ≤ logKBytecode ∧ logKBytecode ≤ 24
+  /-- $1 \le b \le 28$; `Configuration::max_log_bytecode` is 28 for every configuration. -/
+  dimension : 1 ≤ logKBytecode ∧ logKBytecode ≤ 28
   /-- The entry PC is a multiple of the instruction size. -/
   entryAligned : entryPc.toNat % 4 = 0
 

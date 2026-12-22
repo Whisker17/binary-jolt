@@ -40,7 +40,6 @@ pub(super) struct Measurement {
 pub(super) enum AdmissionTier {
     Unregistered,
     Production,
-    Provisional,
     Fixture,
 }
 
@@ -87,8 +86,9 @@ impl Profile {
         match self {
             Self::InputLoop | Self::Rv64iPublic => AdmissionTier::Unregistered,
             Self::AllFeaturesProduction => AdmissionTier::Production,
-            Self::Rv64im | Self::AllOnBenchmark => AdmissionTier::Provisional,
-            Self::AllFeaturesFixture => AdmissionTier::Fixture,
+            Self::Rv64im | Self::AllOnBenchmark | Self::AllFeaturesFixture => {
+                AdmissionTier::Fixture
+            }
         }
     }
 }
@@ -99,8 +99,9 @@ impl Workload {
         {
             let configuration = self.configuration();
             let row = match self.profile {
-                Profile::Rv64im | Profile::AllOnBenchmark => rows::benchmark(configuration, 2)?,
-                Profile::AllFeaturesFixture => rows::fixture(configuration, 2)?,
+                Profile::Rv64im | Profile::AllOnBenchmark | Profile::AllFeaturesFixture => {
+                    rows::fixture(configuration, 2)?
+                }
                 Profile::InputLoop | Profile::Rv64iPublic | Profile::AllFeaturesProduction => {
                     return Ok(None);
                 }

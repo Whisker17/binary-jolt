@@ -1,17 +1,23 @@
 use super::{CanonicalBytes, CommitPlan, Leaves, MerkleTree, QueryPlan, WhirError, WhirPart};
 #[cfg(all(
     feature = "arch",
-    target_arch = "aarch64",
-    target_feature = "neon",
-    target_feature = "aes",
-    target_endian = "little"
+    any(
+        target_arch = "x86_64",
+        all(
+            target_arch = "aarch64",
+            target_feature = "neon",
+            target_feature = "aes",
+            target_endian = "little"
+        )
+    )
 ))]
-use crate::arch::PreparedFactor;
+use crate::arch::PreparedFactor as ScaleFactor;
 use crate::merkle::MerkleBuilder;
-use crate::ntt::{Encoder, FUSED_LAYERS, PACKED_TILE_BYTES};
+use crate::ntt::{Encoder, FUSED_LAYERS, STRIDED_TILE_BYTES};
 use crate::parallel::UninitTreeBuf;
 use crate::sample::basis;
 use binary_jolt_verifier::hash_suite::HashSuite;
+use binary_jolt_verifier::whir::code::DomainTable;
 use binary_jolt_verifier::whir::error::{checked_product, try_vec};
 use binary_jolt_verifier::whir::field::pack;
 use binary_jolt_verifier::whir::merkle::{Digest, DigestLanes};
@@ -47,50 +53,32 @@ pub(super) struct DeferredRows<'a> {
     commit: CommitPlan,
 }
 
-#[cfg(all(
-    feature = "arch",
-    target_arch = "aarch64",
-    target_feature = "neon",
-    target_feature = "aes",
-    target_endian = "little"
-))]
-#[derive(Clone, Copy)]
-struct ScaleFactor(PreparedFactor);
-
-#[cfg(all(
-    feature = "arch",
-    target_arch = "aarch64",
-    target_feature = "neon",
-    target_feature = "aes",
-    target_endian = "little"
-))]
-impl ScaleFactor {
-    #[inline(always)]
-    fn new(v: F128) -> Self {
-        Self(PreparedFactor::new(v))
-    }
-    #[inline(always)]
-    fn mul_add_slice(self, out: &mut [F128], vals: &[F128]) {
-        self.0.mul_add_slice(out, vals);
-    }
-}
-
 #[cfg(not(all(
     feature = "arch",
-    target_arch = "aarch64",
-    target_feature = "neon",
-    target_feature = "aes",
-    target_endian = "little"
+    any(
+        target_arch = "x86_64",
+        all(
+            target_arch = "aarch64",
+            target_feature = "neon",
+            target_feature = "aes",
+            target_endian = "little"
+        )
+    )
 )))]
 #[derive(Clone, Copy)]
 struct ScaleFactor(F128);
 
 #[cfg(not(all(
     feature = "arch",
-    target_arch = "aarch64",
-    target_feature = "neon",
-    target_feature = "aes",
-    target_endian = "little"
+    any(
+        target_arch = "x86_64",
+        all(
+            target_arch = "aarch64",
+            target_feature = "neon",
+            target_feature = "aes",
+            target_endian = "little"
+        )
+    )
 )))]
 impl ScaleFactor {
     #[inline(always)]
@@ -224,7 +212,6 @@ impl<'a> DeferredRows<'a> {
         }
 
         let c = encoder.message_log();
-        let d = encoder.code_log();
         if skip > c {
             return Err(WhirError::Shape {
                 part: WhirPart::Levels,
@@ -276,6 +263,93 @@ impl<'a> DeferredRows<'a> {
             return Ok((leaves, digests));
         }
 
+        let mut group_totals = Self::group_totals(&encoder, &domain, rows, &groups, skip)?;
+        let low_delta = domain.w_hat(0, 2);
+        #[cfg(feature = "test-utils")]
+        let hash_work = work::capture();
+        let group_digests: Vec<Vec<Digest>> = group_totals
+            .par_chunks_exact_mut(group_elems)
+            .enumerate()
+            .map(|(gi, group_buf)| {
+                #[cfg(feature = "test-utils")]
+                let _hash_work = hash_work.enter();
+                let p_base = groups[gi] << skip;
+                encoder.local_layers(group_buf, lanes, p_base, skip, low_delta);
+                build_pruned_group_digests(suite, group_buf, lanes, skip)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let words = checked_product(WhirPart::Leaves, &[query_count, leaf_words])?;
+        let mut leaves = try_vec(WhirPart::Leaves, words)?;
+        let mut gi = 0usize;
+        let local_mask_group = group_size - 1;
+        for &pos in &positions {
+            let group = pos >> skip;
+            while groups[gi] < group {
+                gi += 1;
+            }
+            let local = pos & local_mask_group;
+            let start = gi * group_elems + local * lanes;
+            for &value in &group_totals[start..start + lanes] {
+                let raw = value.to_raw();
+                leaves.push(raw as u64);
+                leaves.push((raw >> 64) as u64);
+            }
+        }
+        let leaves = Leaves::new(leaves, leaf_words).ok_or(WhirError::Shape {
+            part: WhirPart::Leaves,
+            expected: 8,
+            actual: leaf_bytes,
+        })?;
+        let digests = plan.digests_with_pruned(tree, &groups, &group_digests)?;
+        Ok((leaves, digests))
+    }
+
+    fn group_totals(
+        encoder: &Encoder<'_, F128>,
+        domain: &DomainTable,
+        rows: &[[u64; 4]],
+        groups: &[usize],
+        skip: usize,
+    ) -> Result<Vec<F128>, WhirError> {
+        let c = encoder.message_log();
+        let d = encoder.code_log();
+        let lanes = encoder.lanes();
+        let group_count = groups.len();
+        let group_elems = lanes << skip;
+        // Reconstruct one window per group only if their combined size
+        // is at most one full pass over the message.
+        if let Some(repeated) = encoder
+            .repeated_rows(rows)
+            .filter(|r| r.layers >= skip && group_count <= 1 << (c - r.layers))
+        {
+            let mut totals = try_vec(WhirPart::Leaves, group_count * group_elems)?;
+            totals.resize(group_count * group_elems, F128::zero());
+            totals
+                .par_chunks_exact_mut(group_elems)
+                .zip(groups)
+                .for_each_init(
+                    || vec![F128::zero(); lanes << repeated.layers],
+                    |buf, (out, &group)| {
+                        let base = group << skip;
+                        let pack_row = encoder.window_packer(&repeated, base);
+                        for (pair, row) in buf.as_chunks_mut::<2>().0.iter_mut().zip(repeated.head)
+                        {
+                            *pair = pack_row(row);
+                        }
+                        // Only the branch containing this group is needed. Ŵ at the
+                        // group base already includes the branch bit at each layer.
+                        for layer in (skip..repeated.layers).rev() {
+                            let half = lanes << layer;
+                            let (left, right) = buf[..2 * half].split_at_mut(half);
+                            add_scaled_slice(left, right, domain.w_hat(layer, base as u32));
+                        }
+                        out.copy_from_slice(&buf[..group_elems]);
+                    },
+                );
+            return Ok(totals);
+        }
+
         let num_cosets = 1usize << (d - c);
         let q_per_coset = group_count.div_ceil(num_cosets);
         let t = if q_per_coset <= 1 || c == skip {
@@ -324,9 +398,13 @@ impl<'a> DeferredRows<'a> {
             })
             .collect();
 
-        // Keep both coset tiles within 128 KiB on Apple Silicon. With 32
-        // lanes this reads two adjacent positions per row on a six-layer pass.
-        let max_pos = (PACKED_TILE_BYTES / 2 / (num_rows * lanes * size_of::<F128>())).max(1);
+        // Budget for both coset tiles, leaving L2 space for the group accumulators.
+        let tile_bytes = if cfg!(all(feature = "arch", target_arch = "x86_64")) {
+            256 << 10
+        } else {
+            STRIDED_TILE_BYTES
+        };
+        let max_pos = (tile_bytes / 2 / (num_rows * lanes * size_of::<F128>())).max(1);
         let tile_bits = (max_pos.ilog2() as usize).min(skip);
         let tile_pos = 1usize << tile_bits;
         let sub_count = 1usize << (skip - tile_bits);
@@ -441,7 +519,7 @@ impl<'a> DeferredRows<'a> {
                     })
             })
             .collect();
-        let mut group_totals = if sub_count == 1 {
+        Ok(if sub_count == 1 {
             tiles.swap_remove(0)
         } else {
             let mut totals = try_vec(WhirPart::Leaves, out_elems)?;
@@ -451,48 +529,7 @@ impl<'a> DeferredRows<'a> {
                 }
             }
             totals
-        };
-
-        drop(tiles);
-        let low_delta = domain.w_hat(0, 2);
-        #[cfg(feature = "test-utils")]
-        let hash_work = work::capture();
-        let group_digests: Vec<Vec<Digest>> = group_totals
-            .par_chunks_exact_mut(group_elems)
-            .enumerate()
-            .map(|(gi, group_buf)| {
-                #[cfg(feature = "test-utils")]
-                let _hash_work = hash_work.enter();
-                let p_base = groups[gi] << skip;
-                encoder.local_layers(group_buf, lanes, p_base, skip, low_delta);
-                build_pruned_group_digests(suite, group_buf, lanes, skip)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-
-        let words = checked_product(WhirPart::Leaves, &[query_count, leaf_words])?;
-        let mut leaves = try_vec(WhirPart::Leaves, words)?;
-        let mut gi = 0usize;
-        let local_mask_group = group_size - 1;
-        for &pos in &positions {
-            let group = pos >> skip;
-            while groups[gi] < group {
-                gi += 1;
-            }
-            let local = pos & local_mask_group;
-            let start = gi * group_elems + local * lanes;
-            for &value in &group_totals[start..start + lanes] {
-                let raw = value.to_raw();
-                leaves.push(raw as u64);
-                leaves.push((raw >> 64) as u64);
-            }
-        }
-        let leaves = Leaves::new(leaves, leaf_words).ok_or(WhirError::Shape {
-            part: WhirPart::Leaves,
-            expected: 8,
-            actual: leaf_bytes,
-        })?;
-        let digests = plan.digests_with_pruned(tree, &groups, &group_digests)?;
-        Ok((leaves, digests))
+        })
     }
 
     /// Evaluates the queried level-0 leaves in a single streaming pass over
@@ -744,6 +781,7 @@ mod tests {
     use binary_jolt_verifier::whir::merkle::verify_multiproof;
     use binary_jolt_verifier::whir::params::{OracleContext, Schedule};
     use jolt_field::{CanonicalBytes, F128};
+    use std::sync::Arc;
 
     // keep: (c) streaming deferred commit (full and pruned) + leaf opening matches eager commit bit-for-bit
     #[test]
@@ -795,6 +833,30 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    // keep: (c) windowed commitments and queried subtrees match a full encoding across a constant suffix
+    #[test]
+    fn repeated_suffix_matches_eager_tree_and_queries() {
+        let mut rng = Words(0x1375_a38c_c427_8277);
+        let geometry = BitsGeometry { log_rows: 16 };
+        let plan = CommitPlan::with_schedule(geometry, Schedule::new(geometry).unwrap()).unwrap();
+        let positions = [0, 31, 256, 511, 513, (1 << plan.code_log()) - 1];
+        for prefix in [0, 37, 8192, 8193] {
+            let mut rows = rng.rows(geometry.log_rows);
+            Arc::make_mut(&mut rows)[prefix..].fill([11, 13, 17, 19]);
+            let mut eager = Recorded::new(b"suffix");
+            let mut streamed = Recorded::new(b"suffix");
+            let (expected, full) = commit_with_plan(plan.clone(), &rows, &mut eager).unwrap();
+            let (actual, pruned) =
+                commit_with_plan_deferred_skip(plan.clone(), &rows, Some(4), &mut streamed)
+                    .unwrap();
+            assert_eq!(actual, expected);
+            assert_eq!(
+                pruned.multiproof(&positions, 0).unwrap(),
+                full.multiproof(&positions, 0).unwrap()
+            );
         }
     }
 

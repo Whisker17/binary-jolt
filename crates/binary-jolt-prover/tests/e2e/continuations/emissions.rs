@@ -8,7 +8,7 @@ use super::*;
 
 const FROZEN_PUBLIC: (usize, &str) = (
     11,
-    "278b5349376435f37937551a74bf3f7362e00f415fc8a22f2649d6ca03870fe7",
+    "fac0162d15684d05bf4490942431b39edf8cd951565c5162e870b90c6ff87fb2",
 );
 
 fn assert_frozen(emitted: &[Vec<u8>]) {

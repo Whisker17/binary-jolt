@@ -4,7 +4,7 @@ use binary_jolt_prover::{
     backend::BinaryJoltBackend, continuation::ChunkBuilder, test_programs::asm,
 };
 use binary_jolt_verifier::{
-    admission::descriptor::{rows, DomainError},
+    admission::descriptor::DomainError,
     continuation::Continuation,
     error::{BinaryJoltVerifierError, ProofDecodeError},
     join::{compose, FlatDecoded, JoinError, NoObserver},
@@ -323,31 +323,25 @@ fn heterogeneous_integer_chunks_reject_cross_chunk_proof_replay() {
     }
 }
 
-// keep: (a) the staged non-Keccak stream admits its T22 statement and refuses one past T26
+// keep: (a) the staged non-Keccak stream admits T22 through the T28 boundary and refuses T29
 #[test]
 fn integer_continuation_row_admits_staged_t22_statements() {
     let configuration = RV64IM.with(Addon::Zicclsm);
-    let row = rows::named("integer-continuation-benchmark", configuration, 2).unwrap();
-    let words = mask_words(row.fields().configuration, IntegerRows::Multiply, 4);
-    let mut fixture = Fixture::with_row(&words, ProgramMode::Committed, 22, &row);
+    let words = mask_words(configuration, IntegerRows::Multiply, 4);
+    let fixture = Fixture::new(&words, configuration, ProgramMode::Committed, 22);
     let parameters = fixture.preprocessing.registered_parameters().unwrap();
-    assert!(ChunkBuilder::new(
-        &fixture.preprocessing,
-        &fixture.statement,
-        fixture.log_t,
-        None,
-        &parameters,
-    )
-    .is_ok());
-    fixture.log_t = TraceExponent::literal::<27>();
-    assert!(ChunkBuilder::new(
-        &fixture.preprocessing,
-        &fixture.statement,
-        fixture.log_t,
-        None,
-        &parameters
-    )
-    .is_err());
+    let build = |log_t| {
+        ChunkBuilder::new(
+            &fixture.preprocessing,
+            &fixture.statement,
+            log_t,
+            None,
+            &parameters,
+        )
+    };
+    assert!(build(fixture.log_t).is_ok());
+    assert!(build(TraceExponent::literal::<28>()).is_ok());
+    assert!(build(TraceExponent::literal::<29>()).is_err());
 }
 
 #[test]

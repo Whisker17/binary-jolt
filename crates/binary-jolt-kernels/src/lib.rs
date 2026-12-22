@@ -5,7 +5,7 @@
 //! Each constructor and pass checks its input geometry with a typed error.
 //! The `test-utils` feature provides seeded traces and a dense summation oracle.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 pub mod backend;
 pub mod chunk_mirror;
@@ -27,6 +27,7 @@ pub mod registers;
 pub mod residency;
 pub mod round;
 pub mod router;
+mod simd;
 pub mod source;
 pub mod val_evaluation;
 

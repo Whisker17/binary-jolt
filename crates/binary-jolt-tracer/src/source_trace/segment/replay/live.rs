@@ -51,9 +51,11 @@ fn step_cold<const RECORD: bool, M: StepObserver>(
         }
         ReplayOp::Binary(binary) => {
             let instruction = &program.instructions[index as usize];
-            let capture = calls
-                .filter(|_| RECORD)
-                .map(|calls| (dimensions.trace_length as u64, calls));
+            let mut calls = calls.filter(|_| RECORD);
+            if let Some(records) = calls.as_deref_mut().filter(|_| binary.is_pair()) {
+                memory.reserve_call(&mut records.gf_pairs)?;
+            }
+            let capture = calls.map(|calls| (dimensions.trace_length as u64, calls));
             if let Err(error) =
                 SourceProgram::execute_binary(cpu, pc, instruction, binary, gf128_product, capture)
             {
@@ -62,10 +64,12 @@ fn step_cold<const RECORD: bool, M: StepObserver>(
                 }
                 return Err(error.into());
             }
+            memory.after_binary(pc)?;
             cpu.x[0] = 0;
             Ok(Some((RamAccess::NoOp, None, cpu.read_pc())))
         }
         ReplayOp::PortCall(call) => {
+            memory.before_port(pc)?;
             let mut calls = calls;
             let capture = match calls.as_deref_mut().filter(|_| RECORD) {
                 Some(calls) => calls
@@ -78,6 +82,7 @@ fn step_cold<const RECORD: bool, M: StepObserver>(
                 cpu, dimensions, call, inst.kind, scratch, capture, memory,
             )?;
             if let Some((calls, facts)) = calls.zip(facts) {
+                memory.reserve_call(&mut calls.ports)?;
                 calls.ports.push(facts);
             }
             Ok(Some((RamAccess::NoOp, None, cpu.read_pc())))

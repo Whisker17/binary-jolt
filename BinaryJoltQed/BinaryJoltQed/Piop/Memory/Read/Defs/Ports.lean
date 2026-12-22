@@ -31,7 +31,6 @@ comparing family and one for the bridge target $c_{\rm mem}$ when some family re
 ## References
 
 * `crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamPortPlan`
-* `crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamReadPorts::draw_comparisons` at `9780f8d31a`
 * `crates/binary-jolt-verifier/src/stages/memory/read/verify.rs::RamProtection::groups`
 -/
 
@@ -40,8 +39,7 @@ namespace BinaryJoltQed.Piop.Memory.Read
 open BinaryJoltQed.Verifier.Transcript
 
 /-- The draws of one comparing family: $\nu_P + n_P$ point coordinates (`pointBits`, lane
-coordinates then record coordinates) and one coefficient per participating port (`ports`).
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamPortComparison` at `9780f8d31a` -/
+coordinates then record coordinates) and one coefficient per participating port (`ports`). -/
 structure ComparisonShape where
   /-- $\nu_P + n_P$: the coordinates of $\rho_{0,P}$. -/
   pointBits : ℕ

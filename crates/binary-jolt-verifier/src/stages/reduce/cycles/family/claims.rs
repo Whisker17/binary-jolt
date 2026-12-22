@@ -191,7 +191,7 @@ impl FamilyClaims {
         Vec<(usize, usize)>,
     ) {
         self.groups.sort_by_key(|(kind, _)| *kind);
-        let mut out = Vec::new();
+        let mut out = Vec::with_capacity(self.groups.iter().map(|(_, g)| g.len()).sum());
         let mut deferred_out = Vec::new();
         let mut draw_schedule = Vec::with_capacity(self.groups.len());
         for (kind, claims) in self.groups {
@@ -288,7 +288,7 @@ impl FamilyTerminalPlan {
         ),
         BinaryJoltVerifierError,
     > {
-        let mut ordered = Vec::new();
+        let mut ordered = Vec::with_capacity(claims.groups.iter().map(|(_, g)| g.len()).sum());
         let mut parts = Vec::new();
         let mut deferred_out = Vec::new();
         let mut draw_schedule = Vec::with_capacity(claims.groups.len());

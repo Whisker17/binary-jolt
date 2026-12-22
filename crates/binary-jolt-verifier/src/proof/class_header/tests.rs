@@ -404,7 +404,7 @@ fn rejects_excessive_count_header_during_preflight() {
     };
     use binary_jolt_arith::{integer::MOpcode, Addon, Configuration, TraceExponent};
 
-    let row = rows::benchmark(Configuration::RV64I.with(Addon::M), 2).unwrap();
+    let row = rows::fixture(Configuration::RV64I.with(Addon::M), 2).unwrap();
     let counts = BigintHeader {
         counts: Default::default(),
         integer_counts: MOpcode::ALL.map(|opcode| u64::from(opcode == MOpcode::MUL) << 24),

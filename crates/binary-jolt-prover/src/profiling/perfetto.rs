@@ -1,6 +1,6 @@
 //! Keep worker entries separate in the trace even when their union counts as one stage.
 
-use super::{Profile, Sample, KIB};
+use super::{Profile, Sample, SpanRecord, KIB};
 use serde::{ser::SerializeSeq, Serialize, Serializer};
 use serde_json::{json, Result as JsonResult};
 use std::{
@@ -30,6 +30,42 @@ struct Entry {
     id: usize,
     start: Instant,
     duration: Duration,
+}
+
+impl Track {
+    // A tracing guard may exit before a newer guard. Perfetto requires a stack
+    // per track, so put crossing entries on a separate lane without changing
+    // their timestamps or splitting a single entry into multiple events.
+    fn lanes<'a>(
+        &'a self,
+        spans: &'a [SpanRecord],
+    ) -> impl Iterator<Item = (usize, &'a Entry)> + 'a {
+        let mut lanes: Vec<Vec<(usize, Instant)>> = Vec::new();
+        self.entries.iter().map(move |entry| {
+            let end = entry.start + entry.duration;
+            let parent = spans[entry.id].parent_id;
+            let mut lane = None;
+            for (index, stack) in lanes.iter_mut().enumerate() {
+                while stack.last().is_some_and(|&(_, at)| at <= entry.start) {
+                    let _ = stack.pop();
+                }
+                if stack.last().is_some_and(|&(_, at)| end > at) {
+                    continue;
+                }
+                let _ = lane.get_or_insert(index);
+                if parent.is_some_and(|id| stack.iter().rev().any(|&(open, _)| open == id)) {
+                    lane = Some(index);
+                    break;
+                }
+            }
+            let index = lane.unwrap_or_else(|| {
+                lanes.push(Vec::new());
+                lanes.len() - 1
+            });
+            lanes[index].push((entry.id, end));
+            (index, entry)
+        })
+    }
 }
 
 impl Timeline {
@@ -126,24 +162,33 @@ impl Serialize for Events<'_> {
         else {
             return events.end();
         };
-        let ts = |at: Instant| (at - origin).as_secs_f64() * 1e6;
+        let micros = |duration: Duration| duration.as_nanos() as f64 / 1_000.0;
+        let ts = |at: Instant| micros(at - origin);
         let pid = process::id();
-        let mut tids = HashMap::new();
+        let mut tids = HashMap::<ThreadId, Vec<usize>>::new();
+        let mut next_tid = 1;
         for (profile_index, profile) in self.0.iter().enumerate() {
             for (thread, track) in &profile.timeline.threads {
-                let next = tids.len() + 1;
-                let tid = *tids.entry(*thread).or_insert(next);
-                if tid == next {
-                    let name = track
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| format!("worker {tid}"));
-                    events.serialize_element(&json!({
-                        "ph": "M", "name": "thread_name", "pid": pid, "tid": tid,
-                        "args": {"name": name}
-                    }))?;
-                }
-                for entry in &track.entries {
+                let thread_tids = tids.entry(*thread).or_default();
+                for (lane, entry) in track.lanes(&profile.spans) {
+                    if lane == thread_tids.len() {
+                        thread_tids.push(next_tid);
+                        let name = track
+                            .name
+                            .clone()
+                            .unwrap_or_else(|| format!("worker {}", thread_tids[0]));
+                        let name = if lane == 0 {
+                            name
+                        } else {
+                            format!("{name} (overlap {lane})")
+                        };
+                        events.serialize_element(&json!({
+                            "ph": "M", "name": "thread_name", "pid": pid, "tid": next_tid,
+                            "args": {"name": name}
+                        }))?;
+                        next_tid += 1;
+                    }
+                    let tid = thread_tids[lane];
                     let span = &profile.spans[entry.id];
                     let cat = span
                         .name
@@ -164,7 +209,7 @@ impl Serialize for Events<'_> {
                     }
                     events.serialize_element(&json!({
                         "ph": "X", "name": span.name, "cat": cat,
-                        "ts": ts(entry.start), "dur": entry.duration.as_secs_f64() * 1e6,
+                        "ts": ts(entry.start), "dur": micros(entry.duration),
                         "pid": pid, "tid": tid,
                         "args": args
                     }))?;

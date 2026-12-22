@@ -21,9 +21,16 @@ use binary_jolt_verifier::{
 };
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, fs, time::Instant};
+use std::{collections::BTreeMap, fmt::Write as _, fs, path::Path, time::Instant};
 
-pub(super) struct PreparedMetrics {
+pub(super) struct ChunkDigest {
+    index: usize,
+    proof_bytes: usize,
+    proof_sha256: String,
+    certificate: Option<(usize, String)>,
+}
+
+pub(crate) struct PreparedMetrics {
     spans: BTreeMap<String, f64>,
     trace_s: f64,
     started_s: f64,
@@ -31,13 +38,13 @@ pub(super) struct PreparedMetrics {
 }
 
 impl Output<'_> {
-    pub(super) fn prepared_metrics(
+    pub(crate) fn prepared_metrics(
         &self,
         spans: BTreeMap<String, f64>,
         trace_s: f64,
         started: Instant,
+        device_times: Option<Value>,
     ) -> BenchResult<PreparedMetrics> {
-        let device_times = None;
         Ok(PreparedMetrics {
             spans,
             trace_s,
@@ -46,7 +53,7 @@ impl Output<'_> {
         })
     }
 
-    pub(super) fn record(
+    pub(crate) fn record(
         &mut self,
         mut output: ProvenChunk,
         final_cycles: usize,
@@ -174,6 +181,8 @@ impl Output<'_> {
         let wire = &chunk.proof;
         self.chain.update((wire.len() as u64).to_le_bytes());
         self.chain.update(wire);
+        let record_digests = self.options.proof_digests.is_some();
+        let proof_sha256 = record_digests.then(|| hex(&Sha256::digest(wire)));
         if let Some(path) = &self.options.directory {
             fs::write(path.join(format!("chunk-{index}.bin")), wire)?;
             fs::write(
@@ -182,12 +191,19 @@ impl Output<'_> {
             )?;
         }
         let mut bytes = wire.len();
+        let mut cert_digest = None;
         if let Some(certificate) = certificate {
             self.chain
                 .update((certificate.bytes.len() as u64).to_le_bytes());
             self.chain.update(&certificate.bytes);
             bytes += certificate.bytes.len();
             self.certificate_bytes += certificate.bytes.len();
+            if record_digests {
+                cert_digest = Some((
+                    certificate.bytes.len(),
+                    hex(&Sha256::digest(&certificate.bytes)),
+                ));
+            }
             if let Some(path) = &self.options.directory {
                 fs::write(
                     path.join(format!("certificate-{index}.bin")),
@@ -195,6 +211,14 @@ impl Output<'_> {
                 )?;
             }
             self.certificates.push(certificate.decoded);
+        }
+        if let Some(proof_sha256) = proof_sha256 {
+            self.digests.push(ChunkDigest {
+                index,
+                proof_bytes: wire.len(),
+                proof_sha256,
+                certificate: cert_digest,
+            });
         }
         Ok(bytes)
     }
@@ -269,6 +293,38 @@ impl Output<'_> {
             recursion::export(path, self, &execution.statement, common)?;
         }
         Ok(join_s)
+    }
+
+    /// Writes per-chunk proof/certificate SHA-256 digests and the chained digest
+    /// without device- or timing-specific fields, so CPU and CUDA outputs compare directly.
+    pub(super) fn write_proof_digests(&self, path: &Path, chain_sha256: &str) -> BenchResult<()> {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            fs::create_dir_all(parent)?;
+        }
+        let mut text = String::new();
+        for entry in &self.digests {
+            write!(
+                text,
+                "chunk {} proof_bytes={} proof_sha256={}",
+                entry.index, entry.proof_bytes, entry.proof_sha256
+            )?;
+            if let Some((cert_bytes, cert_sha256)) = &entry.certificate {
+                write!(text, " cert_bytes={cert_bytes} cert_sha256={cert_sha256}")?;
+            }
+            text.push('\n');
+        }
+        writeln!(
+            text,
+            "total chunks={} proof_bytes={} certificate_bytes={} chain_sha256={chain_sha256}",
+            self.chunks.len(),
+            self.bytes,
+            self.certificate_bytes,
+        )?;
+        fs::write(path, text)?;
+        Ok(())
     }
 }
 

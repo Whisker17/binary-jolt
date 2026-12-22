@@ -13,7 +13,7 @@ satisfies `RowsEncoded`, no valid row and an invalid row 0; and `rowsEncodedChec
 `sourceRowsCheck` on a `JAL_X0` row. Paths are under `crates/` unless they say otherwise. In
 detail:
 
-- Chunk layouts: on every exponent pair of the layout domain ($1\le b\le24$, $5\le a\le32$),
+- Chunk layouts: on every exponent pair of the layout domain ($1\le b\le28$, $5\le a\le32$),
   `layoutOf` returns the ordered width lists from `crates/binary-jolt-arith/src/layout.rs::Layout::new`
   and satisfies `LayoutFacts` and the exponent range. The guard visits each pair once and
   evaluates at most 144 candidates of at most 24 widths each. The sample guards also check the
@@ -60,9 +60,9 @@ open BinaryJoltQed.Tests.Verifier.LayoutWidths
 #guard layoutOf 4 30 = some layout8
 #guard layoutOf 24 6 = some layout9
 
--- keep: (c) the Rust fixture covers all 672 exponent pairs in order
+-- keep: (c) the Rust fixture covers all 784 exponent pairs in order
 #guard expectedLayouts.map (fun (b, a, _) => (b, a)) =
-  (List.range' 1 24).flatMap fun b => (List.range' 5 28).map fun a => (b, a)
+  (List.range' 1 28).flatMap fun b => (List.range' 5 28).map fun a => (b, a)
 
 -- keep: (c) every layout matches Rust's ordered widths and satisfies the admission premises
 #guard expectedLayouts.all fun (b, a, expected) =>
@@ -204,7 +204,7 @@ def maxRamKAt (heapEnd : Nat) : Except MemoryLayoutError Nat :=
 #guard admissionError (run (h := { header with logT := 0 })) = some .traceExponentZero
 #guard admissionError (run (h := { header with logT := 33 })) = some .traceExponentTooLarge
 -- keep: (e) the descriptor rejects an excessive trace before the RAM layout check.
-#guard admissionError (run (h := { header with logT := 21, logKRam := 4 })) =
+#guard admissionError (run (h := { header with logT := 29, logKRam := 4 })) =
   some .traceOutsideRegistration
 #guard admissionError (run (h := { header with logKRam := 4 })) = some .ramExponentTooSmall
 #guard admissionError (run (h := { header with logKRam := 33 })) =
@@ -278,7 +278,7 @@ def wideLayout : MemoryLayout :=
 #guard match admitLayout 1 0 5 0 with
   | .error e => e = .layout .logSizeOutOfRange
   | .ok _ => false
-#guard match admitLayout 1 25 5 0 with
+#guard match admitLayout 1 29 5 0 with
   | .error e => e = .layout .logSizeOutOfRange
   | .ok _ => false
 
@@ -311,10 +311,10 @@ def dirtyRows : BytecodeRows := { jalRows jal with imm := #[0, 1] }
   some .pcAlignment
 #guard programError (TrustedProgram.ofRows 1 (0 - 4) 0 lowestAddress (jalRows jal 0 (0 - 4)) #[]) =
   some .baseOverflow
-#guard programError (TrustedProgram.ofRows 24 0 0 lowestAddress zeroRows #[]) = some .rowCount
+#guard programError (TrustedProgram.ofRows 28 0 0 lowestAddress zeroRows #[]) = some .rowCount
 #guard programError (TrustedProgram.ofRows 0 0x8000_0000 0x8000_0000 lowestAddress oneRow #[]) =
   some .bytecodeExponent
-#guard programError (TrustedProgram.ofRows 25 0x8000_0000 0x8000_0000 lowestAddress zeroRows #[]) =
+#guard programError (TrustedProgram.ofRows 29 0x8000_0000 0x8000_0000 lowestAddress zeroRows #[]) =
   some .bytecodeExponent
 #guard programError (TrustedProgram.ofRows 1 0x8000_0000 0x8000_0000 lowestAddress zeroRows #[]) =
   some .emptyProgram
@@ -345,8 +345,8 @@ def dirtyRows : BytecodeRows := { jalRows jal with imm := #[0, 1] }
 
 -- keep: (e) the bytecode exponent bound of `StaticGeometry::configured`
 -- (`binary-jolt-verifier/src/commitment.rs::configured`) at its boundary
-#guard bytecodeGeometryOk 24
-#guard !bytecodeGeometryOk 25
+#guard bytecodeGeometryOk 28
+#guard !bytecodeGeometryOk 29
 #guard !bytecodeGeometryOk 0
 
 /-! ## The row checkers -/

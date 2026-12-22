@@ -9,6 +9,7 @@ use binary_jolt_arith::{keccak::KeccakPartition, MemoryFamily};
 use jolt_field::{Zero, F128};
 use jolt_transcript::FieldTranscript;
 use jolt_verifier::VerifierError;
+use std::borrow::Cow;
 use std::collections::{btree_map::Entry, BTreeMap};
 use std::sync::Mutex;
 
@@ -106,6 +107,24 @@ impl OffsetGather {
             .map(|(&(provider, offset), omega)| (provider, offset, omega))
     }
 
+    pub(super) fn add_straddle_weight(
+        &mut self,
+        provider: PortProvider,
+        offset: usize,
+        coefficient: F128,
+        omega: Cow<'_, Omega>,
+    ) -> Result<(), VerifierError> {
+        // One endpoint per lane, with at most one tensor per public tile.
+        let Entry::Vacant(slot) = self.ports.entry((provider, offset)) else {
+            return Err(failure("invalid straddle lane weight"));
+        };
+        if omega.term_count() > u32::BITS as usize * Family::StraddleLoad.pairs().len() {
+            return Err(failure("invalid straddle lane weight"));
+        }
+        let _ = slot.insert(omega.into_owned().scaled(coefficient));
+        Ok(())
+    }
+
     pub(super) fn reserve_port_key(&mut self, provider: PortProvider, offset: usize, terms: usize) {
         let _ = self
             .ports
@@ -167,23 +186,11 @@ pub(super) fn register_port_gathers_with(
         for weight in &endpoint.weights {
             match weight.provider {
                 PortProvider::StraddleLoad | PortProvider::StraddleStore => {
-                    // One endpoint per lane, with at most one tensor per public tile.
-                    if weight.omega.term_count()
-                        > u32::BITS as usize * Family::StraddleLoad.pairs().len()
-                        || gather.ports.contains_key(&(weight.provider, weight.offset))
-                    {
-                        return Err(failure("invalid straddle lane weight").into());
-                    }
-                    gather.reserve_port_key(
-                        weight.provider,
-                        weight.offset,
-                        weight.omega.term_count(),
-                    );
-                    gather.add_registered_weight(
+                    gather.add_straddle_weight(
                         weight.provider,
                         weight.offset,
                         coefficient,
-                        &weight.omega,
+                        Cow::Borrowed(&weight.omega),
                     )?;
                 }
                 PortProvider::Bigint(_) | PortProvider::Keccak(_) => gather.add_port_weight(

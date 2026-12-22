@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn admission_resolves_only_the_admitted_bytes() {
         let fixture = rows::fixture(Configuration::RV64I.with(Addon::M), 1).unwrap();
-        let other = rows::benchmark(Configuration::RV64I.with(Addon::M), 2).unwrap();
+        let other = rows::fixture(Configuration::RV64I.with(Addon::M), 2).unwrap();
         let experimental = DescriptorPolicy::experimental();
         let admission = Admission::admit(experimental, &fixture.encode()).unwrap();
         assert_eq!(admission.resolve_row(&fixture.digest()), Ok(&fixture));

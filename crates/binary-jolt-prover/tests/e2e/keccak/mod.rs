@@ -248,7 +248,7 @@ fn imbalanced_keccak_sends_the_extended_short_lanes() {
     assert_eq!(first("keccak.output_lanes"), extended);
 }
 
-// keep: (e) the native Keccak header rejects trace, descriptor and placement overflows
+// keep: (e) the native Keccak header rejects family, cycle, record and trace limit violations
 #[test]
 fn k1_native_keccak_header_bounds() {
     use binary_jolt_verifier::admission::descriptor::DomainError;
@@ -283,7 +283,7 @@ fn k1_native_keccak_header_bounds() {
                 exponent: 34
             })
         ));
-        for (log_t, byte, resource) in [(9, 11, "live cycles"), (20, 22, "Keccak records")] {
+        for (log_t, byte, resource) in [(9, 11, "live cycles"), (28, 30, "Keccak records")] {
             assert!(matches!(header(log_t, [byte, 0]),
                 Err(BinaryJoltVerifierError::InvalidHeader(DomainError::Resource(actual))) if actual == resource
             ));

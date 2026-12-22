@@ -43,9 +43,10 @@ impl<'x> BitzWitness<'x> {
         let tensors = input.level_tensors()?;
         check_bits(input.levels, bits)?;
         let mut store = PartialStore::new(input.levels, source)?;
-        let mut live_words = bits.len();
-        let mut table_live_words = Vec::with_capacity(input.levels.len().saturating_sub(1));
+        let mut live_words = nonzero_prefix_len(bits);
+        let mut table_live_words = Vec::with_capacity(input.levels.len());
         for (index, (level, tensor)) in input.levels.as_slice().iter().zip(&tensors).enumerate() {
+            table_live_words.push(live_words);
             if level.is_terminal() {
                 let (table, partials) = store.terminal_io(bits)?;
                 let _ = level_partials(
@@ -65,8 +66,7 @@ impl<'x> BitzWitness<'x> {
                     &table[..live_words],
                     PartialOutput::Words(words),
                 );
-                live_words = 2 * live;
-                table_live_words.push(live_words);
+                live_words = nonzero_prefix_len(&words[..2 * live]);
             }
         }
         Ok(Self {
@@ -94,11 +94,9 @@ impl<'x> BitzWitness<'x> {
     ) -> Result<Self, BitzProveError> {
         check_bits(levels, bits)?;
         let store = PartialStore::supplied(levels, source, partials)?;
-        let table_live_words = levels
-            .as_slice()
-            .iter()
-            .take(levels.len().saturating_sub(1))
-            .map(|level| 2 * level.columns())
+        let table_live_words = std::iter::once(bits.len())
+            .chain(levels.as_slice().iter().map(|level| 2 * level.columns()))
+            .take(levels.len())
             .collect();
         Ok(Self {
             input: bits,
@@ -115,15 +113,10 @@ impl<'x> BitzWitness<'x> {
         }
     }
 
-    /// Live prefix of level `index`'s bit table; omitted words are public zero.
+    /// Only the product trees omit the zero suffix. Commitments and split
+    /// evaluations still use the original tables at their full lengths.
     pub(super) fn live_table(&self, index: usize) -> Option<&[u64]> {
-        match index.checked_sub(1) {
-            None => Some(self.input),
-            Some(previous) => {
-                let live = *self.table_live_words.get(previous)?;
-                self.store.table(previous)?.get(..live)
-            }
-        }
+        self.table(index)?.get(..*self.table_live_words.get(index)?)
     }
 
     /// The disclosed partials of the terminal level; empty for an absent family.
@@ -139,6 +132,13 @@ impl<'x> BitzWitness<'x> {
     pub(crate) fn into_terminal_partials(self) -> Vec<u128> {
         self.store.into_terminal()
     }
+}
+
+fn nonzero_prefix_len(words: &[u64]) -> usize {
+    words
+        .iter()
+        .rposition(|&word| word != 0)
+        .map_or(0, |i| i + 1)
 }
 
 fn check_bits(levels: &Levels, bits: &[u64]) -> Result<(), BitzProveError> {

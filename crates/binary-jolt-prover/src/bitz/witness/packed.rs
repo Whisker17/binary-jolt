@@ -1,6 +1,7 @@
 use binary_jolt_arith::integer::{bigint::BigintRecord, MOpcode, Record, Width};
 use binary_jolt_verifier::bitz::piop::{ClassKind, IntegerLayout, Rectangle, BIGINT_CLASSES};
 use rayon::prelude::*;
+use std::ops::Range;
 
 use super::super::piop::witness::{logical_words, MAX_VIEWS, RECORD_WORDS};
 use super::super::piop::BigintRows;
@@ -510,6 +511,37 @@ impl PackedLogical {
         self.blocks[opcode as usize]
             .partition_point(|span| span.first <= rank)
             .checked_sub(1)
+    }
+
+    /// A tile inside one span can stream a whole word view without looking
+    /// up the span or unpacking fragments for every rank.
+    pub(super) fn word_view(
+        &self,
+        opcode: MOpcode,
+        ranks: Range<usize>,
+        view: usize,
+    ) -> Option<impl Iterator<Item = u64> + '_> {
+        let span = self.span_at(opcode, ranks.start)?;
+        let last = ranks.end.checked_sub(1)?;
+        if self.span_at(opcode, last)? != span {
+            return None;
+        }
+        let block = &self.blocks[opcode as usize][span];
+        let [part] = block.views.get(view)?.as_slice() else {
+            return None;
+        };
+        if part.width != 64
+            || !part.offset.is_multiple_of(64)
+            || !part.stride.is_multiple_of(64)
+            || block.shared.is_some()
+        {
+            return None;
+        }
+        let index = |row| (part.offset + row * part.stride) / 64;
+        let words = self
+            .words
+            .get(index(block.row(ranks.start)?)..=index(block.row(last)?))?;
+        Some(words.iter().step_by(part.stride / 64).copied())
     }
 
     pub(crate) fn view(&self, opcode: MOpcode, slot: usize, view: usize) -> u64 {

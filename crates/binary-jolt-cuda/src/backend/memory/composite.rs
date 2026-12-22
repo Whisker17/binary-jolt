@@ -253,16 +253,24 @@ impl SourceLayout {
                 return Err(device_error(shape_error()));
             }
             let static_words = witness.bytecode().rows();
-            let packed = pack_paired_operands(static_words.iter().map(|row| {
-                (
-                    [row.rs1.into(), row.rs2.into(), row.rd.into()],
-                    row.variant.is_some_and(|variant| variant.is_store()),
-                    row.pair,
-                )
-            }));
+            let pack = || {
+                pack_paired_operands(static_words.iter().map(|row| {
+                    (
+                        [row.rs1.into(), row.rs2.into(), row.rd.into()],
+                        row.variant.is_some_and(|variant| variant.is_store()),
+                        row.pair,
+                    )
+                }))
+            };
             let statics = match expanded.rows().and_then(|rows| rows.stream.as_ref()) {
-                Some(cache) => cache.fields(ctx, self.static_operands, packed.len(), &packed),
-                None => upload(ctx, self.static_operands, &packed),
+                Some(cache) => cache.source_fields(
+                    ctx,
+                    self.static_operands,
+                    static_words.len().div_ceil(4),
+                    static_words,
+                    pack,
+                ),
+                None => upload(ctx, self.static_operands, &pack()),
             }
             .map_err(device_error)?;
             let map = self.inc_map(ctx, r_bit)?;

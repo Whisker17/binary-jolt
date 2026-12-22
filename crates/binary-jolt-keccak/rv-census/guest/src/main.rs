@@ -11,6 +11,9 @@ use keccak_rv_verifier_guest::{envelope, outer};
 )]
 #[cfg(not(test))]
 mod runtime;
+#[cfg(test)]
+#[path = "runtime/copy.rs"]
+mod runtime_copy;
 
 #[cfg(not(any(test, feature = "maintained", feature = "ledger", feature = "compact")))]
 use binary_jolt_keccak::verify;

@@ -275,6 +275,7 @@ fn randomized_split_certificate_terminals() {
         )
         .unwrap();
         let mut claims = Vec::new();
+        let mut fused = Vec::new();
         let mut cells = Vec::new();
         for rho in [point(seed + 2, log_records), point(seed * 13, log_records)] {
             for read in certificate.relation.reads() {
@@ -289,12 +290,23 @@ fn randomized_split_certificate_terminals() {
                 }
                 cells.push(opened);
             }
+            fused.extend(
+                certificate
+                    .claims_with(&rho, &vec![F128::zero(); certificate.read_count()], true)
+                    .unwrap(),
+            );
             claims.extend(
                 certificate
                     .claims(&rho, &vec![F128::zero(); certificate.read_count()])
                     .unwrap(),
             );
         }
+        check_producer_terminal(
+            fused,
+            cells.clone(),
+            (log_t, log_sheets, log_sheets),
+            seed as u64,
+        );
         check_producer_terminal(claims, cells, (log_t, log_sheets, log_sheets), seed as u64);
     }
 }

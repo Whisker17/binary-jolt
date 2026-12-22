@@ -16,7 +16,7 @@ mod recipe_tests;
 mod scope;
 
 pub use cpu::DenseBankLayout;
-pub(crate) use cpu::{bind_reduce, bind_sum, merge, residual_pair, terminal};
+pub(crate) use cpu::{bind_reduce, bind_sum, merge, residual_block, residual_pair, terminal};
 pub use dense_product::{DenseProducts, ProductError, ProductNodeView, ProductTerm};
 pub(crate) use engine::sealed;
 pub use engine::{

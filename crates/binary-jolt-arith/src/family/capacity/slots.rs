@@ -43,7 +43,7 @@ impl BitPiece {
 fn class_bits(class: RecordType) -> Option<u32> {
     match class {
         RecordType::M(op) => Some(op.class().logical_bits()),
-        RecordType::Bigint(flavour) => Some(BigintClass::new(flavour).logical_bits()),
+        RecordType::Bigint(flavour) => Some(BigintClass::logical_bits_for(flavour)),
         RecordType::GfMultiply(_)
         | RecordType::Keccak(_)
         | RecordType::CarrylessMultiply(_)

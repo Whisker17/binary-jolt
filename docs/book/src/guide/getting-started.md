@@ -76,7 +76,7 @@ must hold. [Guests and the ISA](guests.md) explains how to write and build a gue
 
 ## Cargo features
 
-- `test-utils` compiles test fixtures, extra benchmark rows and the `experimental` descriptor
+- `test-utils` compiles the catalogue's test helpers and the `experimental` descriptor
   policy, which admits rows that no soundness analysis covers. Never enable it in a verifier that
   you rely on.
 - `trace-timing` records the prover's spans for profiling.

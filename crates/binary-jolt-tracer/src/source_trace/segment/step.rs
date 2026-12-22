@@ -1,7 +1,7 @@
 use binary_jolt_isa::{PortCall, PortWords, SourceTraceError};
 use jolt_riscv::{RamAccess, RamWrite};
 
-pub(in crate::source_trace) trait StepMemory {
+pub(crate) trait StepMemory {
     type Error: From<SourceTraceError>;
     const ALIGN_STOP: bool = false;
 

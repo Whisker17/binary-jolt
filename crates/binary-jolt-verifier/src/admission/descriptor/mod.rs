@@ -28,6 +28,9 @@ pub use policy::{AdmittedDescriptor, CataloguePolicy, ContinuationPolicy, Descri
 #[cfg(feature = "test-utils")]
 pub use production::minimum_cycles;
 pub use production::StatementCaps;
+pub use versions::check_integer_record_law;
+#[cfg(test)]
+pub(crate) use versions::xbigint_union_branches;
 use versions::ADDONS;
 
 use super::bounds::{

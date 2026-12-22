@@ -16,7 +16,7 @@ header remains open.
   capacities are at most those of an admitted one, with a new placement and BitZ plan.
 * `SailRelationCongr`: the run conditions read the statement, source, configuration, trace and
   RAM exponents, and nothing else of the instance.
-* `LadderFits` checks the total charge after rounding the run's counts.
+* `LadderFits` checks the trace and M budgets after rounding the run's counts.
 * `HonestHeaderAdmits` characterizes admission of the default honest header.
 * `FitsCapacityHonestHeader`: every admissible run fits its honest header.
 * `HonestHeaderAdmitted`: a run in the relation is in the relation for an instance whose header
@@ -89,18 +89,19 @@ def SailRelationCongr : Prop :=
     inst.source = inst'.source → shape.logT = shape'.logT → shape.logKRam = shape'.logKRam →
     ∀ n states, AdmissibleRun inst n states ↔ AdmissibleRun inst' n states
 
-/-- The prover can declare the default capacities and their sum fits the trace. Rounding
+/-- The prover can declare the default capacities within both the trace and M budgets. Rounding
 several counts separately can exceed the trace even if the unrounded counts fit.
 `crates/binary-jolt-prover/src/family/capacity.rs::CapacityRule::round`,
 `crates/binary-jolt-arith/src/family/capacity.rs::capacity_charge` -/
 def LadderFits {shape : Shape} (inst : Instance shape) (n : ℕ) : Prop :=
-  ∃ header, honestHeader inst n = some header ∧ Full.capacityCharge header.records ≤ 2 ^ shape.logT
+  ∃ header, honestHeader inst n = some header ∧
+    Full.capacityCharge header.records ≤ 2 ^ shape.logT ∧ Full.mCapacity header.records ≤ 2 ^ 27
 
 -- CHECK: crates/binary-jolt-prover/src/plane.rs::BinaryJoltWitness::trace_exponent
 -- computes the header exponent from the padded witness used by the prover.
 /-- Under a canonical RV64IM_Zicclsm registration, the verifier accepts the default honest
-header of a run in the relation exactly when the rounded capacities fit the trace. The verifier
-recomputes the placement and BitZ plan from these capacities.
+header of a run in the relation exactly when the rounded capacities fit the trace and the M budget.
+The verifier recomputes the placement and BitZ plan from these capacities.
 `crates/binary-jolt-verifier/src/admission/descriptor/capacity.rs::RegistrationDescriptor::check_capacities`,
 `crates/binary-jolt-prover/src/family/capacity.rs::CapacityPolicy::capacity` -/
 def HonestHeaderAdmits : Prop :=
@@ -128,8 +129,8 @@ def FitsCapacityHonestHeader : Prop :=
 -- CHECK: crates/binary-jolt-prover/src/prover/batches.rs::prove_from_outer writes the
 -- exponent checked against the packed witness by prover/admission.rs::validate_witness.
 /-- Under a canonical RV64IM_Zicclsm registration, a run in `SailRelation` has an instance
-with its default honest header exactly when the rounded capacities fit the trace. The new shape keeps the registration, the trace, RAM and program-table exponents, and
-takes the honest header's record entries and the recomputed placement and BitZ plan. The new
+with its default honest header exactly when the rounded capacities fit the trace and the M budget.
+The new shape keeps the registration, the trace, RAM and program-table exponents, and takes the honest header's record entries and the recomputed placement and BitZ plan. The new
 instance keeps the statement and the source program, and its header is the honest header, whose
 final PC is `haltPc inst n`.
 `crates/binary-jolt-arith/src/family/capacity.rs::capacity_charge` -/

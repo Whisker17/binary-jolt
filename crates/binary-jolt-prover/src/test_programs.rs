@@ -352,7 +352,7 @@ pub fn program_words_fixture_with_facts<
         && S::BACKEND_ID == Some(1)
         && log_T > 20
     {
-        let row = rows::benchmark(configuration, 2).unwrap();
+        let row = rows::fixture(configuration, 2).unwrap();
         let admission = Admission::admit(DescriptorPolicy::experimental(), &row.encode()).unwrap();
         ProverPreprocessing::<S>::admitted(
             Arc::clone(&bytecode),

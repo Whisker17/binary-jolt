@@ -681,7 +681,8 @@ fn shared_root_verifies_with_distinct_group_and_upper_keys() {
     let receipt = verified.receipt();
     assert_eq!((receipt.start, receipt.end), (0, 2));
     assert_ne!(root.legacy_keys().group, root.legacy_keys().upper);
-    assert_ne!(
+    // The two programs now share a registration. The context still binds each key.
+    assert_eq!(
         registered_key_prefix(root.group_key()).unwrap().0,
         registered_key_prefix(&root.upper_key).unwrap().0
     );
@@ -692,10 +693,7 @@ fn shared_root_verifies_with_distinct_group_and_upper_keys() {
         },
         ..root.inputs(&root.frame)
     };
-    assert!(matches!(
-        verify(&inputs),
-        Err(RootError::Key(NodeKind::Group))
-    ));
+    assert!(matches!(verify(&inputs), Err(RootError::Verify(92))));
 }
 
 #[test]

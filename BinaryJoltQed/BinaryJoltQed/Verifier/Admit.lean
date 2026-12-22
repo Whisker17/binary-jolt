@@ -245,12 +245,12 @@ def firstSourceError {a b : Nat} (la : BitVec 64) (pub : PublicRows a b) : Nat :
 
 /-- `StaticGeometry::MAX_SCHEDULED_LOG_ROWS`
 (`crates/binary-jolt-verifier/src/commitment.rs::MAX_SCHEDULED_LOG_ROWS`): the static table has at
-most $2^{25}$ scheduled rows. -/
-def maxScheduledLogRows : Nat := 25
+most $2^{29}$ scheduled rows. -/
+def maxScheduledLogRows : Nat := 29
 
 /-- The bytecode exponent check of `StaticGeometry::configured`
 (`crates/binary-jolt-verifier/src/commitment.rs::configured`): the exponent is at least 1 and
-$b+1\le25$. The static table's row exponent is $1+\max(b, m-2)$ for the image exponent $m$
+$b+1\le29$. The static table's row exponent is $1+\max(b, m-2)$ for the image exponent $m$
 (`commitment.rs::log_rows`), so $b+1$ is a lower bound on it. -/
 def bytecodeGeometryOk (b : Nat) : Bool := 1 ≤ b && b + 1 ≤ maxScheduledLogRows
 
@@ -290,7 +290,7 @@ def TrustedProgram.ofRows (logKBytecode : Nat) (pcBase entryPc lowestAddress : U
     Except ProgramError TrustedProgram :=
   let pub := rows.toRows pcBase logKBytecode
   let la := lowestAddress.toBitVec
-  if 1 ≤ logKBytecode ∧ logKBytecode ≤ 24 then
+  if 1 ≤ logKBytecode ∧ logKBytecode ≤ 28 then
     if hs : rows.Sized logKBytecode then
       if ha : pcBase.toNat % 4 = 0 then
         if hsrc : sourceRowsCheck la pub = true then
@@ -641,7 +641,7 @@ def admitLayout (logT logKBytecode logKRam lowestAddress : Nat) :
       {w : ChunkWidths // ExponentRange logT w ∧ LayoutFacts logKBytecode logKRam w ∧
         lowestAddress % 8 = 0 ∧ lowestAddress + 8 * 2 ^ logKRam ≤ 2 ^ 64} := do
   if logKRam < 5 then throw .ramExponentTooSmall
-  if logKBytecode = 0 ∨ 24 < logKBytecode then throw (.layout .logSizeOutOfRange)
+  if logKBytecode = 0 ∨ 28 < logKBytecode then throw (.layout .logSizeOutOfRange)
   if 32 < logKRam then throw (.layout .ramExponentTooLarge)
   if ha : lowestAddress % 8 ≠ 0 then throw (.layout .lowestAddressNotAligned)
   else if hf : 2 ^ 64 < lowestAddress + 8 * 2 ^ logKRam then throw .ramRangeOverflow

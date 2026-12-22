@@ -3,7 +3,7 @@
 use crate::family::catalogue::FAMILIES;
 use crate::straddle::WORDS as STRADDLE_WORDS;
 use crate::variant::{AccessKind, KeyKind, KindSelector, Variant};
-use crate::{FamilyKind, SHEET_COLUMNS};
+use crate::{FamilyKind, MAX_LOG_K_BYTECODE, SHEET_COLUMNS};
 use binary_jolt_isa::{BinaryJoltExtension, Profile};
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
@@ -177,7 +177,7 @@ impl Configuration {
         1 + 64 + 256 + 32 + 2 * 32 + self.ap() as usize + self.xgf128() as usize
     }
     pub const fn max_log_bytecode(self) -> usize {
-        24
+        MAX_LOG_K_BYTECODE
     }
     pub const fn min_log_ram(self) -> usize {
         let registers = self.log_register_count();

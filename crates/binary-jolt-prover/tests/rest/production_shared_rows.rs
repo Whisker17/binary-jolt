@@ -128,7 +128,7 @@ fn prove_cpu_fixture(
     )
     .unwrap();
     let bytecode = Bytecode::preprocess(&image.instructions, &layout).unwrap();
-    let row = rows::benchmark(configuration, 1).unwrap();
+    let row = rows::fixture(configuration, 1).unwrap();
     let admission =
         RegistrationAdmission::admit(DescriptorPolicy::experimental(), &row.encode()).unwrap();
     let preprocessing = ProverPreprocessing::<WhirBits>::new_descriptor(

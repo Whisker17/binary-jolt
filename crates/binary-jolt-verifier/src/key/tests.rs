@@ -2,7 +2,9 @@ use super::*;
 #[cfg(feature = "test-utils")]
 use crate::admission::descriptor::rows;
 use crate::admission::descriptor::{envelope::REGISTERED_PREFIX_BYTES as BODY_OFFSET, DomainError};
-use crate::admission::{Admission, DescriptorPolicy};
+use crate::admission::Admission;
+#[cfg(feature = "test-utils")]
+use crate::admission::DescriptorPolicy;
 use crate::format::{FormatError, PREFIX_BYTES};
 use crate::statement::tests::{EmptyWire, FixtureScheme};
 use binary_jolt_arith::{Addon, FamilyKind, FAMILIES};
@@ -233,30 +235,8 @@ fn cross_epoch_key_readers_reject_before_metadata() {
 
 #[test]
 fn pad_keys_admit_only_supported_expansion_configurations() {
-    let gf = Configuration::RV64I.with(Addon::Xgf128);
-    let with_expansion = [
-        gf,
-        gf.with(Addon::M),
-        gf.with(Addon::Zicclsm),
-        gf.with(Addon::M).with(Addon::Zicclsm),
-        gf.with(Addon::M).with(Addon::Zbc),
-        gf.with(Addon::M).with(Addon::Zbc).with(Addon::Zicclsm),
-    ];
-    // A v2 Zicclsm key has no expansion rows of its own (no capture ROM).
-    let m_zbc = Configuration::RV64I.with(Addon::M).with(Addon::Zbc);
-    let keccak = [
-        Configuration::RV64I,
-        Configuration::RV64I.with(Addon::M),
-        m_zbc,
-        Configuration::RV64I.with(Addon::Zicclsm),
-        Configuration::RV64I.with(Addon::M).with(Addon::Zicclsm),
-        m_zbc.with(Addon::Zicclsm),
-    ]
-    .into_iter()
-    .chain(with_expansion)
-    .map(|configuration| configuration.with(Addon::Xkeccak));
-    let admitted = with_expansion.into_iter().chain(keccak).collect::<Vec<_>>();
-    for configuration in Configuration::ALL {
+    for configuration in (0..64).map(|mask| Configuration::from_mask(mask).unwrap()) {
+        let admitted = configuration.xgf128() || configuration.xkeccak() || configuration.xbigint();
         let metadata = ProgramMetadata {
             profile: StaticProfile::new(configuration),
             geometry: StaticGeometry::configured(configuration, 11, 2).unwrap(),
@@ -265,7 +245,7 @@ fn pad_keys_admit_only_supported_expansion_configurations() {
             ..metadata()
         };
         let validation = metadata.validate();
-        if admitted.contains(&configuration) {
+        if admitted {
             validation.unwrap();
         } else {
             assert_eq!(validation, Err(KeyError::PadPredecessor), "{configuration}");
@@ -290,7 +270,7 @@ fn pad_keys_admit_only_supported_expansion_configurations() {
         bytes.extend(1_u64.to_le_bytes());
         let decoded =
             ProgramKey::<FixtureScheme>::from_bytes_descriptor(&(), digest, &bytes, &admission);
-        if admitted.contains(&configuration) {
+        if admitted {
             let key = key.unwrap();
             assert_eq!(key.to_bytes(), bytes);
             let decoded = decoded.unwrap();
@@ -482,7 +462,7 @@ fn decoding_checks_every_metadata_boundary_before_static_payload() {
             Err(KeyError::Profile)
         ));
     }
-    for b in [0, 25, u64::MAX] {
+    for b in [0, 29, u64::MAX] {
         assert!(matches!(
             decode(Configuration::RV64I, &malformed(48, b)),
             Err(KeyError::BytecodeDimension)
@@ -524,7 +504,7 @@ fn decoding_checks_every_metadata_boundary_before_static_payload() {
 fn integer_metadata_boundaries(configuration: Configuration) {
     let metadata = configured_metadata(configuration, 4, 2);
     metadata.validate().unwrap();
-    for bits in [0_u64, 25, u64::MAX] {
+    for bits in [0_u64, 29, u64::MAX] {
         assert_eq!(
             StaticGeometry::configured(
                 configuration,
@@ -590,7 +570,7 @@ fn configured_decoding_checks_every_metadata_boundary_before_static_payload() {
             bytes
         };
         for (offset, words, expected) in [
-            (48, &[0, 25, u64::MAX][..], KeyError::BytecodeDimension),
+            (48, &[0, 29, u64::MAX][..], KeyError::BytecodeDimension),
             (80, &[1, 27, u64::MAX][..], KeyError::ImageDimension),
             (40, &[17][..], KeyError::PcAlignment),
             (88, &[17][..], KeyError::PcAlignment),
@@ -713,22 +693,11 @@ fn configured_keys_check_profile_dimension_and_family_list() {
             "key registration"
         )))
     );
-    // The static schedule's extra row variable caps b at 24.
-    let mut fields = fixture(zbc).selected_row().fields().clone();
-    fields.sizes.bytecode_bits |= 1 << 24;
-    let wide = RegistrationDescriptor::new(fields).unwrap();
-    let admission = Admission::admit(DescriptorPolicy::experimental(), &wide.encode()).unwrap();
-    let wide_key = configured_bytes(&admission, 24, &[(4, 32)]);
-    let decoded = ProgramKey::<FixtureScheme>::from_bytes_descriptor(
-        &(),
-        wide.digest(),
-        &wide_key,
-        &admission,
-    )
-    .unwrap();
+    let wide_key = configured_bytes(&fixture(zbc), 28, &[(4, 32)]);
+    let decoded = decode(zbc, &wide_key).unwrap();
     assert_eq!(decoded.to_bytes(), wide_key);
     assert_eq!(
-        read(zbc, &configured_bytes(&fixture(zbc), 25, &[(4, 32)])),
+        read(zbc, &configured_bytes(&fixture(zbc), 29, &[(4, 32)])),
         failure(KeyError::BytecodeDimension)
     );
     // Every strict prefix that ends inside the list, count byte included.
@@ -831,11 +800,11 @@ mod sha3_fixtures {
     pub(super) fn check_pad_extension(plain: &[u8; 32], padded: &[u8; 32]) {
         assert_eq!(
             *plain,
-            decode("36337101e3109afeef3742656309ed7bd7336f780af992fd0935f9f47410a9bc")
+            decode("225d82c29412ae769d7a1f30303fb1bf9f442431c085830ef239f9125cd912ed")
         );
         assert_eq!(
             *padded,
-            decode("a6283fc9e35f1b038fa3375088387adf27adcd1394cf802b7eee064df29c5d53")
+            decode("c02c0d296e1119884f81bd17230f2bd0d7645fee5d22c3ad80e9e30873fecb6b")
         );
     }
 
@@ -843,7 +812,7 @@ mod sha3_fixtures {
     pub(super) fn check_static_key(digest: &[u8; 32]) {
         assert_eq!(
             *digest,
-            decode("a153238308e12e55d5b9bc013f7432b84499e7930bd2f6ee92f5aa6d0b3563ac")
+            decode("d8e477365c75887067a7d845b5c9671793912469e3664ca6c62fca5ddc3fe9c8")
         );
     }
 }

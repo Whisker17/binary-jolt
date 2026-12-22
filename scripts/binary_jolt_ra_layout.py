@@ -15,9 +15,7 @@ RUST_RULE = "balanced"
 Domain = namedtuple('Domain', 'chunk_bits bytecode_exponents ram_exponents '
                     'max_trace_sheets static_row_exponents binding_layout')
 SPEC_DOMAIN = Domain(5, range(1, 29), range(5, 33), 1, range(2, 30), (28, 32))
-RUST_DOMAIN = SPEC_DOMAIN._replace(
-    bytecode_exponents=range(1, 25), static_row_exponents=range(2, 26),
-)
+RUST_DOMAIN = SPEC_DOMAIN
 
 MAX_CHUNK_BITS = SPEC_DOMAIN.chunk_bits
 MAX_CHUNKS = 12

@@ -227,6 +227,7 @@ type Point<'q> = (u64, Vec<[Residue<'q>; 3]>);
 struct Block<'w, 'q> {
     log_capacity: usize,
     offset: u64,
+    paired_offset: Option<u64>,
     /// `eq(tau_>j, p)` over the block's slot pairs `p` of round `j`, held as
     /// an L1d-resident Gruen split equality table.
     weights: SplitEq<'q>,
@@ -264,7 +265,7 @@ impl<'w, 'q> Zerocheck<'w, 'q> {
         challenges: &'w OuterChallenges<'q>,
     ) -> Self {
         let tau = &challenges.tau;
-        let mut blocks = Vec::with_capacity(witnesses.len());
+        let mut blocks: Vec<Block<'_, '_>> = Vec::with_capacity(witnesses.len());
         let mut points = Vec::new();
         for witness in witnesses {
             let block = witness.block();
@@ -282,6 +283,7 @@ impl<'w, 'q> Zerocheck<'w, 'q> {
                         blocks.push(Block {
                             log_capacity: log as usize,
                             offset,
+                            paired_offset: None,
                             weights: SplitEq::empty(),
                             values: BlockValues::Linear {
                                 witness,
@@ -293,10 +295,26 @@ impl<'w, 'q> Zerocheck<'w, 'q> {
                 }
             } else {
                 let low = tau.get(1..block.log_capacity).unwrap_or_default();
+                let scale = block_weight(&fq, tau, &block);
+                // Equal columns fold identically until the block boundary. Sum
+                // their high-coordinate weights, then restore both slot indices.
+                if let Some((prior, other)) = blocks.iter_mut().find_map(|prior| {
+                    let BlockValues::Integers(other) = prior.values else {
+                        return None;
+                    };
+                    (prior.paired_offset.is_none() && witness.same_product_columns(other))
+                        .then_some((prior, other))
+                }) {
+                    let combined = fq.add(scale, block_weight(&fq, tau, &other.block()));
+                    prior.weights = SplitEq::new(&fq, combined, low);
+                    prior.paired_offset = Some(block.offset);
+                    continue;
+                }
                 blocks.push(Block {
                     log_capacity: block.log_capacity,
                     offset: block.offset,
-                    weights: SplitEq::new(&fq, block_weight(&fq, tau, &block), low),
+                    paired_offset: None,
+                    weights: SplitEq::new(&fq, scale, low),
                     values: BlockValues::Integers(witness),
                 });
             }
@@ -559,6 +577,9 @@ impl<'w, 'q> Zerocheck<'w, 'q> {
                 }
                 BlockValues::Integers(_) => return Err(ProverError::Shape),
             };
+            if let Some(offset) = block.paired_offset {
+                self.points.push((offset >> bound, values.clone()));
+            }
             self.points.push((block.offset >> bound, values));
             joined = true;
         }

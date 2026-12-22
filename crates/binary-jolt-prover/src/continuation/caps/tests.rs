@@ -133,7 +133,7 @@ impl Fixture {
         )
         .unwrap();
         let machine = MachineConfig::default();
-        let row = rows::benchmark_for_configuration(
+        let row = rows::fixture_for_scope(
             configuration,
             machine.program,
             ContinuationScope::TestChunks,

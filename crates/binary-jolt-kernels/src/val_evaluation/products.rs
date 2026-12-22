@@ -1,9 +1,10 @@
 //! Fused cycle binds and node sums for the registered value group.
 
-use super::columns::{bind_value, bound_pair, DenseBind, Selectors};
+use super::columns::{DenseBind, Selectors};
 use super::{Sparse, Sums, ONE, ZERO};
 use crate::round::eq::{eq_table, split_lt};
 use crate::round::{linear_at_nodes, quadratic, quadratic_at_nodes, RoundError};
+use crate::simd::{self, Sums as LaneSums};
 use jolt_field::{Accumulator, F128Accumulator, F128};
 use jolt_kernel_algorithms::lazy_ra::RoundReader;
 use jolt_kernel_algorithms::TableError;
@@ -72,9 +73,7 @@ impl FactoredLt {
     }
 
     fn bind_slice(values: &mut Vec<F128>, challenge: F128) {
-        for row in 0..values.len() / 2 {
-            values[row] = bind_value((values[2 * row], values[2 * row + 1]), challenge);
-        }
+        simd::fold(values, challenge);
         values.truncate(values.len() / 2);
     }
 
@@ -163,10 +162,42 @@ pub(super) struct ProtectionRound<'a> {
 /// Per-`hi`-block inner accumulators, scaled once per `hi` block by `(base, scale)`.
 #[derive(Default)]
 struct BlockSums {
-    reg_flat: [F128Accumulator; 3],
-    reg_lt: [F128Accumulator; 4],
-    ram_flat: [F128Accumulator; 3],
-    ram_lt: [F128Accumulator; 4],
+    reg: NodeSums,
+    ram: NodeSums,
+}
+
+#[derive(Default)]
+struct NodeSums {
+    flat: [F128; 4],
+    lt: LaneSums,
+}
+
+impl NodeSums {
+    // The last lane supplies only the leading term of the weighted product.
+    #[inline(always)]
+    fn add(&mut self, a: [F128; 4], b: [F128; 4], weights: [F128; 4]) {
+        let products = simd::mul(a, b);
+        self.flat = simd::xor(self.flat, products);
+        self.lt.fmadd::<4>(weights, products);
+    }
+
+    fn fold_into(
+        self,
+        value: &mut [F128Accumulator; 4],
+        last: &mut [F128Accumulator; 3],
+        base: F128,
+        scale: F128,
+    ) {
+        for i in 0..3 {
+            last[i].add(self.flat[i]);
+            if base != ZERO {
+                value[i].fmadd(base, self.flat[i]);
+            }
+        }
+        for (dst, term) in value.iter_mut().zip(self.lt.reduce()) {
+            dst.fmadd(scale, term);
+        }
+    }
 }
 
 impl BlockSums {
@@ -177,28 +208,12 @@ impl BlockSums {
         scale: F128,
     ) {
         if REGISTERS {
-            let flat = self.reg_flat.map(Accumulator::reduce);
-            let lt = self.reg_lt.map(Accumulator::reduce);
-            for i in 0..3 {
-                sums.reg_final[i].fmadd(ONE, flat[i]);
-                if base != ZERO {
-                    sums.reg_value[i].fmadd(base, flat[i]);
-                }
-                sums.reg_value[i].fmadd(scale, lt[i]);
-            }
-            sums.reg_value[3].fmadd(scale, lt[3]);
+            self.reg
+                .fold_into(&mut sums.reg_value, &mut sums.reg_final, base, scale);
         }
         if RAM {
-            let flat = self.ram_flat.map(Accumulator::reduce);
-            let lt = self.ram_lt.map(Accumulator::reduce);
-            for i in 0..3 {
-                sums.ram_final[i].fmadd(ONE, flat[i]);
-                if base != ZERO {
-                    sums.ram_value[i].fmadd(base, flat[i]);
-                }
-                sums.ram_value[i].fmadd(scale, lt[i]);
-            }
-            sums.ram_value[3].fmadd(scale, lt[3]);
+            self.ram
+                .fold_into(&mut sums.ram_value, &mut sums.ram_final, base, scale);
         }
     }
 }
@@ -239,83 +254,79 @@ impl Products<'_> {
                         let start = chunk * 2 * chunk_len;
                         &ra[start..start + inc.len()]
                     });
-                    let mut sums = RawSums::default();
-                    let first_pair = chunk * chunk_len;
-                    let pairs = inc.len() / 2;
-                    match self.lt {
-                        FactoredLt::Split {
-                            low,
-                            high,
-                            equality,
-                        } => {
-                            let low_pairs = low.len() / 2;
-                            let mut offset = 0;
-                            while offset < pairs {
-                                let pair = first_pair + offset;
-                                let hi = pair / low_pairs;
-                                let lo_start = pair % low_pairs;
-                                let take = (low_pairs - lo_start).min(pairs - offset);
-                                let mut inner = BlockSums::default();
-                                for step in 0..take {
-                                    let idx = offset + step;
-                                    let u = [inc[2 * idx], inc[2 * idx + 1]];
-                                    if u[0] == ZERO && u[1] == ZERO {
-                                        continue;
-                                    }
-                                    let lo = lo_start + step;
-                                    let l = (low[2 * lo], low[2 * lo + 1]);
-                                    self.accumulate_pair::<REGISTERS>(
-                                        &mut inner,
-                                        &mut sums,
-                                        pair + step,
-                                        l,
-                                        u,
-                                        || ra.map(|ra| [ra[2 * idx], ra[2 * idx + 1]]),
-                                    );
-                                }
-                                if ra.is_some() {
-                                    inner.fold_into::<REGISTERS, true>(
-                                        &mut sums,
-                                        high[hi],
-                                        equality[hi],
-                                    );
-                                } else {
-                                    inner.fold_into::<REGISTERS, false>(
-                                        &mut sums,
-                                        high[hi],
-                                        equality[hi],
-                                    );
-                                }
-                                offset += take;
-                            }
-                        }
-                        FactoredLt::Dense(values) => {
-                            let mut inner = BlockSums::default();
-                            for (offset, u) in inc.as_chunks::<2>().0.iter().enumerate() {
-                                if u[0] == ZERO && u[1] == ZERO {
-                                    continue;
-                                }
-                                let pair = first_pair + offset;
-                                let l = (values[2 * pair], values[2 * pair + 1]);
-                                self.accumulate_pair::<REGISTERS>(
-                                    &mut inner,
-                                    &mut sums,
-                                    pair,
-                                    l,
-                                    *u,
-                                    || ra.map(|ra| [ra[2 * offset], ra[2 * offset + 1]]),
-                                );
-                            }
-                            if ra.is_some() {
-                                inner.fold_into::<REGISTERS, true>(&mut sums, ZERO, ONE);
-                            } else {
-                                inner.fold_into::<REGISTERS, false>(&mut sums, ZERO, ONE);
-                            }
-                        }
-                    }
-                    Ok(sums)
+                    Ok(self.accumulate_chunk::<REGISTERS>(inc, ra, chunk * chunk_len))
                 }),
         )
+    }
+
+    fn accumulate_chunk<const REGISTERS: bool>(
+        &self,
+        inc: &[F128],
+        ra: Option<&[F128]>,
+        first_pair: usize,
+    ) -> RawSums<F128Accumulator> {
+        let mut sums = RawSums::default();
+
+        let pairs = inc.len() / 2;
+        match self.lt {
+            FactoredLt::Split {
+                low,
+                high,
+                equality,
+            } => {
+                let low_pairs = low.len() / 2;
+                let mut offset = 0;
+                while offset < pairs {
+                    let pair = first_pair + offset;
+                    let hi = pair / low_pairs;
+                    let lo_start = pair % low_pairs;
+                    let take = (low_pairs - lo_start).min(pairs - offset);
+                    let mut inner = BlockSums::default();
+                    for step in 0..take {
+                        let idx = offset + step;
+                        let u = [inc[2 * idx], inc[2 * idx + 1]];
+                        if u[0] == ZERO && u[1] == ZERO {
+                            continue;
+                        }
+                        let lo = lo_start + step;
+                        let l = (low[2 * lo], low[2 * lo + 1]);
+                        self.accumulate_pair::<REGISTERS>(
+                            &mut inner,
+                            &mut sums,
+                            pair + step,
+                            l,
+                            u,
+                            || ra.map(|ra| [ra[2 * idx], ra[2 * idx + 1]]),
+                        );
+                    }
+                    if ra.is_some() {
+                        inner.fold_into::<REGISTERS, true>(&mut sums, high[hi], equality[hi]);
+                    } else {
+                        inner.fold_into::<REGISTERS, false>(&mut sums, high[hi], equality[hi]);
+                    }
+                    offset += take;
+                }
+            }
+            FactoredLt::Dense(values) => {
+                let mut inner = BlockSums::default();
+                for (offset, u) in inc.as_chunks::<2>().0.iter().enumerate() {
+                    if u[0] == ZERO && u[1] == ZERO {
+                        continue;
+                    }
+                    let pair = first_pair + offset;
+                    let l = (values[2 * pair], values[2 * pair + 1]);
+                    self.accumulate_pair::<REGISTERS>(&mut inner, &mut sums, pair, l, *u, || {
+                        ra.map(|ra| [ra[2 * offset], ra[2 * offset + 1]])
+                    });
+                }
+                if ra.is_some() {
+                    inner.fold_into::<REGISTERS, true>(&mut sums, ZERO, ONE);
+                } else {
+                    inner.fold_into::<REGISTERS, false>(&mut sums, ZERO, ONE);
+                }
+            }
+        }
+        sums
     }
 
     pub(super) fn bind_accumulate(
@@ -378,100 +389,22 @@ impl Products<'_> {
         challenge: F128,
         first_pair: usize,
     ) -> Result<RawSums<F128Accumulator>, TableError> {
-        let DenseBind {
-            inc,
-            next_inc,
-            mut ra,
-        } = binding;
-        // A zero increment chunk contributes no native products, but the next
-        // round still needs its address column for pairs across chunk boundaries.
+        let DenseBind { inc, next_inc, ra } = binding;
+        // Later rounds need the bound addresses even for zero increment chunks.
+        let next_ra = ra.map(|(input, output)| {
+            if input.iter().all(|&v| v == input[0]) {
+                output.fill(input[0]);
+            } else {
+                simd::fold_to(output, input, challenge);
+            }
+            &*output
+        });
         if inc.iter().all(|&v| v == ZERO) {
             next_inc.fill(ZERO);
-            if let Some((input, output)) = ra {
-                if input.iter().all(|&v| v == input[0]) {
-                    output.fill(input[0]);
-                } else {
-                    for (out, &[lo, hi]) in output.iter_mut().zip(input.as_chunks::<2>().0) {
-                        *out = bind_value((lo, hi), challenge);
-                    }
-                }
-            }
             return Ok(RawSums::default());
         }
-        let has_ra = ra.is_some();
-        let pairs = next_inc.len() / 2;
-        let mut sums = RawSums::default();
-        match self.lt {
-            FactoredLt::Split {
-                low,
-                high,
-                equality,
-            } => {
-                let low_pairs = low.len() / 2;
-                let mut offset = 0;
-                while offset < pairs {
-                    let pair = first_pair + offset;
-                    let hi = pair / low_pairs;
-                    let lo_start = pair % low_pairs;
-                    let take = (low_pairs - lo_start).min(pairs - offset);
-                    let mut inner = BlockSums::default();
-                    for step in 0..take {
-                        let idx = offset + step;
-                        let u = bound_pair(&inc[4 * idx..4 * idx + 4], challenge);
-                        next_inc[2 * idx..2 * idx + 2].copy_from_slice(&u);
-                        // Always bind `ram_ra` even when `u == [0, 0]`, since later rounds need it.
-                        let ram = ra.as_mut().map(|(input, output)| {
-                            let ram = bound_pair(&input[4 * idx..4 * idx + 4], challenge);
-                            output[2 * idx..2 * idx + 2].copy_from_slice(&ram);
-                            ram
-                        });
-                        if u[0] == ZERO && u[1] == ZERO {
-                            continue;
-                        }
-                        let lo = lo_start + step;
-                        let l = (low[2 * lo], low[2 * lo + 1]);
-                        self.accumulate_pair::<REGISTERS>(
-                            &mut inner,
-                            &mut sums,
-                            pair + step,
-                            l,
-                            u,
-                            || ram,
-                        );
-                    }
-                    if has_ra {
-                        inner.fold_into::<REGISTERS, true>(&mut sums, high[hi], equality[hi]);
-                    } else {
-                        inner.fold_into::<REGISTERS, false>(&mut sums, high[hi], equality[hi]);
-                    }
-                    offset += take;
-                }
-            }
-            FactoredLt::Dense(values) => {
-                let mut inner = BlockSums::default();
-                for offset in 0..pairs {
-                    let u = bound_pair(&inc[4 * offset..4 * offset + 4], challenge);
-                    next_inc[2 * offset..2 * offset + 2].copy_from_slice(&u);
-                    let ram = ra.as_mut().map(|(input, output)| {
-                        let ram = bound_pair(&input[4 * offset..4 * offset + 4], challenge);
-                        output[2 * offset..2 * offset + 2].copy_from_slice(&ram);
-                        ram
-                    });
-                    if u[0] == ZERO && u[1] == ZERO {
-                        continue;
-                    }
-                    let pair = first_pair + offset;
-                    let l = (values[2 * pair], values[2 * pair + 1]);
-                    self.accumulate_pair::<REGISTERS>(&mut inner, &mut sums, pair, l, u, || ram);
-                }
-                if has_ra {
-                    inner.fold_into::<REGISTERS, true>(&mut sums, ZERO, ONE);
-                } else {
-                    inner.fold_into::<REGISTERS, false>(&mut sums, ZERO, ONE);
-                }
-            }
-        }
-        Ok(sums)
+        simd::fold_to(next_inc, inc, challenge);
+        Ok(self.accumulate_chunk::<REGISTERS>(next_inc, next_ra, first_pair))
     }
 
     #[inline(always)]
@@ -490,7 +423,7 @@ impl Products<'_> {
         let (s_lo, s_hi) = columns[usize::from(REGISTERS)];
         let u_lin = [u[0], u[0] + u[1]];
         let nu = linear_at_nodes(u_lin);
-        let u_nodes = [u_lin[0], nu[0], nu[1]];
+        let u_nodes = [u_lin[0], nu[0], nu[1], ZERO];
         let l_lin = [l_lo, l_lo + l_hi];
         let nl = linear_at_nodes(l_lin);
         let l_nodes = [l_lin[0], nl[0], nl[1], l_lin[1]];
@@ -503,14 +436,9 @@ impl Products<'_> {
                 }
                 let rd_lin = [rd_lo, rd_lo + rd_hi];
                 let nrd = linear_at_nodes(rd_lin);
-                let rd_nodes = [rd_lin[0], nrd[0], nrd[1]];
-                for k in 0..3 {
-                    if rd_nodes[k] != ZERO && u_nodes[k] != ZERO {
-                        let p = rd_nodes[k] * u_nodes[k];
-                        inner.reg_flat[k].add(p);
-                        inner.reg_lt[k].fmadd(l_nodes[k], p);
-                    }
-                }
+                inner
+                    .reg
+                    .add([rd_lin[0], nrd[0], nrd[1], ZERO], u_nodes, l_nodes);
             }
             return;
         }
@@ -532,7 +460,6 @@ impl Products<'_> {
         };
         let n3 = quadratic_at_nodes(q3);
         let su = [q3[0], n3[0], n3[1], q3[2]];
-        let l_su_inf = l_nodes[3] * su[3];
 
         if REGISTERS {
             let (rd_lo, rd_hi) = columns[0];
@@ -540,17 +467,7 @@ impl Products<'_> {
                 let rd_lin = [rd_lo, rd_lo + rd_hi];
                 let nrd = linear_at_nodes(rd_lin);
                 let rd_nodes = [rd_lin[0], nrd[0], nrd[1], rd_lin[1]];
-                for k in 0..3 {
-                    let v = u_nodes[k] + su[k];
-                    if rd_nodes[k] != ZERO && v != ZERO {
-                        let p = rd_nodes[k] * v;
-                        inner.reg_flat[k].add(p);
-                        inner.reg_lt[k].fmadd(l_nodes[k], p);
-                    }
-                }
-                if rd_nodes[3] != ZERO && l_su_inf != ZERO {
-                    inner.reg_lt[3].fmadd(rd_nodes[3], l_su_inf);
-                }
+                inner.reg.add(rd_nodes, simd::xor(u_nodes, su), l_nodes);
             }
         }
 
@@ -570,16 +487,7 @@ impl Products<'_> {
                 let ra_lin = [ra[0], ra[0] + ra[1]];
                 let nra = linear_at_nodes(ra_lin);
                 let ra_nodes = [ra_lin[0], nra[0], nra[1], ra_lin[1]];
-                for k in 0..3 {
-                    if ra_nodes[k] != ZERO && su[k] != ZERO {
-                        let p = ra_nodes[k] * su[k];
-                        inner.ram_flat[k].add(p);
-                        inner.ram_lt[k].fmadd(l_nodes[k], p);
-                    }
-                }
-                if ra_nodes[3] != ZERO && l_su_inf != ZERO {
-                    inner.ram_lt[3].fmadd(ra_nodes[3], l_su_inf);
-                }
+                inner.ram.add(ra_nodes, su, l_nodes);
             }
         }
     }

@@ -153,6 +153,23 @@ pub trait NodeProver {
     }
 }
 
+// macOS libmalloc can cache several GiB after a trace is dropped. As in
+// jolt-kernel-algorithms, displace its 64 large slots with untouched 9 MiB
+// reservations. Keep them live together so they cannot reuse the same slot.
+#[cfg(target_os = "macos")]
+pub(crate) fn release_trace_pages(log_rows: u8) {
+    if log_rows < 22 {
+        return;
+    }
+    let mut slots = [const { Vec::<u8>::new() }; 128];
+    for slot in &mut slots {
+        if slot.try_reserve_exact(9 << 20).is_err() {
+            break;
+        }
+    }
+    drop(std::hint::black_box(slots));
+}
+
 pub struct CpuNodeProver;
 
 pub struct PreparedNode {
@@ -216,6 +233,11 @@ impl NodeProver for CpuNodeProver {
         node: &HostNode,
         request: PreparedNode,
     ) -> NodeResult<SerializedNodeProof> {
+        // A full-domain proof can otherwise overlap the allocator's cached trace and facts.
+        #[cfg(target_os = "macos")]
+        if request.expanded_rows > TRACE_CAP / 2 {
+            release_trace_pages(request.expanded_rows.ilog2() as u8);
+        }
         node.dispatch(request)
     }
 
@@ -370,6 +392,7 @@ impl HostNode {
             .encode_checked(public, self.memory.max_input_size)?;
         let _ = AdviceRegion::new(&self.layout, advice.len() as u64)?;
         let max_rows = max_rows.min(node_rows::host_row_cap());
+        let _trace = tracing::info_span!("recursion.node.trace").entered();
         let started = Instant::now();
         #[cfg(all(unix, any(target_arch = "aarch64", target_arch = "x86_64")))]
         {
@@ -744,6 +767,7 @@ impl HostNode {
             return Err("the advised node prover requires a narrow trace witness".into());
         }
         let started = Instant::now();
+        let adapt = tracing::info_span!("recursion.node.adapt").entered();
         let mut execution = adapt_with_keccak_records(
             self.preprocessing.bytecode(),
             &self.image,
@@ -758,8 +782,10 @@ impl HostNode {
         {
             return Err("adapted node trace disagrees with execution dimensions".into());
         }
+        drop(adapt);
         let metadata = inspect(&execution)?;
-        let trace = self.witness_from_replay(&checked, &advice, execution)?;
+        let trace = tracing::info_span!("recursion.node.witness")
+            .in_scope(|| self.witness_from_replay(&checked, &advice, execution))?;
         phase("witness", started.elapsed().as_secs_f64());
 
         Ok((
@@ -819,9 +845,11 @@ impl HostNode {
         execution: Execution,
     ) -> NodeResult<BinaryJoltWitness> {
         let region = AdviceRegion::new(&self.layout, advice.len() as u64)?;
-        let mut initial_ram = self.preprocessing.initial_ram(checked);
+        // Prover admission expects nonzero advice words, public inputs, then the image.
+        let inputs = checked.input_words();
+        let mut initial_ram =
+            Vec::with_capacity(advice.len().div_ceil(8) + inputs.len() + self.image.len());
         let start_word = region.start_word();
-        initial_ram.reserve(advice.len().div_ceil(8));
         let (chunks, remainder) = advice.as_chunks::<8>();
         let mut tail = [0; 8];
         tail[..remainder.len()].copy_from_slice(remainder);
@@ -834,9 +862,8 @@ impl HostNode {
                 initial_ram.push((start_word + offset as u64, word));
             }
         }
-        if !initial_ram.is_sorted_by_key(|&(index, _)| index) {
-            initial_ram.sort_unstable_by_key(|&(index, _)| index);
-        }
+        initial_ram.extend_from_slice(inputs);
+        initial_ram.extend_from_slice(&self.image);
         // Pair high words let replay summarize independent chunks in parallel.
         Ok(BinaryJoltWitness::from_captured_facts(
             checked.layout().clone(),
@@ -868,6 +895,8 @@ impl HostNode {
         drop(witness);
         drop(advice);
         handoff::retire_cpu()?;
+        #[cfg(target_os = "macos")]
+        release_trace_pages(expanded_rows.max(1).ilog2() as u8);
         let wire = result?;
         Ok(SerializedNodeProof {
             statement,

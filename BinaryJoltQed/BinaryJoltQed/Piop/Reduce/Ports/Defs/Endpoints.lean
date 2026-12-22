@@ -129,7 +129,6 @@ def endpointPlan (geometry : PortGeometry) (family : StraddleFamily) :
 
 /-- A read on a single record at a Boolean lane. For a load result or a store increment the
 bit maps select the committed old and source bits, including repeated sign bits.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/straddle/words.rs::PortFamily::straddle_word_reads` at `9780f8d31a`,
 `crates/binary-jolt-verifier/src/stages/reduce/ports/reads.rs::PortReads::read` -/
 def PortRead.atLane (input : PortInput geometry) (parameters : FamilyParameters geometry family)
     (row : RecordRow family (geometry.shape family)) (lane : Fin 2)

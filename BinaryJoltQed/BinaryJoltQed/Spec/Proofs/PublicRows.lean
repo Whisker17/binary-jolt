@@ -59,7 +59,7 @@ theorem admitHeader_checks {registration : Registration} {logT : ℕ}
       throw, throwThe, MonadExceptOf.throw] at accepted <;>
     repeat' first | contradiction | split at accepted
   cases accepted
-  exact ⟨rfl, rfl, by assumption, by assumption, by assumption, rfl⟩
+  refine ⟨rfl, rfl, ?_, ?_, ?_, rfl⟩ <;> with_reducible assumption
 
 variable {shape : Shape}
 

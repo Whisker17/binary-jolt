@@ -1,14 +1,14 @@
 use super::{
-    node_input, over_budget, AdviceChild, Error, Instant, NodeInput, NodeProof, NodeProver,
-    NodeRowsError, Nodes, Output, PackError, PipelineResult, PlanError, ProofEvent, Range,
-    RegistrationDescriptor, Retry,
+    node_input, over_budget, AdviceChild, ChunkRequest, Error, Instant, NodeInput, NodeProof,
+    NodeProver, NodeRowsError, NodeScopes, Nodes, Output, PackError, PipelineResult, PlanError,
+    ProofEvent, Range, RegistrationDescriptor, Retry,
 };
 use crate::aggregator::{encode_checked, NodeRoute, MAX_GROUP_SIZE};
 use crate::node::{LeafPreparation, NodeResult};
 use binary_jolt_arith::family::capacity::RecordEntries;
 use binary_jolt_verifier::join::union::{ChildKind, NodeChildren};
 use sha2::{Digest, Sha256};
-use std::thread::{self, Builder as ThreadBuilder};
+use std::thread::{self, Builder as ThreadBuilder, ScopedJoinHandle};
 use tracing::Span;
 
 pub(super) fn native_key(
@@ -88,11 +88,31 @@ impl NodeAttempt {
 
 pub(super) struct PrefetchedLeaf<R> {
     attempt: NodeAttempt,
-    prepared: R,
+    state: LeafState<R>,
+}
+
+enum LeafState<R> {
+    Packed(NodeInput),
+    Prepared(R),
+}
+
+fn join_prefetch<R>(
+    handle: ScopedJoinHandle<'_, Option<PrefetchedLeaf<R>>>,
+) -> Option<PrefetchedLeaf<R>> {
+    match handle.join() {
+        Ok(leaf) => leaf,
+        Err(payload) => std::panic::resume_unwind(payload),
+    }
 }
 
 impl<P: NodeProver, F: FnMut(ProofEvent<'_>) -> PipelineResult<()>> Nodes<'_, '_, P, F> {
-    fn pack_input(&self, attempt: &mut NodeAttempt, nodes: &[Output]) -> PipelineResult<NodeInput> {
+    fn pack_input(
+        chunks: &[ChunkRequest],
+        scopes: &NodeScopes<'_>,
+        context: &[u8],
+        attempt: &mut NodeAttempt,
+        nodes: &[Output],
+    ) -> PipelineResult<NodeInput> {
         let interval = attempt.interval.clone();
         let (kind, len) = if nodes.is_empty() {
             (ChildKind::Base, interval.len())
@@ -102,11 +122,7 @@ impl<P: NodeProver, F: FnMut(ProofEvent<'_>) -> PipelineResult<()>> Nodes<'_, '_
         attempt.group = Some(NodeChildren::new(kind, len)?);
         let mut children = [const { AdviceChild::Base(&[] as &[u8]) }; MAX_GROUP_SIZE];
         if nodes.is_empty() {
-            let requests = self
-                .driver
-                .chunks
-                .get(interval.clone())
-                .ok_or(PlanError::Order)?;
+            let requests = chunks.get(interval.clone()).ok_or(PlanError::Order)?;
             for (i, chunk) in requests.iter().enumerate() {
                 children[i] = AdviceChild::Base(chunk.request.as_slice());
                 let start = interval.start + i;
@@ -123,7 +139,7 @@ impl<P: NodeProver, F: FnMut(ProofEvent<'_>) -> PipelineResult<()>> Nodes<'_, '_
         let advice = encode_checked(
             &children[..len],
             nodes.is_empty(),
-            NodeRoute::Admitted(&self.driver.scopes),
+            NodeRoute::Admitted(scopes),
             |header, row| {
                 if let Some((native, plan)) = slots.next() {
                     let key = native_key(
@@ -138,7 +154,7 @@ impl<P: NodeProver, F: FnMut(ProofEvent<'_>) -> PipelineResult<()>> Nodes<'_, '_
             },
         )?;
         attempt.advice_bytes = Some(advice.len());
-        node_input(self.context, interval, advice)
+        node_input(context, interval, advice)
     }
 
     fn prepare(
@@ -184,44 +200,79 @@ impl<P: NodeProver, F: FnMut(ProofEvent<'_>) -> PipelineResult<()>> Retry for No
                 .prefetched
                 .take()
                 .filter(|leaf| !retry && nodes.is_empty() && leaf.attempt.interval == interval);
-            let request = if let Some(leaf) = cached {
+            let chunks = &self.driver.chunks;
+            let scopes = &self.driver.scopes;
+            let context = self.context;
+            let state = if let Some(leaf) = cached {
                 attempt = leaf.attempt;
-                leaf.prepared
+                leaf.state
             } else {
-                let input = self.pack_input(&mut attempt, nodes)?;
-                phase = "prepare";
-                Self::prepare(self.image, input, &node, P::prepare)
-                    .map_err(|error| -> Box<dyn Error> { error })?
+                LeafState::Packed(Self::pack_input(
+                    chunks,
+                    scopes,
+                    context,
+                    &mut attempt,
+                    nodes,
+                )?)
+            };
+            let request = match state {
+                LeafState::Prepared(request) => request,
+                LeafState::Packed(input) => {
+                    phase = "prepare";
+                    Self::prepare(self.image, input, &node, P::prepare)
+                        .map_err(|error| -> Box<dyn Error> { error })?
+                }
             };
             attempt.expanded_rows = P::expanded_rows(&request);
             let image = self.image;
             phase = "prove";
             let proof = thread::scope(|scope| {
-                // Only adjacent singleton leaves overlap. A failed speculative pack or
-                // thread spawn falls back to the ordinary attempt in schedule order.
+                // Pack the trailing singleton while proving its sibling. Only two
+                // singleton witnesses may overlap, subject to the backend's row limit.
                 let worker = self.next_leaf.take().and_then(|next| {
-                    if retry || !nodes.is_empty() || interval.len() != 1 || next.len() != 1 {
+                    if retry
+                        || !nodes.is_empty()
+                        || next.len() != 1
+                        || rayon::current_thread_index().is_some()
+                    {
                         return None;
                     }
-                    let prepare = P::prepare_ahead(&request)?;
-                    let mut next_attempt = NodeAttempt {
-                        interval: next,
-                        ..NodeAttempt::default()
+                    let prepare = if interval.len() == 1 {
+                        Some(P::prepare_ahead(&request)?)
+                    } else {
+                        None
                     };
-                    let input = self.pack_input(&mut next_attempt, &[]).ok()?;
-                    let handle = ThreadBuilder::new()
-                        .spawn_scoped(scope, move || Self::prepare(image, input, &tree, prepare))
-                        .ok()?;
-                    Some((next_attempt, handle))
+                    ThreadBuilder::new()
+                        .spawn_scoped(scope, move || {
+                            let mut attempt = NodeAttempt {
+                                interval: next,
+                                ..NodeAttempt::default()
+                            };
+                            let input = tracing::info_span!(
+                                parent: &tree,
+                                "recursion.node.pack",
+                                start = attempt.interval.start,
+                                end = attempt.interval.end,
+                            )
+                            .in_scope(|| {
+                                Self::pack_input(chunks, scopes, context, &mut attempt, &[])
+                            })
+                            .ok()?;
+                            let state = match prepare {
+                                Some(prepare) => LeafState::Prepared(
+                                    Self::prepare(image, input, &tree, prepare).ok()?,
+                                ),
+                                None => LeafState::Packed(input),
+                            };
+                            Some(PrefetchedLeaf { attempt, state })
+                        })
+                        .ok()
                 });
                 attempt.route = Some(self.driver.prover.route());
                 let start = Instant::now();
                 let proof = self.driver.prover.dispatch(image, request);
                 attempt.prove_seconds = Some(start.elapsed().as_secs_f64());
-                self.prefetched = worker.and_then(|(attempt, handle)| {
-                    let prepared = handle.join().ok()?.ok()?;
-                    Some(PrefetchedLeaf { attempt, prepared })
-                });
+                self.prefetched = worker.and_then(join_prefetch);
                 proof
             })
             .map_err(|error| -> Box<dyn Error> { error })?;
@@ -239,6 +290,7 @@ impl<P: NodeProver, F: FnMut(ProofEvent<'_>) -> PipelineResult<()>> Retry for No
         })();
         attempt.elapsed_seconds = started.elapsed().as_secs_f64();
         if let Err(error) = &result {
+            self.prefetched = None;
             attempt.record_failure(phase, error.as_ref());
         }
         // Errors from an observer are never a reason to regroup the tree.
@@ -253,4 +305,15 @@ impl<P: NodeProver, F: FnMut(ProofEvent<'_>) -> PipelineResult<()>> Retry for No
         .map_err(observer_error)?;
         Ok(node)
     }
+}
+
+// keep: (b) a worker panic must reach the caller with its original payload.
+#[test]
+#[should_panic(expected = "speculative packing failed")]
+#[expect(clippy::panic, reason = "simulate a panic in the packing worker")]
+fn prefetch_propagates_worker_panic() {
+    thread::scope(|scope| {
+        let worker = scope.spawn(|| panic!("speculative packing failed"));
+        let _ = join_prefetch::<()>(worker);
+    });
 }

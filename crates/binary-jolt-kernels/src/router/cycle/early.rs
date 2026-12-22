@@ -622,12 +622,10 @@ impl EarlyScratch {
             let f2 = [p1_pair.0, p1_pair.0 + p1_pair.1];
             let nodes = quadratic_at_nodes(trio);
             let p1 = linear_at_nodes(f2);
-            cubic = [
-                trio[0] * f2[0],
-                trio[2] * f2[1],
-                nodes[0] * p1[0],
-                nodes[1] * p1[1],
-            ];
+            cubic = crate::simd::mul(
+                [trio[0], trio[2], nodes[0], nodes[1]],
+                [f2[0], f2[1], p1[0], p1[1]],
+            );
         }
         if mem_on {
             let [s0, s1] = source_at(sources[3]);

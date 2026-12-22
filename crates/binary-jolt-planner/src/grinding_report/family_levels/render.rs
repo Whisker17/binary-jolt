@@ -17,7 +17,7 @@ use super::{
 use crate::catalogue::{write_changed, Mode};
 use binary_jolt_arith::Configuration;
 use binary_jolt_verifier::{
-    admission::descriptor::{rows, ContinuationScope, RegistrationDescriptor},
+    admission::descriptor::{rows, RegistrationDescriptor},
     continuation::Role,
     hash_suite::HashSuite,
     test_utils::snapshot_inventory::chunk_seal_inventory,
@@ -98,11 +98,6 @@ pub(super) fn project(replay_dir: Option<&Path>) -> Result<Value, Box<dyn Error>
                 continue;
             }
             let fields = row.fields();
-            if fields.configuration == Configuration::RV64I
-                && fields.continuation_scope != ContinuationScope::SingleOnly
-            {
-                continue;
-            }
             let key = cell_key(&row);
             let ids = whir.for_descriptor(&row)?;
             let schedules = schedules.entry(serde_json::to_string(&key)?).or_default();

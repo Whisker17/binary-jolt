@@ -29,7 +29,7 @@ check placement-dependent widths or verify extension proofs.
 
 The `#eval` requires all 16 recorded executions to yield decoded proofs. They include the
 panicking counting loop, whose RAM chunk partition gives the final Sum-check degree four
-(`Tests/Verifier/Stages/ReduceCycles.lean` checks that degree). The benchmark test checks
+(`Tests/Verifier/Stages/ReduceCycles.lean` checks that degree). The large-trace test checks
 that an exponent above the transparent limit can still index a decoded proof.
 -/
 
@@ -130,10 +130,10 @@ private def checkRun (record run : Json) : Except String Unit := do
 #eval fixtureCheck (Runs.checkStages "decoded proofs" fun _ => checkRun)
 
 -- keep: (b) a registered trace can exceed the transparent opening limit.
--- CHECK: crates/binary-jolt-verifier/src/admission/descriptor/rows.rs::benchmark_sizes
--- permits trace exponents through 26 and committed row exponents through 32.
+-- CHECK: crates/binary-jolt-verifier/src/admission/descriptor/rows.rs::general_sizes
+-- permits trace exponents through 28 and committed row exponents through 32.
 /-- A single sheet with $2^{21}$ cycles, two bytecode rows and 32 RAM words. -/
-private def benchmarkDimensions : Dims where
+private def largeDimensions : Dims where
   logT := 21
   logKRam := 5
   logKBytecode := 1
@@ -151,11 +151,11 @@ private def benchmarkDimensions : Dims where
   hAdviceRole := nofun
 
 #guard
-  let sizes := (BinaryJoltQed.Spec.benchmarkFields Configuration.rv64imZicclsm).sizes
-  benchmarkDimensions.logT == 21 && sizes.traceBits benchmarkDimensions.logT &&
-    sizes.committedRowBits benchmarkDimensions.logCommittedRows
+  let sizes := (BinaryJoltQed.Spec.fixtureFields Configuration.rv64imZicclsm .publicProgram).sizes
+  largeDimensions.logT == 21 && sizes.traceBits largeDimensions.logT &&
+    sizes.committedRowBits largeDimensions.logCommittedRows
 
-#guard match Transparent.checkRows ⟨benchmarkDimensions.logCommittedRows⟩ with
+#guard match Transparent.checkRows ⟨largeDimensions.logCommittedRows⟩ with
   | .error (.dimension 21) => true
   | _ => false
 

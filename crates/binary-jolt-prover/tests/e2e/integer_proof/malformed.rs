@@ -209,7 +209,7 @@ fn integer_admission_requires_an_arithmetic_schedule() {
         &fixture_admission(configuration, ProgramMode::Public),
         None,
     );
-    let row = rows::benchmark(configuration, 1).unwrap();
+    let row = rows::fixture(configuration, 1).unwrap();
     let original = MOpcode::ALL.map(|opcode| match opcode {
         MOpcode::REM => (1 << 24) + 1,
         MOpcode::DIV => (1 << 23) + 1,

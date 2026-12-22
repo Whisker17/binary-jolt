@@ -11,7 +11,7 @@ use binary_jolt_secp256k1::{Modulus, Signature, ONE, U256, ZERO};
 use num_bigint::BigUint;
 use p256::ecdsa::signature::hazmat::{PrehashSigner, PrehashVerifier};
 use p256::ecdsa::{Signature as P256Signature, SigningKey, VerifyingKey};
-use p256::{elliptic_curve::sec1::ToEncodedPoint, ProjectivePoint};
+use p256::{elliptic_curve::sec1::ToSec1Point, ProjectivePoint};
 use sha3::{Digest, Keccak256};
 
 /// [`Software`] that fails the test on an inverse of a multiple of its
@@ -68,7 +68,7 @@ impl Case {
     fn signed(index: u64, z: [u8; 32]) -> Self {
         let signer = SigningKey::from_bytes(&stream("key", index).into()).unwrap();
         let signature: P256Signature = signer.sign_prehash(&z).unwrap();
-        let point = signer.verifying_key().to_encoded_point(false);
+        let point = signer.verifying_key().to_sec1_point(false);
         Self {
             key: [point.x().unwrap(), point.y().unwrap()]
                 .map(|coordinate| U256::from_be_bytes(&(*coordinate).into())),
@@ -104,7 +104,7 @@ impl Case {
         else {
             return false;
         };
-        let signature = signature.normalize_s().unwrap_or(signature);
+        let signature = signature.normalize_s();
         key.verify_prehash(&self.z.to_be_bytes(), &signature)
             .is_ok()
     }
@@ -237,7 +237,7 @@ fn verify_reduces_x_modulo_n() {
 }
 
 fn coordinates(point: ProjectivePoint) -> [U256; 2] {
-    let point = point.to_affine().to_encoded_point(false);
+    let point = point.to_affine().to_sec1_point(false);
     [point.x().unwrap(), point.y().unwrap()]
         .map(|coordinate| U256::from_be_bytes(&(*coordinate).into()))
 }

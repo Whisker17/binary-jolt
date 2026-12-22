@@ -168,3 +168,7 @@ root = "Tests.Verifier.Whir.TreeCases"
 [[lean_exe]]
 name = "whir-wire-cases"
 root = "Tests.Verifier.Whir.WireCases"
+
+[[lean_exe]]
+name = "whir-walk-cases"
+root = "Tests.Verifier.Whir.WalkCases"

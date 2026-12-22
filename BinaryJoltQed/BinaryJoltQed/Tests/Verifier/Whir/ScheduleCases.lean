@@ -112,12 +112,14 @@ private def checkSchedules : Except String Unit := do
 private def checkLayouts : Except String Unit := do
   let rows := expectedLayouts.filter fun (b, r, _) =>
     decide (rv64iLimits.bytecode.Has b ∧ rv64iLimits.ram.Has r)
-  let pairs := (List.range' 1 20).flatMap fun b => (List.range' 5 16).map fun r => (b, r)
+  let span (range : SizeRange) := List.range' range.lo (range.hi + 1 - range.lo)
+  let pairs := (span rv64iLimits.bytecode).flatMap fun b =>
+    (span rv64iLimits.ram).map fun r => (b, r)
   unless rows.map (fun (b, r, _) => (b, r)) == pairs do throw "incomplete layout fixture"
   for (b, r, expected) in rows do
     let some w := layoutOf b r | throw s!"missing layout {b}/{r}"
     unless decide (w = expected ∧ LayoutFacts b r w) do throw s!"layout mismatch {b}/{r}"
-    for t in [1:21] do
+    for t in [1:(whirRow .sha3).traceMax + 1] do
       unless decide (ExponentRange t w ∧ rv64iLimits.committedRows.Has t) do
         throw s!"unsupported geometry {t}/{b}/{r}"
 

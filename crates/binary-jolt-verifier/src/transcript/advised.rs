@@ -128,17 +128,12 @@ fn advised_phase_boundaries() -> Result<(), Box<dyn Error>> {
         for (case, continuation) in cases.iter().enumerate() {
             let mut statement = genesis.clone();
             statement.continuation.clone_from(continuation);
-            let live = case.is_multiple_of(2);
+            let live = configuration.m() && case.is_multiple_of(2);
             let header = BigintHeader {
                 counts: Default::default(),
                 integer_counts: MOpcode::ALL.map(|op| u64::from(live && op == MOpcode::MUL)),
             };
-            let checked = if configuration.xbigint() {
-                CheckedInputs::of_untrusted_advice_header(
-                    &view, &statement, log_T, ram, &exponents, pc_out,
-                )?
-                .with_key_bigint_counts(header)?
-            } else {
+            let checked = if configuration.m() && !configuration.xbigint() {
                 CheckedInputs::of_integer_header(
                     &view,
                     &statement,
@@ -148,8 +143,17 @@ fn advised_phase_boundaries() -> Result<(), Box<dyn Error>> {
                     pc_out,
                     &header.integer_counts,
                 )?
+            } else {
+                let native = CheckedInputs::of_untrusted_advice_header(
+                    &view, &statement, log_T, ram, &exponents, pc_out,
+                )?;
+                if configuration.xbigint() {
+                    native.with_key_bigint_counts(header)?
+                } else {
+                    native
+                }
             };
-            let length = if live { 8 } else { cap };
+            let length = if case.is_multiple_of(2) { 8 } else { cap };
             let identity = advice(AdviceRegion::new(&genesis.device.memory_layout, length)?);
             let common = if continuation.is_some() {
                 CheckedAdvisedExecution::continuation(&initial, &row, 3, parameter, identity)
@@ -166,6 +170,14 @@ fn advised_phase_boundaries() -> Result<(), Box<dyn Error>> {
                 .iter()
                 .copied()
                 .eq(words.iter().flat_map(|word| word.to_le_bytes())));
+            let bitz = configuration.m() || configuration.xbigint();
+            let statement_end = if bitz {
+                statement_end
+            } else {
+                let end = statement_end - 32;
+                assert_eq!(bytes[end..statement_end], row.digest().0);
+                end
+            };
             if let Some(chunk) = continuation {
                 let prefix = bytes.strip_prefix(single.as_slice()).unwrap();
                 assert_eq!(&prefix[..32], &ProtocolTag::Continuation.bytes());
@@ -188,11 +200,20 @@ fn advised_phase_boundaries() -> Result<(), Box<dyn Error>> {
                 TranscriptEvent::Absorb(bytes) => bytes.as_slice(),
                 TranscriptEvent::Challenges(_) | TranscriptEvent::Squeeze(_) => unreachable!(),
             });
-            let [registration, domain, placement, protocol, digest, body] =
-                std::array::from_fn(|_| messages.next().unwrap());
+            if bitz {
+                let [registration, domain, placement, protocol] =
+                    std::array::from_fn(|_| messages.next().unwrap());
+                assert_eq!(registration, row.digest().0);
+                assert_eq!(placement, checked.families().digest(suite));
+                // A 32-byte shift overlaps the P7 domain with itself. At 64 bytes
+                // its first data word overlaps the earlier BitZ label's length.
+                assert_eq!(domain.len(), 40);
+                assert_eq!(placement.len(), 32);
+                assert_ne!(&domain[32..], &domain[..8]);
+                assert_ne!(&domain[8..16], &protocol[..8]);
+            }
+            let [digest, body] = std::array::from_fn(|_| messages.next().unwrap());
             assert!(messages.next().is_none());
-            assert_eq!(registration, row.digest().0);
-            assert_eq!(placement, checked.families().digest(suite));
             assert_eq!(digest, common.digest());
             let mut wire = Vec::new();
             common.identity().write(&mut wire);
@@ -202,12 +223,6 @@ fn advised_phase_boundaries() -> Result<(), Box<dyn Error>> {
                     .encode()
                     .as_ref()
             );
-            // A 32-byte shift overlaps the P7 domain with itself. At 64 bytes
-            // its first data word overlaps the earlier BitZ label's length.
-            assert_eq!(domain.len(), 40);
-            assert_eq!(placement.len(), 32);
-            assert_ne!(&domain[32..], &domain[..8]);
-            assert_ne!(&domain[8..16], &protocol[..8]);
             let geometry = BitsGeometry {
                 log_rows: checked.log_T() + checked.families().placement().log_committed_sheets(),
             };

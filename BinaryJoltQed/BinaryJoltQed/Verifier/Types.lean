@@ -210,7 +210,7 @@ inductive ProgramError where
   | imageAddressOverflow
   /-- `ImageStart`: the image is empty and the lowest address lies above the RAM start. -/
   | imageStart
-  /-- `KeyError::BytecodeDimension`: `log_K_bytecode` outside `1..=24`. -/
+  /-- `KeyError::BytecodeDimension`: `log_K_bytecode` outside `1..=28`. -/
   | bytecodeDimension
   /-- `KeyError::ImageDimension`: the image region exponent exceeds 26. -/
   | imageDimension
@@ -403,8 +403,8 @@ structure TrustedProgram where
   `crates/binary-jolt-verifier/src/program.rs::PublicProgram::new` -/
   digest_eq : digest = rows.publicDigest logKBytecode pcBase entryPc lowestAddress image
   /-- `StaticGeometry::configured` for `RV64I`
-  (`crates/binary-jolt-verifier/src/commitment.rs::configured`): $1\le b\le24$. -/
-  dimension : 1 ≤ logKBytecode ∧ logKBytecode ≤ 24
+  (`crates/binary-jolt-verifier/src/commitment.rs::configured`): $1\le b\le28$. -/
+  dimension : 1 ≤ logKBytecode ∧ logKBytecode ≤ 28
   /-- Every row array has `2^logKBytecode` entries. -/
   sized : rows.Sized logKBytecode
   /-- The image checks of `describe`. -/

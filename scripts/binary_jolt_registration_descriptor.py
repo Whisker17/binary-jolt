@@ -8,7 +8,7 @@ Rust owns production admission by exact registration identity.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 import ast
 from functools import lru_cache
 import hashlib
@@ -41,7 +41,6 @@ CONTINUATION_SCOPES = (0, ADVISED_SCOPE, SINGLE_ADVISED_SCOPE)
 # MULMOD and INVMOD for each of the five Xbigint moduli, in flavour order.
 BIGINT_CLASS_COUNT = 10
 ROOT = Path(__file__).resolve().parents[1]
-VECTOR_FIXTURE = ROOT / "scripts/fixtures/registration_descriptor.json"
 NATIVE_WIDTH_OWNER = ("crates/binary-jolt-arith/src/layout.rs", "MAX_EXECUTION_CHUNK_BITS")
 
 
@@ -429,83 +428,35 @@ def _digest(canonical: bytes) -> bytes:
     return hashlib.sha3_256(DIGEST_DOMAIN + len(canonical).to_bytes(4, "little") + canonical).digest()
 
 
-def write_scoped_eth_vectors(output: Path) -> None:
-    inventory = json.loads(VECTOR_FIXTURE.read_text())
-    vectors = {
-        vector["name"]: vector
-        for vector in inventory["vectors"]
-        if vector["descriptor"].get("continuation_scope") != 1
-    }
-    epoch = format_epoch(ROOT)
-    limits = load_limits()
-
-    def resize(record: RecordDomain, cap: int) -> RecordDomain:
-        maximum = (cap - 1).bit_length()
-        return replace(record, present_log_rows=_span(0, maximum),
-                       key_log_rows_max=maximum, max_real_records=cap)
-
-    for vector in vectors.values():
-        descriptor = vector["descriptor"]
-        descriptor["schema_version"] = SCHEMA_VERSION
-        descriptor["format_epoch"] = epoch
-        descriptor["parameter_set"] = REGISTERED_SET
-        row = RegistrationDescriptor._from_fields(descriptor)
-        advised = vector["name"].startswith("continuation-advice-benchmark_")
-        trace_max = row.sizes.trace_bits.bit_length() - 1
-        domains = {(r.component_slot, r.class_id): r for r in row.record_domains}
-        records = []
-        for slot, class_id in _record_keys(row.configuration):
-            # Instruction classes within a public-tile family share the same capacity policy.
-            key = (slot, 0 if slot in (ZICCLSM_COMPONENT, GF128_COMPONENT, ZBC_COMPONENT) else class_id)
-            record = replace(domains[key], class_id=class_id)
-            records.append(resize(record, 1 << trace_max if advised else record.max_real_records))
-        vector["descriptor"] = replace(row, record_domains=tuple(records)).to_dict()
-
-    profile = RegistrationDescriptor.from_dict(vectors["scoped-eth-block_64_committed"]["descriptor"])
-    trace_max = 26
-    records = tuple(resize(record, 1 << trace_max) for record in profile.record_domains)
-    caps = StatementCaps.maximum(limits)
-    for role, ram_max, image_max, scope in (
-        ("block", 28, 26, ADVISED_SCOPE),
-        ("node", 24, 22, SINGLE_ADVISED_SCOPE),
-    ):
-        sizes = replace(
-            profile.sizes,
-            trace_bits=_span(1, trace_max),
-            ram_bits=_span(5, ram_max),
-            image_bits=_span(2, image_max),
-            committed_row_bits=_span(1, trace_max + 1),
-        )
-        row = replace(
-            profile, sizes=sizes, record_domains=records,
-            continuation_scope=scope,
-            statement_caps=caps if role == "block" else replace(caps, chunk_count_max=1, advice_bytes_max=8 << 20),
-        )
-        name = "scoped-eth-block_64_committed" if role == "block" else "node_64_committed"
-        vectors.setdefault(name, {"name": name})["descriptor"] = row.to_dict()
-        if role == "block":
-            name += "_keccak"
-            keccak_row = replace(row, hash_suite=KECCAK_HASH_SUITE)
-            vectors.setdefault(name, {"name": name})["descriptor"] = keccak_row.to_dict()
-    for vector in vectors.values():
-        canonical = RegistrationDescriptor.from_dict(vector["descriptor"]).encode()
-        vector["canonical_hex"] = canonical.hex()
-        vector["digest_hex"] = _digest(canonical).hex()
-    inventory["vectors"] = list(vectors.values())
-    lines = json.dumps(inventory, indent=2).splitlines()
+def expand_vectors(path: Path) -> None:
+    """Adds each vector's fields and digest, decoded from the canonical bytes Rust wrote."""
+    inventory = json.loads(path.read_text())
+    vectors = []
     for vector in inventory["vectors"]:
+        canonical = bytes.fromhex(vector["canonical_hex"])
+        row = RegistrationDescriptor.decode(canonical)
+        if row.encode() != canonical:
+            raise DescriptorError("canonical", vector["name"])
+        vectors.append({
+            "name": vector["name"],
+            "descriptor": row.to_dict(),
+            "canonical_hex": vector["canonical_hex"],
+            "digest_hex": _digest(canonical).hex(),
+        })
+    inventory["vectors"] = vectors
+    lines = json.dumps(inventory, indent=2).splitlines()
+    for vector in vectors:
         expanded = json.dumps(vector["descriptor"], indent=2).splitlines()
         start = lines.index('      "descriptor": ' + expanded[0])
         compact = json.dumps(vector["descriptor"], separators=(",", ":"))
         lines[start:start + len(expanded)] = ['      "descriptor": ' + compact + ","]
-    output.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write-scoped-eth-vectors", action="store_true", required=True)
-    parser.add_argument("--output", type=Path, default=VECTOR_FIXTURE)
+    parser.add_argument("--expand-vectors", type=Path, required=True)
     args = parser.parse_args()
-    write_scoped_eth_vectors(args.output)
+    expand_vectors(args.expand_vectors)

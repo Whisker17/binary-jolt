@@ -109,6 +109,10 @@ fn checker_matches_all_256_bit_classes() {
         assert_eq!(flavour.modulus().as_slice(), modulus_words);
         assert_eq!(u64::from(class.width()), row["width"].as_u64().unwrap());
         assert_eq!(
+            class.logical_bits(),
+            class.views().iter().map(|view| view.width).sum::<u32>()
+        );
+        assert_eq!(
             u64::from(class.logical_bits()),
             row["logical_bits"].as_u64().unwrap()
         );
@@ -339,7 +343,7 @@ fn execution_inverse_matches_record_arithmetic() {
                 check(operand_words(&(&multiple - 1_u32)));
             }
             check(operand_words(&(&multiple + 1_u32)));
-            multiple += &p;
+            multiple += p;
         }
         for _ in 0..256 {
             check(rng.gen());

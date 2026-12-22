@@ -10,7 +10,7 @@ class ReadAddressLayout(unittest.TestCase):
         self.assertEqual(layout.RUST_RULE, 'balanced')
         self.assertEqual(layout.rust_chunk_widths(24, 24),
                          ([4, 4, 4, 3, 3, 3, 3], [4, 4, 4, 4, 4, 4]))
-        for b in (1, 13, 24):
+        for b in (1, 13, 24, 28):
             for a in (5, 19, 32):
                 with self.subTest(b=b, a=a):
                     self.assertEqual(layout.rust_chunk_widths(b, a), layout.chunk_widths(b, a))
@@ -83,11 +83,11 @@ class ReadAddressLayout(unittest.TestCase):
         self.assertEqual(bytecode, [3] * 8)
         self.assertEqual(ram, [4] * 5 + [3] * 4)
         self.assertEqual(layout.trace_geometry(bytecode, ram), (1, 240, ()))
-        for dimensions in ((25, 20), (24, 47), (20, 4)):
+        for dimensions in ((29, 20), (24, 47), (20, 4)):
             with self.subTest(dimensions=dimensions), self.assertRaises(ValueError):
                 layout.rust_chunk_widths(*dimensions)
-        self.assertEqual(layout.RUST_DOMAIN.bytecode_exponents[-1], 24)
-        self.assertEqual(layout.RUST_DOMAIN.static_row_exponents[-1], 25)
+        self.assertEqual(layout.RUST_DOMAIN.bytecode_exponents[-1], 28)
+        self.assertEqual(layout.RUST_DOMAIN.static_row_exponents[-1], 29)
         self.assertEqual(layout.SPEC_DOMAIN.static_row_exponents[-1], 29)
 
     def test_rust_fixture_matches_the_rule(self):

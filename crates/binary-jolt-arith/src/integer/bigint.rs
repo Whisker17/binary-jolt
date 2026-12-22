@@ -3,6 +3,7 @@
 use crate::family::capacity::RecordTable;
 use binary_jolt_isa::{BigintFlavour, BigintOperation};
 use num_bigint::{BigInt, BigUint};
+use std::sync::OnceLock;
 use thiserror::Error;
 
 use super::class::residual_bound;
@@ -144,7 +145,7 @@ impl BigintOutputs {
 
 fn invert(flavour: BigintFlavour, b: &[u64; WORDS]) -> Result<[u64; WORDS], BigintError> {
     let inverse = integer_from_words(b)
-        .modinv(&catalogue_modulus(flavour))
+        .modinv(catalogue_modulus(flavour))
         .ok_or(BigintError::NonInvertible)?;
     fit_words(&inverse.to_u64_digits())
 }
@@ -194,8 +195,22 @@ fn fit_words(words: &[u64]) -> Result<[u64; WORDS], BigintError> {
 /// The flavour's prime from the `binary-jolt-xbigint` catalogue.
 /// `checker_matches_all_256_bit_classes` pins every entry to the checker's
 /// prime, so no reduction divides by zero.
-fn catalogue_modulus(flavour: BigintFlavour) -> BigUint {
-    BigUint::from_bytes_le(flavour.modulus().map(u64::to_le_bytes).as_flattened())
+#[expect(
+    clippy::indexing_slicing,
+    reason = "each assigned prime slot has exactly two flavours"
+)]
+fn catalogue_modulus(flavour: BigintFlavour) -> &'static BigUint {
+    const SLOTS: usize = BigintFlavour::COUNT / 2;
+    static MODULI: [OnceLock<BigUint>; SLOTS] = [const { OnceLock::new() }; SLOTS];
+    MODULI[flavour.prime_slot()].get_or_init(|| {
+        BigUint::from_bytes_le(flavour.modulus().map(u64::to_le_bytes).as_flattened())
+    })
+}
+
+fn digits(words: [u64; WORDS]) -> impl Iterator<Item = u32> {
+    words
+        .into_iter()
+        .flat_map(|word| [word as u32, (word >> 32) as u32])
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
@@ -232,7 +247,6 @@ impl BigintRecord {
 pub struct BigintClass {
     flavour: BigintFlavour,
     width: u32,
-    modulus: BigUint,
     views: Vec<WideView>,
     equations: [Equation; 2],
 }
@@ -243,6 +257,15 @@ impl BigintClass {
         BigintFlavour::all().map(Self::new)
     }
 
+    // MULMOD splits 2W + 1 advice bits between slack and quotient, even
+    // for narrower moduli. INVMOD omits A and uses two W-bit advice views.
+    pub(crate) const fn logical_bits_for(flavour: BigintFlavour) -> u32 {
+        match flavour.operation() {
+            BigintOperation::MulMod => 5 * WIDTH + 1,
+            BigintOperation::InvMod => 4 * WIDTH,
+        }
+    }
+
     #[expect(
         clippy::expect_used,
         reason = "each operation defines every view it reads"
@@ -250,19 +273,22 @@ impl BigintClass {
     pub fn new(flavour: BigintFlavour) -> Self {
         let op = flavour.operation();
         let width = WIDTH;
-        let modulus = catalogue_modulus(flavour);
-        let last_residue = &modulus - 1u32;
-        let (slack, quotient) = match op {
-            BigintOperation::MulMod => {
-                let slack = last_residue.bits() as u32;
-                (slack, 2 * width - (slack - 1))
-            }
-            BigintOperation::InvMod => (width, width),
+        let modulus = flavour.modulus();
+        let last_residue = wide::sub(&modulus, &[0; WORDS], true);
+        let slack = match op {
+            BigintOperation::MulMod => last_residue
+                .iter()
+                .enumerate()
+                .rev()
+                .find(|&(_, &word)| word != 0)
+                .map_or(0, |(i, word)| i as u32 * u64::BITS + word.bit_width()),
+            BigintOperation::InvMod => width,
         };
         let ports: &[WideViewKind] = match op {
             BigintOperation::MulMod => &[WideViewKind::A, WideViewKind::B, WideViewKind::C],
             BigintOperation::InvMod => &[WideViewKind::B, WideViewKind::C],
         };
+        let quotient = Self::logical_bits_for(flavour) - ports.len() as u32 * width - slack;
         let views: Vec<_> = ports
             .iter()
             .map(|&kind| (kind, width))
@@ -292,8 +318,8 @@ impl BigintClass {
                 .fold(LinearForm::default(), |form, limb| form + limb)
         };
         let one = LinearForm::constant(1, 0);
-        let max_result = one.scale_unit_terms(last_residue.iter_u32_digits());
-        let quotient = form(WideViewKind::Quotient).scale_unit_terms(modulus.iter_u32_digits());
+        let max_result = one.scale_unit_terms(digits(last_residue));
+        let quotient = form(WideViewKind::Quotient).scale_unit_terms(digits(modulus));
         let b = form(WideViewKind::B);
         let c = form(WideViewKind::C);
         let main = match op {
@@ -310,7 +336,6 @@ impl BigintClass {
         Self {
             flavour,
             width,
-            modulus,
             views,
             equations: [main, guard],
         }
@@ -334,7 +359,7 @@ impl BigintClass {
     }
 
     pub fn modulus(&self) -> &BigUint {
-        &self.modulus
+        catalogue_modulus(self.flavour)
     }
 
     pub fn views(&self) -> &[WideView] {
@@ -342,7 +367,7 @@ impl BigintClass {
     }
 
     pub fn logical_bits(&self) -> u32 {
-        self.views.iter().map(|view| view.width).sum()
+        Self::logical_bits_for(self.flavour)
     }
 
     pub fn hint_bits(&self) -> u32 {
@@ -491,18 +516,23 @@ impl BigintClass {
 
     /// The public satisfying record for an unused slot: the honest record of
     /// `0 * 0` or of the inverse of 1.
-    #[expect(
-        clippy::expect_used,
-        reason = "zero operands fit every port and 1 is invertible"
-    )]
     pub fn dummy(&self) -> BigintRecord {
-        let zero = BigUint::ZERO;
-        let one = BigUint::from(1u32);
-        let input = match self.flavour.operation() {
-            BigintOperation::MulMod => BigintInput::MulMod { a: &zero, b: &zero },
-            BigintOperation::InvMod => BigintInput::InvMod { b: &one },
+        let zero = [0; WORDS];
+        let mut one = zero;
+        one[0] = 1;
+        let (operands, result) = match self.flavour.operation() {
+            BigintOperation::MulMod => (Operands::MulMod { a: zero, b: zero }, zero),
+            BigintOperation::InvMod => (Operands::InvMod { b: one }, one),
         };
-        self.encode(input).expect("the dummy input is valid")
+        // Both identities are exact over the integers, hence Q = 0.
+        self.pack_outputs(
+            operands,
+            &BigintOutputs {
+                result,
+                slack: wide::sub(&self.flavour.modulus(), &result, true),
+                quotient: [0; WORDS + 1],
+            },
+        )
     }
 }
 

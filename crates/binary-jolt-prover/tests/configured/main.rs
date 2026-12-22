@@ -56,7 +56,7 @@ use binary_jolt_prover::{
 };
 use binary_jolt_trace::{preprocess_with_configuration, Execution};
 use binary_jolt_transcript::ScriptedLaneInspection;
-use binary_jolt_verifier::admission::{descriptor::rows, Admission};
+use binary_jolt_verifier::admission::Admission;
 use binary_jolt_verifier::program::{MachineConfig, ProgramMode, PublicProgram};
 use binary_jolt_verifier::proof::{inspect, inspect_checked};
 use binary_jolt_verifier::statement::{CheckedInputs, Statement};

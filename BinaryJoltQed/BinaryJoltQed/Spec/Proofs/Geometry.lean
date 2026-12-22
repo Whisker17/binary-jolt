@@ -5,8 +5,8 @@ import BinaryJoltQed.Spec.Proofs.Selection
 /-!
 # Native dimensions and compiled geometry of a canonical header
 
-The recomputed placement meets the geometry and resource bounds of both canonical
-registration domains.
+The recomputed placement meets the geometry and resource bounds of the canonical
+registration domain.
 -/
 
 namespace BinaryJoltQed.Spec.Packing
@@ -29,11 +29,11 @@ private theorem noPadding (digits : List ℕ) (start : ℕ)
       eq, Nat.add_assoc]
 
 /-- The finite native address choices respect the five-bit bound, count and sum laws. -/
-private theorem digits {n d : ℕ} (bound : n ≤ 20)
+private theorem digits {n d : ℕ} (bound : n ≤ 31)
     (mem : d ∈ (List.range' 1 (min 12 n)).filter (chunksFit n)) :
     let xs := Layout.balancedWidths n d
     Exec.WidthList.Checked xs ∧ xs.sum = n ∧ xs.length ≤ 12 ∧ ∀ w ∈ xs, w ≤ 5 := by
-  have table : ∀ i : Fin 21, ∀ j ∈ (List.range' 1 (min 12 i.val)).filter (chunksFit i.val),
+  have table : ∀ i : Fin 32, ∀ j ∈ (List.range' 1 (min 12 i.val)).filter (chunksFit i.val),
       let xs := Layout.balancedWidths i.val j
       Exec.WidthList.Checked xs ∧ xs.sum = i.val ∧ xs.length ≤ 12 ∧ ∀ w ∈ xs, w ≤ 5 := by
     decide +kernel
@@ -41,7 +41,7 @@ private theorem digits {n d : ℕ} (bound : n ≤ 20)
 
 /-- The key's column tally is exactly the native prefix consumed by its two lists. -/
 private theorem native {b a : ℕ} {key : ℕ × ℕ × ℕ × ℕ} {p : Placement}
-    (hb : b ≤ 20) (ha : a ≤ 20)
+    (hb : b ≤ 28) (ha : a ≤ 31)
     (mem : (key, p.bytecodeChunks, p.ramChunks) ∈ chunkCandidates b a) :
     LayoutFacts b a (p.widths b a) ∧
     Layout.usedColumns (p.widths b a) = Layout.fixedColumns + key.2.2.1 ∧
@@ -53,7 +53,7 @@ private theorem native {b a : ℕ} {key : ℕ × ℕ × ℕ × ℕ} {p : Placeme
   split at eq <;> try contradiction
   obtain ⟨rfl, edb, edr⟩ := Prod.mk.inj (Option.some.inj eq) |>.imp_right Prod.mk.inj
   subst db dr
-  obtain ⟨cb, sb, wb⟩ := digits hb bc
+  obtain ⟨cb, sb, wb⟩ := digits (hb.trans (by decide)) bc
   obtain ⟨cr, sr, wr⟩ := digits ha ram
   have tally : widthColumns (Layout.placementWidths (p.widths b a)) =
       widthColumns (p.widths b a).bytecode + widthColumns (p.widths b a).ram := by
@@ -102,23 +102,24 @@ private theorem resourceBounds {t b a : ℕ} {p : Placement}
     simp only [Option.map_some, Option.getD_some]
     omega
 
-/-- The canonical rows have identical native policies and allow at least five doublings. -/
+/-- The canonical row allows four doublings even at the largest trace exponent. -/
 private theorem policies {reg : Registration} {t : ℕ} (canonical : CanonicalMask3 reg)
-    (trace : reg.sizes.traceBits t = true) (sheets : ℕ) (growth : sheets ≤ 5) :
+    (trace : reg.sizes.traceBits t = true) (sheets : ℕ) (growth : sheets ≤ 4) :
     reg.nativePolicy = ⟨5, 12, 1⟩ ∧ reg.caps = ⟨2 ^ 16, 2 ^ 24, 2 ^ 20⟩ ∧
       reg.sizes.committedRowBits (t + sheets) = true := by
-  rcases canonical with rfl | rfl <;> refine ⟨rfl, rfl, ?_⟩ <;>
-    simp only [benchmarkFields, fixtureFields, exponentMask, decide_eq_true_eq] at trace ⊢ <;> omega
+  obtain rfl := canonical
+  refine ⟨rfl, rfl, ?_⟩
+  simp only [fixtureFields, exponentMask, decide_eq_true_eq] at trace ⊢
+  omega
 
 /-- For admitted record entries, the placement selected for the header's declared capacities
-reserves exactly those capacities and passes all geometry and resource checks in either canonical
-row.
+reserves exactly those capacities and passes all geometry and resource checks in the canonical row.
 `crates/binary-jolt-verifier/src/admission/descriptor/capacity.rs::RegistrationDescriptor::check_capacities`,
 `crates/binary-jolt-arith/src/family/capacity.rs::spans` -/
 theorem geometry {reg : Registration} {t b : ℕ} {h : Header reg.configuration t}
     (canonical : CanonicalMask3 reg) (trace : reg.sizes.traceBits t = true)
     (admitted : recordsAdmitted reg t h.records = true)
-    (lim : Limits h) (hb : 1 ≤ b ∧ b ≤ 20) :
+    (lim : Limits h) (hb : 1 ≤ b ∧ b ≤ 28) :
     ∃ p, p.integerCapacity = h.integerCapacity ∧ PlacementAdmitted reg h b p ∧
       GeometryAdmitted reg h b p := by
   obtain ⟨c, chosen, ok⟩ := selectedTrial lim (headerTotal h admitted) hb

@@ -333,53 +333,19 @@ impl RoundWeights<'_> {
     }
 }
 
-impl BlockWeights<'_> {
+impl<'a> BlockWeights<'a> {
     /// Fills `out[i]` with `[W(2*(base_row + offset + i)), W(2*(base_row + offset + i) + 1)]`.
     #[inline]
     pub(super) fn fill_tile(&self, offset: usize, out: &mut [[F128; 2]]) {
         let len = out.len();
         let terms = self.terms.as_slice();
+        let column =
+            |term: &BlockTerm<'a>| (term.pre[offset..offset + len].as_flattened(), term.outer);
         match terms {
-            [t0] => {
-                let o0 = t0.outer;
-                let p0 = &t0.pre[offset..offset + len];
-                for (slot, &[lo, hi]) in out.iter_mut().zip(p0) {
-                    *slot = [o0 * lo, o0 * hi];
-                }
-            }
-            [t0, t1] => {
-                let (o0, o1) = (t0.outer, t1.outer);
-                let p0 = &t0.pre[offset..offset + len];
-                let p1 = &t1.pre[offset..offset + len];
-                for (slot, (&[l0, h0], &[l1, h1])) in out.iter_mut().zip(p0.iter().zip(p1)) {
-                    let mut lo = F128Accumulator::default();
-                    let mut hi = F128Accumulator::default();
-                    lo.fmadd(o0, l0);
-                    lo.fmadd(o1, l1);
-                    hi.fmadd(o0, h0);
-                    hi.fmadd(o1, h1);
-                    *slot = [lo.reduce(), hi.reduce()];
-                }
-            }
-            [t0, t1, t2] => {
-                let (o0, o1, o2) = (t0.outer, t1.outer, t2.outer);
-                let p0 = &t0.pre[offset..offset + len];
-                let p1 = &t1.pre[offset..offset + len];
-                let p2 = &t2.pre[offset..offset + len];
-                for (i, slot) in out.iter_mut().enumerate() {
-                    let [l0, h0] = p0[i];
-                    let [l1, h1] = p1[i];
-                    let [l2, h2] = p2[i];
-                    let mut lo = F128Accumulator::default();
-                    let mut hi = F128Accumulator::default();
-                    lo.fmadd(o0, l0);
-                    lo.fmadd(o1, l1);
-                    lo.fmadd(o2, l2);
-                    hi.fmadd(o0, h0);
-                    hi.fmadd(o1, h1);
-                    hi.fmadd(o2, h2);
-                    *slot = [lo.reduce(), hi.reduce()];
-                }
+            [t] => crate::simd::scale(out.as_flattened_mut(), column(t).0, t.outer),
+            [a, b] => crate::simd::combine(out.as_flattened_mut(), [column(a), column(b)]),
+            [a, b, c] => {
+                crate::simd::combine(out.as_flattened_mut(), [column(a), column(b), column(c)]);
             }
             _ => {
                 for (i, slot) in out.iter_mut().enumerate() {

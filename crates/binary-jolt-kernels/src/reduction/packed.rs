@@ -1,6 +1,8 @@
 use super::tables::{fill_table, Encoding};
 use super::{column_sheets, ReductionError, BITS_LEGS};
-use binary_jolt_arith::{fill_interleaved_subset_sums, BitsRow, ROW_WORDS, SHEET_COLUMNS};
+use binary_jolt_arith::{
+    fill_interleaved_subset_sums, BitLinearMap, BitsRow, ROW_WORDS, SHEET_COLUMNS,
+};
 use jolt_field::F128;
 
 const ZERO: F128 = F128::from_raw(0);
@@ -81,26 +83,42 @@ struct SparseWord {
     weights: [F128; 64],
 }
 
+enum Increment {
+    Zero,
+    Single {
+        leg: usize,
+        map: Box<BitLinearMap<F128>>,
+    },
+    Both(Vec<[F128; BITS_LEGS]>),
+}
+
 /// The increment is dense. Flags and one-hot columns outside it usually
 /// select only a few weights per word, even when the map spans two sheets.
 pub(super) struct PackedG {
-    increment: Vec<[F128; BITS_LEGS]>,
+    increment: Increment,
     sparse: [Vec<SparseWord>; BITS_LEGS],
 }
 
 impl PackedG {
     pub(super) fn new(cycles: usize, weights: &[Vec<F128>; BITS_LEGS]) -> Self {
-        let mut increment = Vec::with_capacity(8 * 256);
-        for byte in 0..8 {
-            fill_table(
-                &mut increment,
-                weights,
-                &[0, 1],
-                8 * byte,
-                8,
-                Encoding::Bits,
-            );
-        }
+        let words = weights.each_ref().map(|leg| &leg.as_chunks::<64>().0[0]);
+        let increment = match words.map(|word| word.iter().any(|&w| w != ZERO)) {
+            [false, false] => Increment::Zero,
+            [true, true] => {
+                let mut tables = Vec::with_capacity(8 * 256);
+                for byte in 0..8 {
+                    fill_table(&mut tables, weights, &[0, 1], 8 * byte, 8, Encoding::Bits);
+                }
+                Increment::Both(tables)
+            }
+            [_, right] => {
+                let leg = usize::from(right);
+                Increment::Single {
+                    leg,
+                    map: Box::new(BitLinearMap::new(words[leg])),
+                }
+            }
+        };
         let sparse = weights.each_ref().map(|leg| {
             leg.as_chunks::<64>()
                 .0
@@ -130,27 +148,42 @@ impl PackedG {
         len: usize,
         output: &mut [[F128; 256]; BITS_LEGS],
     ) {
-        let [left, right] = output;
-        let tables = &self.increment.as_chunks::<256>().0[..8];
-        for ((a, b), row) in left.iter_mut().zip(right).zip(&rows[start..start + len]) {
-            let word = row[0];
-            let mut sums = [ZERO; BITS_LEGS];
-            if word != 0 {
-                let bytes = word.to_le_bytes();
-                for i in 0..4 {
-                    let [x, y] = tables[i][usize::from(bytes[i])];
-                    sums[0] += x;
-                    sums[1] += y;
-                }
-                if word >> 32 != 0 {
-                    for i in 4..8 {
-                        let [x, y] = tables[i][usize::from(bytes[i])];
-                        sums[0] += x;
-                        sums[1] += y;
-                    }
+        match &self.increment {
+            Increment::Zero => {
+                for column in &mut *output {
+                    column[..len].fill(ZERO);
                 }
             }
-            [*a, *b] = sums;
+            Increment::Single { leg, map } => {
+                output[*leg ^ 1][..len].fill(ZERO);
+                for (dst, row) in output[*leg].iter_mut().zip(&rows[start..start + len]) {
+                    *dst = if row[0] == 0 {
+                        ZERO
+                    } else {
+                        map.evaluate(row[0])
+                    };
+                }
+            }
+            Increment::Both(tables) => {
+                let [left, right] = output;
+                let tables = &tables.as_chunks::<256>().0[..8];
+                for ((a, b), row) in left.iter_mut().zip(right).zip(&rows[start..start + len]) {
+                    let word = row[0];
+                    let mut sums = [ZERO; BITS_LEGS];
+                    if word != 0 {
+                        let bytes = word.to_le_bytes();
+                        for i in 0..4 {
+                            sums = crate::simd::xor(sums, tables[i][usize::from(bytes[i])]);
+                        }
+                        if word >> 32 != 0 {
+                            for i in 4..8 {
+                                sums = crate::simd::xor(sums, tables[i][usize::from(bytes[i])]);
+                            }
+                        }
+                    }
+                    [*a, *b] = sums;
+                }
+            }
         }
         for (column, words) in output.iter_mut().zip(&self.sparse) {
             for word in words {

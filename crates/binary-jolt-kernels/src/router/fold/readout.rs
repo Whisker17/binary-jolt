@@ -289,7 +289,11 @@ pub(super) fn read_word(buckets: &[F128], base: usize, bytes: bool, output: &mut
     }
     let complemented = buckets[base + BucketPlacement::from_bytes(bytes).word_entries() - 1];
     if complemented != ZERO {
-        for bit in output {
+        let (rows, tail) = output.as_chunks_mut::<4>();
+        for row in rows {
+            *row = crate::simd::xor(*row, [complemented; 4]);
+        }
+        for bit in tail {
             *bit += complemented;
         }
     }

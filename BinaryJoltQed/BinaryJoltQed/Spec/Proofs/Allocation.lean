@@ -118,19 +118,19 @@ theorem correct {t used : ℕ} {segments : List ℕ} {priority : ℕ → Bool} {
   exact assigned.perm ((List.mergeSort_perm ..).map _).symm
 
 /-- The default largest-first pass always succeeds under the area budget. -/
-theorem allocateFits {t used : ℕ} {segments : List ℕ} (limit : t ≤ 26)
+theorem allocateFits {t used : ℕ} {segments : List ℕ} (limit : t ≤ 28)
     (fits : used ≤ Protocol.Layout.width)
-    (area : (segments.map (2 ^ ·)).sum ≤ 4096 * 2 ^ t) :
-    ∃ result, allocate t used segments (fun _ => false) = some result ∧ result.1 ≤ 5 := by
+    (area : (segments.map (2 ^ ·)).sum ≤ 2048 * 2 ^ t) :
+    ∃ result, allocate t used segments (fun _ => false) = some result ∧ result.1 ≤ 4 := by
   let order := segments.zipIdx.map Prod.swap
   let sorted := order.mergeSort fun a b => decide (b.2 ≤ a.2)
   have decreasing : sorted.Pairwise (fun a b => b.2 ≤ a.2) := by
     have h : sorted.Pairwise (fun a b => decide (b.2 ≤ a.2) = true) :=
       List.pairwise_mergeSort (by simp; omega) (by simp; omega) _
     exact h.imp fun h => of_decide_eq_true h
-  have cost : demand sorted ≤ 2 ^ (8 + (t + 4)) := by
+  have cost : demand sorted ≤ 2 ^ (8 + (t + 3)) := by
     unfold demand sorted
-    rw [((List.mergeSort_perm ..).map _).sum_eq, show 8 + (t + 4) = 12 + t by omega, pow_add]
+    rw [((List.mergeSort_perm ..).map _).sum_eq, show 8 + (t + 3) = 11 + t by omega, pow_add]
     have sizes : order.map Prod.snd = segments := by
       simp [order, List.map_map, Function.comp_def]
     conv_lhs => change (order.map ((fun x : ℕ => 2 ^ x) ∘ Prod.snd)).sum
@@ -143,6 +143,6 @@ theorem allocateFits {t used : ℕ} {segments : List ℕ} (limit : t ≤ 26)
     beq_self_eq_true]
   dsimp only [sorted, order] at done
   rw [done]
-  exact ⟨_, rfl, show s.logRows - t ≤ 5 by omega⟩
+  exact ⟨_, rfl, show s.logRows - t ≤ 4 by omega⟩
 
 end BinaryJoltQed.Spec.Packing

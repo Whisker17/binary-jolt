@@ -95,8 +95,8 @@ end BooleanTable
 /-- Bounds on the trace exponent $t$, RAM exponent $a$ (`Tables.logKRam`) and bytecode exponent
 $b$ (`Tables.logKBytecode`) of an admitted `Configuration::RV64I` statement. `ChunkWidths` and
 the trace length accept any natural numbers, including $b=0$, so `EvalContext.dims` supplies
-these bounds. Rust admits $t\le31$ and $b\le24$, both tighter than the catalogue bounds.
-Lean's `TrustedProgram.ofRows` checks the same bytecode cap. Rust also checks static geometry
+these bounds. Rust checks $t\le31$ and any supplied trace mask. Its $b\le28$ cap matches
+the catalogue and Lean's `TrustedProgram.ofRows`. Rust also checks static geometry
 (`crates/binary-jolt-verifier/src/commitment.rs::StaticGeometry::configured`) and the
 platform's address space (`crates/binary-jolt-arith/src/bytecode/table.rs::capacity`). -/
 structure ExponentRange (logT : ℕ) (widths : ChunkWidths) : Prop where
@@ -113,7 +113,7 @@ structure ExponentRange (logT : ℕ) (widths : ChunkWidths) : Prop where
   `crates/binary-jolt-arith/src/layout.rs::MAX_LOG_K_RAM`,
   `crates/binary-jolt-arith/src/layout.rs::check_domain`). -/
   ram : 5 ≤ Tables.logKRam widths ∧ Tables.logKRam widths ≤ 32
-  /-- The catalogue allows $1\le b\le28$. Rust's layout check requires $1\le b\le24$
+  /-- Both the catalogue and Rust's layout check require $1\le b\le28$
   (`crates/binary-jolt-arith/src/layout.rs::Layout::check_domain`,
   `crates/binary-jolt-arith/src/configuration.rs::Configuration::max_log_bytecode`). -/
   bytecode : 1 ≤ Tables.logKBytecode widths ∧ Tables.logKBytecode widths ≤ 28
@@ -144,8 +144,8 @@ structure EvalContext (F : Type) [Field F] [CharP F 2] where
   (`Tables.logKRam`) and $b$ (`Tables.logKBytecode`). -/
   widths : ChunkWidths
   /-- The catalogue's exponent bounds (`ExponentRange`), $1\le t\le32$, $5\le a\le32$ and
-  $1\le b\le28$, hold for every statement that Rust admits. Public static geometry further
-  requires $b+1\le25$. -/
+  $1\le b\le28$, hold for every statement that Rust admits. Public static geometry also
+  checks $b+1\le29$. -/
   dims : ExponentRange logT widths
   /-- The public tables and statement. -/
   pub : Tables.PublicRows (Tables.logKRam widths) (Tables.logKBytecode widths)

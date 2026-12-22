@@ -14,6 +14,9 @@ pub const CONFIGURATION: Configuration = Configuration::RV64I
     .with(Addon::Xgf128)
     .with(Addon::Xkeccak);
 
+/// The compact guest's RAM domain, in words: every recursion capsule fits 2^20 words.
+pub const LOG_RAM_WORDS: u32 = 20;
+
 pub const LENGTH_WORD_BYTES: usize = size_of::<u64>();
 pub const OUTPUT_BYTES: usize = 17 * 8;
 

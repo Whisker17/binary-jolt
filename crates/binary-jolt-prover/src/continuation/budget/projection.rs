@@ -6,7 +6,11 @@ use super::{
     PortRam, RecordBudget, RecordType, RegistrationDescriptor,
 };
 use crate::continuation::capacity::CapacityProfile;
+use binary_jolt_arith::integer::MOpcode;
+use binary_jolt_arith::Configuration;
 use binary_jolt_tracer::segment::Census;
+use binary_jolt_verifier::admission::descriptor::check_integer_record_law;
+use binary_jolt_verifier::bitz::plan::BIGINT_CLASSES;
 use binary_jolt_verifier::error::BinaryJoltVerifierError;
 use std::sync::Arc;
 
@@ -180,6 +184,51 @@ impl Projection<'_> {
 }
 
 impl RecordBudget {
+    pub(super) fn integer_budget_fits(
+        &self,
+        domain_override: Option<(usize, u64)>,
+        added: Option<&[u64]>,
+    ) -> bool {
+        let Some(configuration) = self.registered_configuration.filter(|c| c.xbigint()) else {
+            return true;
+        };
+        let round = self.reservation.is_some();
+        let effective = |d: usize| -> Option<u64> {
+            let base = *self.counts.get(d)?;
+            let total = if let Some((target, extra)) = domain_override {
+                base.checked_add(if d == target { extra } else { 0 })?
+            } else if let Some(added) = added {
+                base.checked_add(*added.get(d)?)?
+            } else {
+                base
+            };
+            if round {
+                rounded(total)
+            } else {
+                Some(total)
+            }
+        };
+        let mut m_counts = [0_u64; MOpcode::ALL.len()];
+        for (slot, domain) in m_counts.iter_mut().zip(self.m_domains) {
+            if let Some(d) = domain {
+                let Some(cap) = effective(d) else {
+                    return false;
+                };
+                *slot = cap;
+            }
+        }
+        let mut bigint_counts = [0_u64; BIGINT_CLASSES];
+        for (slot, domain) in bigint_counts.iter_mut().zip(self.bigint_domains) {
+            if let Some(d) = domain {
+                let Some(cap) = effective(d) else {
+                    return false;
+                };
+                *slot = cap;
+            }
+        }
+        check_integer_record_law(configuration, &m_counts, &bigint_counts).is_ok()
+    }
+
     fn headroom(&self, d: usize, count: u64) -> u64 {
         let limit = self.limits.domains[d];
         if self.reservation.is_some() {
@@ -187,6 +236,12 @@ impl RecordBudget {
                 .unwrap_or(count)
                 .min(limit)
                 .saturating_sub(count)
+        } else if self
+            .registered_configuration
+            .is_some_and(Configuration::xbigint)
+            && self.is_integer(d)
+        {
+            0
         } else {
             Thresholds::remaining(count, limit)
         }
@@ -213,6 +268,9 @@ impl RecordBudget {
         }
         let shape = self.totals().census()?;
         self.reset();
+        check_integer_record_law(row.fields().configuration, &shape.m, &shape.bigint)
+            .map_err(BinaryJoltVerifierError::from)?;
+        self.registered_configuration = None;
         Ok(shape)
     }
 
@@ -338,6 +396,13 @@ impl RecordBudget {
             fits = count <= limits.domains[d];
             if self.reservation.is_some() && rounded(count - 1) != rounded(count) {
                 domain_growth = true;
+                fits &= self.check_added(added, false).is_some();
+            } else if self.reservation.is_none()
+                && self
+                    .registered_configuration
+                    .is_some_and(Configuration::xbigint)
+                && self.is_integer(d)
+            {
                 fits &= self.check_added(added, false).is_some();
             }
             if self.is_m(d) {
@@ -509,6 +574,322 @@ mod tests {
             assert!(!resumed.commit_checked_segment(&Census::default(), &added, None));
             assert_eq!(resumed.totals().keccak()?, [0, 0]);
         }
+        Ok(())
+    }
+
+    // keep: (e) an exact Xbigint budget gives zero scout headroom and refuses a same-bucket W crossing
+    #[test]
+    fn xbigint_exact_budget_refuses_same_bucket_crossing_with_zero_headroom(
+    ) -> Result<(), Box<dyn Error>> {
+        use binary_jolt_arith::bytecode::Mode;
+        use binary_jolt_arith::family::capacity::{RecordEntries, RecordEntry};
+        use binary_jolt_arith::{Addon, Variant};
+        use binary_jolt_isa::BigintFlavour;
+        use binary_jolt_verifier::admission::descriptor::rows;
+
+        let row = rows::scoped_eth_block(Configuration::ALL_ON.with(Addon::Xbigint))?;
+        let flavour = BigintFlavour::from_slot(0, false).ok_or(ChunkingError::Dimension)?;
+        let bytecode = [
+            BytecodeRow {
+                mode: Mode::for_source(MOpcode::REM.source_kind()),
+                ..Default::default()
+            },
+            BytecodeRow {
+                variant: Some(Variant::ADVICE),
+                call: Some(MemoryCall::Bigint(flavour)),
+                ..Default::default()
+            },
+        ];
+        let rem_fact = CycleFacts::default();
+        let mul_fact = CycleFacts {
+            bytecode_index: 1,
+            ..Default::default()
+        };
+        let mut budget = RecordBudget::new(&bytecode, &row, 26)?;
+        let width = budget.counts.len();
+        let m_rem = budget.start(&rem_fact).ok_or(ChunkingError::Dimension)?;
+        let b_mul = budget.start(&mul_fact).ok_or(ChunkingError::Dimension)?;
+
+        // Seed (2^24 + 3, 3 * 2^22 - 1), one REM below W = 2^35 inside the 2^25 height bucket.
+        let seed_rem = (1_u64 << 24) + 3;
+        let seed_mul = (3_u64 << 22) - 1;
+        budget.add(m_rem, seed_rem);
+        budget.add(b_mul, seed_mul);
+        assert_eq!(budget.m_records, seed_rem);
+        assert_eq!(budget.headroom(m_rem, seed_rem), 0);
+        assert_eq!(budget.headroom(b_mul, seed_mul), 0);
+
+        let mut thresholds = Thresholds::new(&budget, false)?;
+        let mut covered_m = 0;
+        assert!(!thresholds.covers(m_rem, 1, &mut covered_m));
+        assert!(!thresholds.covers(b_mul, 1, &mut covered_m));
+        assert_eq!(covered_m, 0);
+
+        // Two REMs in one overlay: step 1 hits W = 2^35, step 2 crosses inside the same bucket.
+        let mut overlay = vec![0_u64; width];
+        let mut overlay_m = 0;
+        overlay[m_rem] = 1;
+        let step1 = budget.transition(Some(m_rem), &overlay, &mut overlay_m)?;
+        assert!(step1.fits);
+        assert!(!step1.domain_growth);
+        assert_eq!(step1.count, seed_rem + 1);
+        assert_eq!(step1.m_total, seed_rem + 1);
+        assert_eq!(overlay_m, 1);
+
+        overlay[m_rem] = 2;
+        let step2 = budget.transition(Some(m_rem), &overlay, &mut overlay_m)?;
+        assert!(!step2.fits);
+        assert!(!step2.domain_growth);
+        assert_eq!(step2.count, seed_rem + 2);
+        assert_eq!(step2.m_total, seed_rem + 2);
+        assert_eq!(overlay_m, 2);
+        // Aborting the refused overlay leaves the base counts untouched.
+        assert_eq!(budget.counts[m_rem], seed_rem);
+        assert_eq!(budget.counts[b_mul], seed_mul);
+        assert_eq!(budget.m_records, seed_rem);
+
+        // Commit the accepted prefix to (2^24 + 4, 3 * 2^22 - 1), where W = 2^35 exactly.
+        let mut one_rem = vec![0_u64; width];
+        one_rem[m_rem] = 1;
+        let mut m_added = 0;
+        let commit_step = budget.transition(Some(m_rem), &one_rem, &mut m_added)?;
+        assert!(commit_step.fits && !commit_step.domain_growth);
+        thresholds.refresh(&budget, m_rem, &commit_step);
+        budget.commit_overlay(&one_rem, &[u8::try_from(m_rem)?], m_added, &mut thresholds);
+        let exact_rem = (1_u64 << 24) + 4;
+        assert_eq!(budget.counts[m_rem], exact_rem);
+        assert_eq!(budget.counts[b_mul], seed_mul);
+        assert_eq!(budget.m_records, exact_rem);
+        assert_eq!(budget.headroom(m_rem, exact_rem), 0);
+        assert!(budget.fits_single());
+
+        let prefix_entries = RecordEntries::new([
+            RecordEntry::new(
+                RecordType::M(MOpcode::REM),
+                u32::try_from(exact_rem)?,
+                Some(u32::try_from(exact_rem)?),
+            )?,
+            RecordEntry::new(
+                RecordType::Bigint(flavour),
+                u32::try_from(seed_mul)?,
+                Some(u32::try_from(seed_mul)?),
+            )?,
+        ])?;
+        assert_eq!(row.check_capacities(26, &prefix_entries), Ok(()));
+
+        // One more REM in the same height bucket must refuse on every entry with no mutation.
+        let mut m_added = 0;
+        let refused = budget.transition(Some(m_rem), &one_rem, &mut m_added)?;
+        assert!(!refused.fits);
+        assert!(!refused.domain_growth);
+        assert_eq!(refused.count, exact_rem + 1);
+        assert_eq!(refused.m_total, exact_rem + 1);
+        assert_eq!(m_added, 1);
+        assert!(budget.check_added(&one_rem, false).is_none());
+        assert!(!budget.commit_checked_segment(&Census::default(), &one_rem, None));
+        assert!(!budget.accept(&rem_fact));
+        assert_eq!(budget.counts[m_rem], exact_rem);
+        assert_eq!(budget.counts[b_mul], seed_mul);
+        assert_eq!(budget.m_records, exact_rem);
+
+        // Restarting a fresh chunk accepts the carried REM operation.
+        assert!(budget.restart(&[], &rem_fact));
+        assert_eq!(budget.counts[m_rem], 1);
+        assert_eq!(budget.counts[b_mul], 0);
+        assert_eq!(budget.m_records, 1);
+        assert!(budget.fits_single());
+        Ok(())
+    }
+
+    // keep: (e) a ladder Xbigint budget refuses a combined rounded W crossing, keeps the prefix valid, restarts, and rejects an oversized zero-live pin
+    #[test]
+    fn xbigint_ladder_budget_refuses_combined_rounded_crossing_and_oversized_pin(
+    ) -> Result<(), Box<dyn Error>> {
+        use crate::continuation::{EdgeRefusal, RunProfile};
+        use crate::error::CapacityError;
+        use binary_jolt_arith::bytecode::Mode;
+        use binary_jolt_arith::family::capacity::{RecordEntries, RecordEntry};
+        use binary_jolt_arith::{Addon, TraceExponent, Variant};
+        use binary_jolt_isa::BigintFlavour;
+        use binary_jolt_verifier::admission::descriptor::{rows, DomainError};
+
+        let row = rows::scoped_eth_block(Configuration::ALL_ON.with(Addon::Xbigint))?;
+        let flavour = BigintFlavour::from_slot(0, false).ok_or(ChunkingError::Dimension)?;
+        let bytecode = [
+            BytecodeRow {
+                mode: Mode::for_source(MOpcode::REM.source_kind()),
+                ..Default::default()
+            },
+            BytecodeRow {
+                variant: Some(Variant::ADVICE),
+                call: Some(MemoryCall::Bigint(flavour)),
+                ..Default::default()
+            },
+        ];
+        let rem_fact = CycleFacts::default();
+        let mul_fact = CycleFacts {
+            bytecode_index: 1,
+            ..Default::default()
+        };
+        let mut budget =
+            RecordBudget::new(&bytecode, &row, 26)?.with_ladder(TraceExponent::literal::<26>());
+        let width = budget.counts.len();
+        let m_rem = budget.start(&rem_fact).ok_or(ChunkingError::Dimension)?;
+        let b_mul = budget.start(&mul_fact).ok_or(ChunkingError::Dimension)?;
+
+        // Seed (4 * 2^22, 10 * 2^20): reserved W = 14 * 2^31.
+        // REM + 1 rounds to 5 * 2^22 (W = 15 * 2^31); MulMod + 1 rounds to 12 * 2^20 (W = 16 * 2^31);
+        // both round to W = 17 * 2^31 > 2^35 while live counts, scalar caps, and cycles all fit.
+        let base_rem = 4_u64 << 22;
+        let base_mul = 10_u64 << 20;
+        let next_rem = 5_u64 << 22;
+        let next_mul = 12_u64 << 20;
+        budget.add(m_rem, base_rem);
+        budget.add(b_mul, base_mul);
+        assert_eq!(rounded(base_rem + 1), Some(next_rem));
+        assert_eq!(rounded(base_mul + 1), Some(next_mul));
+        assert!(next_rem <= budget.limits.domains[m_rem]);
+        assert!(next_mul <= budget.limits.domains[b_mul]);
+        assert!(next_rem <= budget.limits.m_records);
+        assert!(next_rem + next_mul <= (1_u64 << 26));
+
+        let mut live_m = [0_u64; MOpcode::ALL.len()];
+        live_m[MOpcode::REM as usize] = base_rem + 1;
+        let mut live_b = [0_u64; BIGINT_CLASSES];
+        live_b[0] = base_mul + 1;
+        assert_eq!(
+            check_integer_record_law(row.fields().configuration, &live_m, &live_b),
+            Ok(())
+        );
+
+        let mut one_rem = vec![0_u64; width];
+        one_rem[m_rem] = 1;
+        let mut one_mul = vec![0_u64; width];
+        one_mul[b_mul] = 1;
+        let mut both = vec![0_u64; width];
+        both[m_rem] = 1;
+        both[b_mul] = 1;
+
+        assert!(budget.fits(m_rem, 1));
+        assert_eq!(budget.check_added(&one_rem, false), Some(1));
+        assert!(budget.fits(b_mul, 1));
+        assert_eq!(budget.check_added(&one_mul, false), Some(0));
+        assert_eq!(budget.check_added(&both, false), None);
+        assert!(!budget.commit_checked_segment(&Census::default(), &both, None));
+        assert!(!budget.accept_all(&[rem_fact, mul_fact]));
+        assert_eq!(budget.counts[m_rem], base_rem);
+        assert_eq!(budget.counts[b_mul], base_mul);
+        assert_eq!(budget.m_records, base_rem);
+
+        // Overlay probe: REM alone passes (15), then MulMod fails (17); abort leaves base intact.
+        let mut thresholds = Thresholds::new(&budget, false)?;
+        let mut overlay = vec![0_u64; width];
+        let mut overlay_m = 0;
+        overlay[m_rem] = 1;
+        let tr1 = budget.transition(Some(m_rem), &overlay, &mut overlay_m)?;
+        assert!(tr1.fits && tr1.domain_growth);
+        assert_eq!(tr1.count, base_rem + 1);
+        assert_eq!(tr1.m_total, base_rem + 1);
+        assert_eq!(overlay_m, 1);
+        thresholds.refresh(&budget, m_rem, &tr1);
+
+        overlay[b_mul] = 1;
+        let tr2 = budget.transition(Some(b_mul), &overlay, &mut overlay_m)?;
+        assert!(!tr2.fits && tr2.domain_growth);
+        assert_eq!(tr2.count, base_mul + 1);
+        assert_eq!(tr2.m_total, base_rem + 1);
+        assert_eq!(overlay_m, 1);
+        assert_eq!(budget.counts[m_rem], base_rem);
+        assert_eq!(budget.counts[b_mul], base_mul);
+        assert_eq!(budget.m_records, base_rem);
+
+        // Commit the REM prefix via overlay, then replay MulMod and verify no partial mutation.
+        let mut commit_thresholds = Thresholds::new(&budget, false)?;
+        let mut m_added = 0;
+        let tr_commit = budget.transition(Some(m_rem), &one_rem, &mut m_added)?;
+        assert!(tr_commit.fits);
+        commit_thresholds.refresh(&budget, m_rem, &tr_commit);
+        budget.commit_overlay(
+            &one_rem,
+            &[u8::try_from(m_rem)?],
+            m_added,
+            &mut commit_thresholds,
+        );
+        assert_eq!(budget.counts[m_rem], base_rem + 1);
+        assert_eq!(budget.counts[b_mul], base_mul);
+        assert_eq!(budget.m_records, base_rem + 1);
+        assert!(!budget.accept(&mul_fact));
+        assert_eq!(budget.counts[m_rem], base_rem + 1);
+        assert_eq!(budget.counts[b_mul], base_mul);
+        assert_eq!(budget.m_records, base_rem + 1);
+
+        // The committed prefix's reserved capacities pass the verifier; the combined shape fails.
+        let reserved = budget.totals().reserved().census()?;
+        assert_eq!(reserved.m[MOpcode::REM as usize], next_rem);
+        assert_eq!(reserved.bigint[0], base_mul);
+        let prefix_entries = RecordEntries::new([
+            RecordEntry::new(
+                RecordType::M(MOpcode::REM),
+                u32::try_from(next_rem)?,
+                Some(u32::try_from(base_rem + 1)?),
+            )?,
+            RecordEntry::new(
+                RecordType::Bigint(flavour),
+                u32::try_from(base_mul)?,
+                Some(u32::try_from(base_mul)?),
+            )?,
+        ])?;
+        assert_eq!(row.check_capacities(26, &prefix_entries), Ok(()));
+        let oversized_entries = RecordEntries::new([
+            RecordEntry::new(
+                RecordType::M(MOpcode::REM),
+                u32::try_from(next_rem)?,
+                Some(0),
+            )?,
+            RecordEntry::new(
+                RecordType::Bigint(flavour),
+                u32::try_from(next_mul)?,
+                Some(0),
+            )?,
+        ])?;
+        assert_eq!(
+            row.check_capacities(26, &oversized_entries),
+            Err(DomainError::Resource("bigint records"))
+        );
+
+        // Restarting accepts the carried MulMod on the successor chunk.
+        assert!(budget.restart(&[], &mul_fact));
+        assert_eq!(budget.counts[m_rem], 0);
+        assert_eq!(budget.counts[b_mul], 1);
+        assert_eq!(budget.m_records, 0);
+        assert_eq!(budget.totals().reserved().census()?.bigint[0], 1);
+
+        // Reject the oversized pin with zero live counts in RunProfile::resolve and pin_capacities.
+        let oversized_profile = CapacityProfile::from_capacities([
+            (RecordType::M(MOpcode::REM), u32::try_from(next_rem)?),
+            (RecordType::Bigint(flavour), u32::try_from(next_mul)?),
+        ])?;
+        let refused_profile = RunProfile::resolve(&row, 26, Some(oversized_profile.clone()));
+        assert!(matches!(
+            &refused_profile,
+            Err(ChunkingError::ProfileRefused {
+                single: EdgeRefusal::Verifier(single),
+                continuation: Some(EdgeRefusal::Verifier(continuation)),
+            }) if matches!(
+                **single,
+                ChunkingError::Capacity(CapacityError::Resource("bigint records"))
+            ) && matches!(
+                **continuation,
+                ChunkingError::Capacity(CapacityError::Resource("bigint records"))
+            )
+        ));
+        assert!(matches!(
+            budget.pin_capacities(&row, 26, &oversized_profile),
+            Err(ChunkingError::Capacity(CapacityError::Resource(
+                "bigint records"
+            )))
+        ));
+        assert!(budget.registered_configuration.is_some());
         Ok(())
     }
 }

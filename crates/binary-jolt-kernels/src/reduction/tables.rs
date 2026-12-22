@@ -40,6 +40,12 @@ pub(super) fn fill_table<const K: usize>(
     }
 }
 
+#[inline(always)]
+fn xor4<const K: usize>(a: [F128; K], b: [F128; K], c: [F128; K], d: [F128; K]) -> [F128; K] {
+    use crate::simd::xor;
+    xor(xor(a, b), xor(c, d))
+}
+
 struct WordView<'a, const K: usize> {
     word: usize,
     tables: &'a [[[F128; K]; 256]; 8],
@@ -283,17 +289,14 @@ impl<const K: usize> GroupViews<'_, K> {
                     let b1 = tables[1][((lo >> 8) & 0xff) as usize];
                     let b2 = tables[2][((lo >> 16) & 0xff) as usize];
                     let b3 = tables[3][(lo >> 24) as usize];
-                    let mut value =
-                        std::array::from_fn::<F128, K, _>(|s| b0[s] + b1[s] + b2[s] + b3[s]);
+                    let mut value = xor4(b0, b1, b2, b3);
                     let hi = (word >> 32) as u32;
                     if hi != 0 {
                         let b4 = tables[4][(hi & 0xff) as usize];
                         let b5 = tables[5][((hi >> 8) & 0xff) as usize];
                         let b6 = tables[6][((hi >> 16) & 0xff) as usize];
                         let b7 = tables[7][(hi >> 24) as usize];
-                        for s in 0..K {
-                            value[s] += b4[s] + b5[s] + b6[s] + b7[s];
-                        }
+                        value = crate::simd::xor(value, xor4(b4, b5, b6, b7));
                     }
                     for (destination, value) in destinations.iter_mut().zip(value) {
                         destination[cycle] += value;

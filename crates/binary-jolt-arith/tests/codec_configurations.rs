@@ -60,7 +60,7 @@ fn bigint_profiles_add_only_the_advice_and_exit_lanes() {
         let new = old.with(Addon::Xbigint);
         let extra = usize::from(!old.adv()) + usize::from(!old.ap());
         assert_eq!(new.live_lanes(), old.live_lanes() + extra);
-        assert_eq!(new.max_log_bytecode(), 24);
+        assert_eq!(new.max_log_bytecode(), 28);
         let layout = LaneLayout::new(new);
         assert_eq!(layout.used(), new.live_lanes());
         assert_eq!(new.consumer_tags(), old.consumer_tags() + extra);

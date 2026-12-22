@@ -3,7 +3,7 @@ import BinaryJoltQed.Spec.Proofs.Rectangles
 /-!
 # Space for the largest-first allocation
 
-At the last allowed doubling there are sixteen new sheets. Every remaining segment
+At the last allowed doubling there are eight new sheets. Every remaining segment
 fits in the new block. Cutting out a segment leaves strips at least as large as
 that segment, so their entire area remains usable by every later request.
 -/
@@ -104,7 +104,7 @@ def demand (todo : List (ℕ × ℕ)) := (todo.map fun x => 2 ^ x.2).sum
 
 /-- At the sheet limit each remaining size can still use enough free area for the whole tail. -/
 private def Room (t : ℕ) (s : Allocation) (todo : List (ℕ × ℕ)) :=
-  s.logRows ≤ t + 5 ∧ (s.logRows = t + 5 →
+  s.logRows ≤ t + 4 ∧ (s.logRows = t + 4 →
     ∀ seg ∈ todo, demand todo ≤ usable seg.2 s.free)
 
 /-- Cutting an eligible rectangle spends exactly the current request's area. -/
@@ -129,14 +129,14 @@ private theorem roomCut {t : ℕ} {todo : List (ℕ × ℕ)} {i size rows : ℕ}
     w, small.trans fits, ↓reduceIte] at before area ⊢
   omega
 
-/-- Largest-first packing needs at most five doublings for 4096 columns of segments. -/
-theorem packingFits {t used : ℕ} {todo : List (ℕ × ℕ)} (limit : t ≤ 26)
+/-- Largest-first packing needs at most four doublings for 2048 columns of segments. -/
+theorem packingFits {t used : ℕ} {todo : List (ℕ × ℕ)} (limit : t ≤ 28)
     (sorted : todo.Pairwise fun x y => y.2 ≤ x.2)
-    (budget : demand todo ≤ 2 ^ (8 + (t + 4))) :
+    (budget : demand todo ≤ 2 ^ (8 + (t + 3))) :
     ∃ s, todo.foldlM Allocation.assign ⟨t, spareRectangles t used, []⟩ = some s ∧
-      s.logRows ≤ t + 5 := by
+      s.logRows ≤ t + 4 := by
   suffices ∀ initial, Room t initial todo →
-      ∃ s, todo.foldlM Allocation.assign initial = some s ∧ s.logRows ≤ t + 5 from
+      ∃ s, todo.foldlM Allocation.assign initial = some s ∧ s.logRows ≤ t + 4 from
     this _ ⟨by dsimp; omega, by dsimp; omega⟩
   induction todo with
   | nil => exact fun s h => ⟨s, rfl, h.1⟩
@@ -144,7 +144,7 @@ theorem packingFits {t used : ℕ} {todo : List (ℕ × ℕ)} (limit : t ≤ 26)
     obtain ⟨i, size⟩ := seg
     intro s room
     obtain ⟨smaller, tail⟩ := List.pairwise_cons.mp sorted
-    have cost : 2 ^ size + demand todo ≤ 2 ^ (8 + (t + 4)) := budget
+    have cost : 2 ^ size + demand todo ≤ 2 ^ (8 + (t + 3)) := budget
     have next := ih tail ((Nat.le_add_left _ _).trans cost)
     rw [List.foldlM_cons, assign_eq]
     cases chosen : best s size with
@@ -156,7 +156,7 @@ theorem packingFits {t used : ℕ} {todo : List (ℕ × ℕ)} (limit : t ≤ 26)
       exact (room.2 top x hx).trans_eq (((List.perm_cons_erase mem).map _).sum_eq)
     | none =>
       have current := room.1
-      have below : s.logRows < t + 5 := by
+      have below : s.logRows < t + 4 := by
         by_contra! atTop
         have no := room.2 (le_antisymm current atTop) (i, size) List.mem_cons_self
         change 2 ^ size + demand todo ≤ usable size s.free at no
@@ -166,7 +166,7 @@ theorem packingFits {t used : ℕ} {todo : List (ℕ × ℕ)} (limit : t ≤ 26)
       have sizeLe := (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp
         ((Nat.le_add_right _ _).trans cost)
       let k := max s.logRows (size - 8)
-      have height : k + 1 ≤ t + 5 := by unfold k; omega
+      have height : k + 1 ≤ t + 4 := by unfold k; omega
       dsimp only
       rw [ite_eq_left (show k + 1 ≤ maxLogRows by unfold maxLogRows; omega)]
       apply next
@@ -178,8 +178,8 @@ theorem packingFits {t used : ℕ} {todo : List (ℕ × ℕ)} (limit : t ≤ 26)
         rcases List.mem_cons.mp hx with rfl | hx
         · exact le_rfl
         · exact smaller _ hx
-      change k + 1 = t + 5 at top
-      have area : (sheet k).logCells = 8 + (t + 4) := by simp only [sheet, Rect.logCells]; omega
+      change k + 1 = t + 4 at top
+      have area : (sheet k).logCells = 8 + (t + 3) := by simp only [sheet, Rect.logCells]; omega
       simp only [usable, List.map_cons, List.sum_cons, le.trans sizeLe, ↓reduceIte, area]
       exact budget.trans (Nat.le_add_right _ _)
 

@@ -116,6 +116,39 @@ fn scaled_lane_weights_share_the_unscaled_contraction() {
     assert_eq!(contractions.values.len(), 1);
 }
 
+// keep: (c) neighboring lane terms can share the point, row, both, or neither
+#[test]
+fn adjacent_lane_contractions_match_fresh_evaluation() {
+    let record = point(29, 5);
+    let bits = point(7, WORD_BITS);
+    let point = PointSlice::new(point(23, 3));
+    let table = Arc::new((1..=256).map(F128::from_raw).collect::<Vec<_>>());
+    let mut cache = WeightContractions::default();
+    for (start, len, row, low_log) in [
+        (0, 3, 0, 1),
+        (0, 3, 2, 1),
+        (16, 3, 2, 1),
+        (16, 2, 2, 1),
+        (16, 2, 2, 0),
+        (16, 2, 2, 0),
+    ] {
+        let tensor = OmegaTensor::on_rows(
+            start,
+            point.prefix(len),
+            TableBits::Word,
+            Arc::clone(&table),
+            row,
+            low_log,
+        )
+        .unwrap();
+        let weight = Omega::tensors(vec![tensor]).unwrap();
+        assert_eq!(
+            cache.evaluate(&weight, &record, &bits).unwrap(),
+            weight.evaluate(&record, &bits).unwrap()
+        );
+    }
+}
+
 // keep: (c) a 64-row table window contracts its shared bit row once in the cache
 #[test]
 fn table_window_contracts_shared_bit_row_once_in_cache() {

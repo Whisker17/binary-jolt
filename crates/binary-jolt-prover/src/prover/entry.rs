@@ -174,6 +174,25 @@ pub fn prove_owned<S: BitsCommitmentProver>(
         proving,
         &preprocessing.registered_parameters()?,
         observe,
+        |admission, witness| {
+            let _drop = tracing::info_span!("rv64i.witness_drop").entered();
+            // Release bits inline and defer only unshared replay columns.
+            #[cfg(target_os = "linux")]
+            let columns = match &witness.trace {
+                WitnessTrace::Narrow(trace)
+                    if statement.continuation.is_none() && witness.cycle_count() >= 1 << 20 =>
+                {
+                    trace.trace.column_identity().upgrade()
+                }
+                _ => None,
+            };
+            drop(admission);
+            drop(witness);
+            #[cfg(target_os = "linux")]
+            if let Some(columns) = columns.and_then(Arc::into_inner) {
+                execution::defer_drop(columns);
+            }
+        },
     )
 }
 
@@ -190,6 +209,7 @@ pub(crate) fn prove_cpu_owned<S: BitsCommitmentProver>(
     proving: &impl ProvingBackend,
     parameters: &S::TraceParameters,
     mut observe: impl FnMut(&'static str),
+    retire: impl FnOnce(WitnessAdmission, BinaryJoltWitness),
 ) -> Result<Vec<u8>, BinaryJoltProverError> {
     if matches!(&witness.trace, WitnessTrace::Wide(_)) {
         return prove_admitted_in(
@@ -268,9 +288,7 @@ pub(crate) fn prove_cpu_owned<S: BitsCommitmentProver>(
             })
             .map(|(proof, _)| proof)
     };
-    let _drop = tracing::info_span!("rv64i.witness_drop").entered();
-    drop(admission);
-    drop(witness);
+    retire(admission, witness);
     result
 }
 

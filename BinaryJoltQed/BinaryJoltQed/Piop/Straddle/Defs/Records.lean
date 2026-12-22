@@ -195,8 +195,7 @@ inductive Occupancy where
   | both
   deriving DecidableEq, Repr
 
-/-- The number of comparisons, read folds and read tables, one per occupied family.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamPortPlan::readers` at `9780f8d31a` -/
+/-- The number of comparisons, read folds and read tables, one per occupied family. -/
 def Occupancy.readers : Occupancy → ℕ
   | .loadOnly | .storeOnly => 1
   | .both => 2
@@ -369,8 +368,7 @@ def oldWord (record : StraddleRecord) (lane : Fin 2) : BitVec 64 :=
   if lane = 0 then record.oldLow else record.oldHigh
 
 /-- The comparison target of one family: $\sum_g\sum_\ell\beta\,\mathrm{eq}(\rho,(\ell,g))
-\,\mathrm{lift}_b(M_\ell(g))$, from the records' committed old words.
-`crates/binary-jolt-verifier/src/stages/reduce/ports/members.rs::PortFamily::table` at `9780f8d31a` -/
+\,\mathrm{lift}_b(M_\ell(g))$, from the records' committed old words. -/
 def portReadTarget {recordBits : ℕ} (records : Fin (2 ^ recordBits) → Option StraddleRecord)
     (draw : ComparisonDraw recordBits) (b : Fin 6 → F128) : F128 :=
   ∑ recordIndex, ∑ lane : Fin 2,

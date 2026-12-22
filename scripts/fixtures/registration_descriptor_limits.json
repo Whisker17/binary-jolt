@@ -2,7 +2,7 @@
   "limits": {
     "max_log_advice_words": 22,
     "max_log_image_words": 26,
-    "max_scheduled_log_rows": 25,
+    "max_scheduled_log_rows": 29,
     "max_compilation_tiles": 65536,
     "max_compilation_coefficient_entries": 16777216,
     "max_pointer_read_entries": 1048576,

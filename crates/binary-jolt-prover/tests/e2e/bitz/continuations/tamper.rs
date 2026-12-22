@@ -256,7 +256,7 @@ fn keccak_keeps_calls_indivisible_and_rejects_malformed_records() {
 #[test]
 fn benchmark_row_joins_three_chunks_and_rejects_invalid_certificates_or_output() {
     let configuration = RV64IM.with(Addon::Zicclsm).with(Addon::Xkeccak);
-    let row = rows::benchmark(configuration, 2).unwrap();
+    let row = rows::fixture(configuration, 2).unwrap();
     let fixture = Fixture::with_row(&keccak_cut_words(), ProgramMode::Committed, 6, &row);
     let mut run = fixture.prove();
     assert_eq!(run.chunks.len(), 3);

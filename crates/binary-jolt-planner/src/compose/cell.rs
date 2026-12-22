@@ -1,7 +1,7 @@
 use binary_jolt_verifier::program::ProgramMode;
 use thiserror::Error;
 
-use super::{h, kappa_avg, milli_log2, Bound, COMMITTED_KAPPA_MILLI, PUBLIC_KAPPA_MILLI};
+use super::{h, milli_log2, solve, Bound, COMMITTED_KAPPA_MILLI, PUBLIC_KAPPA_MILLI};
 use crate::{
     exact::Dyadic,
     phases::{Phase, Site},
@@ -46,6 +46,11 @@ impl CellInventory {
             max_phase_blocks: self.max_phase_blocks.max(other.max_phase_blocks),
             other_queries: self.other_queries.max(other.other_queries),
         }
+    }
+
+    // As in the continuation ledger, the total covers squeezes across merged windows.
+    fn average_budget(self, bound: &Bound, queries: u64) -> Option<Dyadic> {
+        solve(bound, queries, self.squeezed_blocks, true).map(|(q, _, _)| q)
     }
 
     fn query_bound(self, limits: Self) -> Option<u64> {
@@ -159,7 +164,7 @@ pub fn certify_cell(
     let required = floor(mode);
     bound.eta = h();
     bound.fv = f_star.clone();
-    let measured = kappa_avg(&bound, v).as_ref().map(milli_log2);
+    let measured = inventory.average_budget(&bound, v).as_ref().map(milli_log2);
     let kappa_milli = measured
         .filter(|&milli| milli >= required)
         .ok_or(CellError::Floor { required, measured })?;

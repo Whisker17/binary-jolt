@@ -11,7 +11,7 @@ workspace = true
 [features]
 cuda-plan = ["dep:binary-jolt-cuda"]
 cuda = ["cuda-plan", "binary-jolt-cuda/cuda"]
-nvtx = ["binary-jolt-prover/nvtx"]
+nvtx = ["dep:nvtx", "binary-jolt-prover/nvtx"]
 scoped-eth = ["binary-jolt-verifier/observe-openings"]
 node-row-profile = ["scoped-eth", "binary-jolt-verifier/node-row-profile"]
 test-utils = [
@@ -20,6 +20,11 @@ test-utils = [
   "binary-jolt-prover/profiling",
   "keccak-rv-verifier-guest/host-test-utils",
 ]
+
+[[bench]]
+name = "continuations_cuda"
+harness = false
+required-features = ["test-utils", "cuda-plan"]
 
 [[example]]
 name = "prove_block"
@@ -62,6 +67,9 @@ sha2.workspace = true
 tempfile = "=3.27.0"
 tracing.workspace = true
 binary-jolt-tracer.workspace = true
+nvtx = { version = "=2.1.0", optional = true, default-features = false, features = [
+  "std",
+] }
 
 [target.'cfg(all(unix, any(target_arch = "aarch64", target_arch = "x86_64")))'.dependencies]
 binary-jolt-tracer = { workspace = true, features = ["transpile-experimental"] }
@@ -75,5 +83,27 @@ binary-jolt-arith-test-support = { path = "../binary-jolt-arith/tests/suite/comm
 keccak-rv-verifier-guest = { path = "../binary-jolt-keccak/rv-census/guest", default-features = false, features = [
   "host-test-utils",
 ] }
+binary-jolt-pcs.workspace = true
 binary-jolt-prover = { workspace = true, features = ["test-utils"] }
+binary-jolt-tracer = { workspace = true, features = ["test-utils"] }
+binary-jolt-transcript = { workspace = true, features = ["schedule"] }
+continuation-guests = { path = "../binary-jolt-prover/benches/guests/continuations" }
+jolt-transcript.workspace = true
+thiserror.workspace = true
 tracer = { workspace = true, features = ["std", "test-utils"] }
+tracing-chrome.workspace = true
+tracing-subscriber.workspace = true
+
+[package.metadata.cargo-machete]
+# benches/continuations_cuda.rs includes support modules from binary-jolt-prover
+# by `#[path]`; cargo-machete does not follow those includes.
+ignored = [
+  "binary-jolt-pcs",
+  "binary-jolt-transcript",
+  "continuation-guests",
+  "jolt-transcript",
+  "nvtx",
+  "thiserror",
+  "tracing-chrome",
+  "tracing-subscriber",
+]

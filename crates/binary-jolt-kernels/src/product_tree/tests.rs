@@ -15,6 +15,7 @@ use super::{
 use jolt_field::F128;
 use jolt_poly::{eval_round_wire, UnivariatePoly, WireFormat};
 use jolt_sumcheck::{EqFactoredRound, SumcheckDomain};
+use rayon::ThreadPoolBuilder;
 
 struct Rng(u64);
 
@@ -698,4 +699,53 @@ fn compact_word_layer_matches_stored_children() {
     compact.finish(bind.unwrap()).unwrap();
     dense.finish(bind.unwrap()).unwrap();
     assert_eq!(compact.children().unwrap(), dense.children().unwrap());
+}
+
+// keep: (c) Mixed repeated and distinct groups agree with the full table through the high column bind.
+#[test]
+fn repeated_column_halves_match_explicit_children() {
+    let mut input = Instance::random(8, 14, 923);
+    for row in input.words[1 << 14..1 << 15].as_chunks_mut::<4>().0 {
+        row[0] = 0;
+    }
+    let (lo, hi) = input.words.split_at_mut(1 << 15);
+    for (a, b) in lo.as_chunks::<4>().0.iter().zip(hi.as_chunks_mut::<4>().0) {
+        b[..3].copy_from_slice(&a[..3]);
+        b[3] = 0;
+    }
+    hi[hi.len() - 2] ^= 1;
+    let mut rng = Rng(42);
+    for level in [0, 2] {
+        let mut point = (0..20 - level).map(|_| rng.element()).collect::<Vec<_>>();
+        point[13] = ONE;
+        let (sparse, _) = input.assert_sparse_round_parity(level, 2, &point, &mut rng);
+        assert!(sparse.contains(&true));
+    }
+    // Four groups suffice to parallelize sparse binds in a two-thread pool.
+    let pool = ThreadPoolBuilder::new().num_threads(2).build().unwrap();
+    pool.install(|| {
+        let (_, bank) = ProductForest::prepare(input.leaves(), &[2; 4], true).unwrap();
+        let point = (0..16).map(|_| rng.element()).collect::<Vec<_>>();
+        let mut compact = LayerProver::from_words(bank.unwrap(), 2, &point).unwrap();
+        let stored = LayerChildren::Stored(input.children(4, 4));
+        let mut dense = LayerProver::new(stored, 2, &point).unwrap();
+        let mut bind = None;
+        for round in 0..point.len() {
+            let claim = rng.element();
+            assert_eq!(
+                compact.advance(bind, claim).unwrap(),
+                dense.advance(bind, claim).unwrap()
+            );
+            if round == 1 {
+                assert!(matches!(
+                    compact.stage,
+                    Stage::Materialized(MaterializedLayer::Sparse(_))
+                ));
+            }
+            bind = Some(rng.element());
+        }
+        compact.finish(bind.unwrap()).unwrap();
+        dense.finish(bind.unwrap()).unwrap();
+        assert_eq!(compact.children().unwrap(), dense.children().unwrap());
+    });
 }

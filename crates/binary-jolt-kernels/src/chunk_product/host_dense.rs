@@ -5,7 +5,7 @@ use super::{
 };
 use crate::fold::{DenseFoldError, DenseFoldPlan};
 use crate::par::{CycleChunks, ParError};
-use crate::round::{bind_pair, linear_at_nodes, quadratic_at_nodes};
+use crate::round::{linear_at_nodes, quadratic_at_nodes};
 use crate::source::PresentGroup;
 use jolt_field::{Accumulator, F128Accumulator, F128};
 use jolt_kernel_algorithms::lazy_ra::{LazyFoldedRa, LazyRaError, RoundReader};
@@ -57,7 +57,7 @@ impl DenseWeight {
             .enumerate()
             .map(|(chunk, input)| {
                 if let Some((plan, challenge)) = fold {
-                    plan.bind_chunk(input, |low, high| bind_pair(low, high, challenge))?;
+                    plan.bind_field_chunk::<1>(input, challenge)?;
                 }
                 let mut sums = DenseRoundChunk::<N>::default();
                 let start = chunk * chunk_pairs;

@@ -9,7 +9,7 @@ use binary_jolt_isa::DecodeMode;
 use binary_jolt_verifier::admission::DescriptorPolicy;
 use binary_jolt_verifier::{
     admission::{
-        descriptor::rows::{benchmark, RV64IM_ZICCLSM_XKECCAK},
+        descriptor::rows::{fixture, RV64IM_ZICCLSM_XKECCAK},
         Admission,
     },
     program::ProgramMode,
@@ -39,7 +39,7 @@ pub(super) fn prepare_scale(trace_bits: u8, signed_division: bool) -> RealPrepar
     } else {
         (CONTROL, Configuration::RV64I)
     };
-    let row = benchmark(configuration, 2).unwrap();
+    let row = fixture(configuration, 2).unwrap();
     let admission = Admission::admit(DescriptorPolicy::experimental(), &row.encode()).unwrap();
     let memory = MemoryConfig {
         max_input_size: 8,

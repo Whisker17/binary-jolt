@@ -26,7 +26,7 @@ input. `fixture` links to the input whose trace pads to 2^22 cycles.
 
 | Guest | `--config` | Nullstar | Cycles | Counts |
 | --- | --- | --- | --- | --- |
-| `sha3-chain-xkeccak` | `rv64im-zicclsm-xkeccak` | No | 314 + 642 per hash + 5 per extra count byte | 2^16 to 2^26: 101, 203, 407, 816, 1632, 3266, 6532, 13065, 26132, 52264, 104530 |
+| `sha3-chain-xkeccak` | `rv64im-zicclsm-xkeccak` | No | 313 + 51 per hash + 5 per extra count byte | 2^16 to 2^26: 1278, 2563, 5133, 10273, 20553, 41114, 82234, 164476, 328958, 657923, 1315853 |
 | `fibonacci-u64` | `rv64i` | Yes | About 5 per iteration | 2^22: 838815 |
 | `btreemap-rv64im` | `rv64im` | Yes | 4,192,927 at n = 6237 | 2^22: 6237; 2^24: 22997 |
 | `software-sha3-chain-rv64im` | `rv64im` | Yes | 362 + 6719 per hash + 5 per extra count byte | 2^22: 624 |
@@ -113,11 +113,11 @@ The examples are Jolt's
 [`btreemap`](https://github.com/a16z/jolt/blob/708e6a0519e372065b0f504e31c85fb7fe5b5bba/examples/btreemap/guest/src/lib.rs#L13-L51) at `708e6a05`.
 
 `sha3-chain-xkeccak` copies `keccak.rs` and `keccak/hash.rs` from the
-`jolt-platform` revision in Binary Jolt's `Cargo.lock` (`ccebea2b` when this
+`jolt-platform` revision in Binary Jolt's `Cargo.lock` (`853ab604` when this
 was written) into the guest. On RISC-V the chain calls their
-[`keccak256`](https://github.com/a16z/jolt/blob/ccebea2bf8d68f6b33ce63babed78f459d224c0a/jolt-platform/src/keccak/hash.rs#L190-L194), whose
-[`Intrinsics`](https://github.com/a16z/jolt/blob/ccebea2bf8d68f6b33ce63babed78f459d224c0a/jolt-platform/src/keccak/hash.rs#L35-L54) issue Xkeccak's
-[`keccakf_xor`](https://github.com/a16z/jolt/blob/ccebea2bf8d68f6b33ce63babed78f459d224c0a/jolt-platform/src/keccak.rs#L35-L47). The host build keeps
+[`keccak256`](https://github.com/a16z/jolt/blob/853ab6046d25580d841d7cd7e934d0b0322ebd94/jolt-platform/src/keccak/hash.rs#L338-L341), whose
+[`Intrinsics`](https://github.com/a16z/jolt/blob/853ab6046d25580d841d7cd7e934d0b0322ebd94/jolt-platform/src/keccak/hash.rs#L37-L62) issue Xkeccak's
+[`keccakf`](https://github.com/a16z/jolt/blob/853ab6046d25580d841d7cd7e934d0b0322ebd94/jolt-platform/src/keccak.rs#L22-L30) and [`keccakf_xor`](https://github.com/a16z/jolt/blob/853ab6046d25580d841d7cd7e934d0b0322ebd94/jolt-platform/src/keccak.rs#L33-L47). The host build keeps
 Jolt's `Keccak256::digest`.
 
 `software-sha3-chain-rv64im` replaces Jolt's Keccak-256 inline with RustCrypto

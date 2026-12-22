@@ -1,4 +1,4 @@
-use super::bind_pair;
+use crate::simd::{self, Sums};
 use jolt_field::{Accumulator, F128Accumulator, F128};
 
 /// One chunk of one member's bound pass: the output halves.
@@ -21,11 +21,10 @@ impl Job<'_> {
         let outputs =
             (self.out_a.as_chunks_mut::<2>().0.iter_mut()).zip(self.out_v.as_chunks_mut::<2>().0);
         let pairs = quads.zip(outputs).map(|((a, v), (out_a, out_v))| {
-            *out_a = [bind_pair([a[0], a[1]], r), bind_pair([a[2], a[3]], r)];
-            *out_v = [
-                bind_pair([v[0], v[1]], r) + start,
-                bind_pair([v[2], v[3]], r) + start,
-            ];
+            let [a0, a1, v0, v1] =
+                simd::bind([a[0], a[2], v[0], v[2]], [a[1], a[3], v[1], v[3]], r);
+            *out_a = [a0, a1];
+            *out_v = [v0 + start, v1 + start];
             (*out_a, *out_v)
         });
         sum_pairs::<ONE>(low, high, pairs)
@@ -44,12 +43,7 @@ pub(super) fn bound_quads(column: &[F128], r: F128) -> impl Iterator<Item = [F12
         .0
         .iter()
         .map(move |&[x0, x1, x2, x3, x4, x5, x6, x7]| {
-            [
-                bind_pair([x0, x1], r),
-                bind_pair([x2, x3], r),
-                bind_pair([x4, x5], r),
-                bind_pair([x6, x7], r),
-            ]
+            simd::bind([x0, x2, x4, x6], [x1, x3, x5, x7], r)
         })
 }
 
@@ -64,6 +58,22 @@ pub(super) fn sum_pairs<const ONE: bool>(
     let mut totals = [F128Accumulator::default(); 3];
     for &outer in high {
         let mut inner = [F128Accumulator::default(); 3];
+        #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+        if !ONE && low.len().is_multiple_of(2) {
+            let mut lanes = Sums::default();
+            for &[w, z] in low.as_chunks::<2>().0 {
+                let Some(([a, b], [p, q])) = pairs.next() else {
+                    break;
+                };
+                let ([c, d], [s, t]) = pairs.next().unwrap_or_default();
+                let [a, b, c, d] = simd::mul([a, b, c, d], [w, w, z, z]);
+                lanes.fmadd::<4>([a, a + b, c, c + d], [p, p + q, s, s + t]);
+            }
+            let [a, b, c, d] = lanes.reduce();
+            totals[0].fmadd(outer, a + c);
+            totals[1].fmadd(outer, b + d);
+            continue;
+        }
         for ((a, [v0, v1]), &weight) in pairs.by_ref().take(low.len()).zip(low) {
             let [a0, a1] = a.map(|entry| weight * entry);
             inner[0].fmadd(a0, v0);
@@ -77,4 +87,30 @@ pub(super) fn sum_pairs<const ONE: bool>(
         }
     }
     totals.map(Accumulator::reduce)
+}
+
+/// The nine evaluations on a 3×3 grid split into four corners, four
+/// edge differences and one mixed difference.
+#[derive(Default)]
+pub(super) struct QuadSums {
+    pub(super) corners: Sums,
+    edges: Sums,
+    center: F128Accumulator,
+}
+
+impl QuadSums {
+    #[inline(always)]
+    pub(super) fn add(&mut self, x: [F128; 4], y: [F128; 4]) {
+        let edges = |[a, b, c, d]: [F128; 4]| [a + b, c + d, a + c, b + d];
+        self.corners.fmadd::<4>(x, y);
+        let (u, v) = (edges(x), edges(y));
+        self.edges.fmadd::<4>(u, v);
+        self.center.fmadd(u[0] + u[1], v[0] + v[1]);
+    }
+
+    pub(super) fn reduce(self) -> [[F128; 3]; 3] {
+        let [a, b, c, d] = self.corners.reduce();
+        let [ab, cd, ac, bd] = self.edges.reduce();
+        [[a, ab, b], [ac, self.center.reduce(), bd], [c, cd, d]]
+    }
 }

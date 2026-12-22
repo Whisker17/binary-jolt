@@ -37,11 +37,7 @@ fn bind_window_in_place(cells: &mut [F128], n: usize, r: F128) -> usize {
     let half = n / 2;
     for u in 0..n {
         let row = u * n;
-        for v in 0..half {
-            let a = cells[row + 2 * v];
-            let b = cells[row + 2 * v + 1];
-            cells[row + v] = a + r * (a + b);
-        }
+        crate::simd::fold(&mut cells[row..row + n], r);
     }
     for u in 0..half {
         let row0 = (2 * u) * n;
@@ -127,11 +123,9 @@ fn fill_eq_inline(challenges: &[F128], out: &mut [F128; 32]) -> usize {
     out[0] = F128::from_raw(1);
     let mut len = 1;
     for &r in challenges {
-        for i in 0..len {
-            let high = out[i] * r;
-            out[i + len] = high;
-            out[i] += high;
-        }
+        let (low, high) = out[..2 * len].split_at_mut(len);
+        high.fill(ZERO);
+        crate::simd::split(low, high, r);
         len *= 2;
     }
     len

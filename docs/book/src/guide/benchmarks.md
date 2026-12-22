@@ -49,7 +49,7 @@ milliseconds, the peak resident memory and the proof size.
 
 `--log-t N` sizes the workload so that the padded trace is exactly \\(2^N\\) cycles. The default
 build admits each profile's fixture row under the `release` policy, which allows traces of up to
-\\(2^{20}\\) cycles, or \\(2^{22}\\) for the production configuration. `--threads` and `--samples`
+\\(2^{28}\\) cycles. `--threads` and `--samples`
 default to 1. `--json` writes every sample's measurements, and `--phases`, in a build with the
 `trace-timing` feature, writes the prover's spans as a Chrome trace.
 
@@ -82,13 +82,10 @@ follow leanVM's benchmark: each has its own key, the leanXMSS signers sign one s
 each leanSPHINCS signer signs its own. The driver
 proves one proof, verifies it, and prints the cycles, the Keccak calls, the time of each step, the
 proof size and the peak memory as one JSON line. It admits its registration row under the release
-policy, whose certified row for untrusted advice in a single proof admits traces up to \\(2^{24}\\)
-cycles. That holds every leanXMSS batch that fits `lean-agg.elf`, up to 320 leanSPHINCS signatures,
-or up to 2 SLH-DSA-SHA2 signatures. With
-`--configuration-mask 63`, the driver registers the production block row instead, which release admits
-up to \\(2^{26}\\) cycles at a higher prove cost. With the default mask, `--experimental` admits a test
-row up to \\(2^{28}\\) cycles. With mask 63 it registers the same production block row, still up to
-\\(2^{26}\\) cycles. The record names the policy, the configuration and the row.
+policy, whose certified row for untrusted advice in a single proof admits traces up to \\(2^{28}\\)
+cycles. With `--configuration-mask 63`, the driver registers the production block row instead, which
+release also admits up to \\(2^{28}\\) cycles, at a higher prove cost. The record names the policy,
+the configuration and the row.
 
 The guests follow leanXMSS and leanSPHINCS at leanVM 0d52495, whose hashes have 160-bit outputs.
 `lean-agg.elf` reserves an 8 MiB I/O region, which holds up to 1,542 leanXMSS or 515 leanSPHINCS

@@ -1,6 +1,6 @@
 {
   "variant": "sha3-chain-xkeccak",
-  "sha256": "9c4e089c15c5b7e829a37c626e96bb7d6ed51921f8003b78d8d142822945d08d",
+  "sha256": "5cfebd348ded5813adf634d7e52dd1d784f366dfcc625359ed14b4342c4bde44",
   "description": "Keccak-256 through Binary Jolt's Xkeccak sponge",
   "example": "examples/sha3-chain",
   "function": "sha3_chain",
@@ -12,7 +12,7 @@
     "--cfg",
     "zeroos_backtrace=\"off\"",
     "-C",
-    "link-arg=-T/home/user/eth/guest-build/target/riscv64imac-unknown-none-elf/release/zeroos/sha3-chain-guest/linker.ld",
+    "link-arg=-T/private/tmp/eval-guest-build/target/riscv64imac-unknown-none-elf/release/zeroos/sha3-chain-guest/linker.ld",
     "-Zmacro-backtrace",
     "-C",
     "link-arg=--wrap=__lock",
@@ -42,7 +42,7 @@
   ],
   "e_flags": 0,
   "command": "python3 -B scripts/perf/eval_guests/build.py build --jolt <jolt-repo> --build-dir <build-dir> --out <out> --variant sha3-chain-xkeccak",
-  "platform_commit": "ccebea2bf8d68f6b33ce63babed78f459d224c0a",
+  "platform_commit": "853ab6046d25580d841d7cd7e934d0b0322ebd94",
   "platform_files": [
     "jolt-platform/src/keccak.rs",
     "jolt-platform/src/keccak/hash.rs"

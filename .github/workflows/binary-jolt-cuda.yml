@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches-ignore: [feat/binary-jolt, 'epoch/**']
+    branches-ignore: [main]
   workflow_dispatch:
   schedule:
     - cron: "17 7 * * *"
@@ -22,7 +22,7 @@ env:
 
 concurrency:
   group: binary-jolt-cuda-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  # Branch pushes keep their run so every merge to feat gets a complete result.
+  # Branch pushes keep their run so every merge to main gets a complete result.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -139,7 +139,7 @@ jobs:
           shared-key: proof-suites
           save-if: false
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Test without the cuda feature
@@ -205,7 +205,7 @@ jobs:
             nvcc-production-${{ runner.os }}-${{ runner.arch }}-${{ steps.nvcc-version.outputs.sha256 }}-
             nvcc-v1-${{ runner.os }}-${{ runner.arch }}-cuda13.4-
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       # Native tests that need a device stay ignored on hosted runners.
@@ -261,7 +261,7 @@ jobs:
         with:
           cache: false
       # Test-profile builds of the prover and CUDA crates restore the dependency cache that the
-      # fast proof suites save on feat/binary-jolt pushes (rust-binary-jolt-pr.yml).
+      # fast proof suites save on main pushes (rust-binary-jolt-pr.yml).
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           prefix-key: v0-rust-ubuntu24
@@ -279,7 +279,7 @@ jobs:
             nvcc-production-${{ runner.os }}-${{ runner.arch }}-${{ steps.nvcc-version.outputs.sha256 }}-
             nvcc-v1-${{ runner.os }}-${{ runner.arch }}-cuda13.4-
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       # Single line: scripts/binary-jolt-cuda-inventory.py reads the archived
@@ -302,7 +302,7 @@ jobs:
           if-no-files-found: error
 
   # PRs that change binary-jolt-cuda rebuild the cuda, trace and prover test
-  # binaries from a feat cache; that takes 20-30 minutes on hosted runners.
+  # binaries from the main cache; that takes 20-30 minutes on hosted runners.
   prover-contract-build:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -356,7 +356,7 @@ jobs:
             nvcc-production-${{ runner.os }}-${{ runner.arch }}-${{ steps.nvcc-version.outputs.sha256 }}-
             nvcc-v1-${{ runner.os }}-${{ runner.arch }}-cuda13.4-
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       # Single line: scripts/binary-jolt-cuda-inventory.py reads the archived
@@ -403,7 +403,7 @@ jobs:
         with:
           cache: false
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -444,7 +444,7 @@ jobs:
         with:
           cache: false
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -476,7 +476,7 @@ jobs:
           shared-key: binary-jolt-host-contracts
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
       - name: Install nextest
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2
+        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
         with:
           tool: nextest
       - name: Native package inventory

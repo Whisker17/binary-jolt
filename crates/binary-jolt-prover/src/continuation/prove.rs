@@ -132,9 +132,18 @@ impl<'a, S: BitsCommitmentProver, B: ProvingBackend> ChunkProver<'a, S, B> {
     /// A blocking handoff lets the scout assembler reuse cut k's columns for k + 2.
     #[doc(hidden)]
     pub fn into_overlapped_parts(self) -> (ChunkBuilder<'a, S>, ChunkSealer<'a, S, B>) {
+        self.into_overlapped_parts_with_capacity(1)
+    }
+
+    /// Like [`Self::into_overlapped_parts`], retaining up to `capacity` retired witnesses.
+    #[doc(hidden)]
+    pub fn into_overlapped_parts_with_capacity(
+        self,
+        capacity: usize,
+    ) -> (ChunkBuilder<'a, S>, ChunkSealer<'a, S, B>) {
         let (mut builder, mut sealer) = self.into_parts();
         if builder.assembly.snapshots.is_some() {
-            builder.assembly.retirement = Some(sealer.recycle_columns());
+            builder.assembly.retirement = Some(sealer.recycle_columns(capacity));
         }
         (builder, sealer)
     }

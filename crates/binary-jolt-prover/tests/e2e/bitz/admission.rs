@@ -160,11 +160,15 @@ fn assert_trusted_routes_pending(
 
 /// Rebind only the header digest so the verifier reaches the transcript check under a foreign row.
 fn assert_typed_bigint_binds_the_key_registration(configuration: Configuration) {
-    let (_, prepared, proof) = proved_fixture(configuration, ProgramMode::Committed);
+    let (row, prepared, proof) = proved_fixture(configuration, ProgramMode::Committed);
     let statement = &prepared.statement;
     let key = prepared.preprocessing.key().unwrap();
-    let foreign = rows::advice_fixture(configuration).unwrap();
-    let admission = Admission::admit(DescriptorPolicy::experimental(), &foreign.encode()).unwrap();
+    // Keep the same proof kind and program while changing only the registration.
+    let mut fields = row.fields().clone();
+    fields.sizes.trace_bits = 1 << prepared.witness.trace_exponent().unwrap().get();
+    let foreign = RegistrationDescriptor::new(fields).unwrap();
+    assert_ne!(row.digest(), foreign.digest());
+    let admission = Admission::admit(DescriptorPolicy::release(), &foreign.encode()).unwrap();
     let rebound = ProgramKey::<WhirBits>::new_descriptor(
         &(),
         foreign.digest(),

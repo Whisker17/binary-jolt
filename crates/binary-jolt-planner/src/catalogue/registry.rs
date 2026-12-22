@@ -366,11 +366,7 @@ impl Entry {
                     && !matches!(
                         self.constructor,
                         Constructor::Named(
-                            "advice-fixture"
-                                | "continuation-advice-benchmark"
-                                | "group-benchmark"
-                                | "union-benchmark"
-                                | "node"
+                            "advice-fixture" | "continuation-advice-benchmark" | "node"
                         ) | Constructor::Production
                     ),
                 "the advised route needs an advice descriptor",

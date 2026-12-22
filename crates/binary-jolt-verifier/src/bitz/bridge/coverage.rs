@@ -284,6 +284,14 @@ impl RecordReduction {
     ) -> Result<Vec<TensorClaim>, VerifierError> {
         self.certificate.claims(point, values)
     }
+
+    pub(crate) fn verifier_claims(
+        &self,
+        point: &[F128],
+        values: &[F128],
+    ) -> Result<Vec<TensorClaim>, VerifierError> {
+        self.certificate.claims_with(point, values, true)
+    }
 }
 
 pub struct RecordCheck<'a> {

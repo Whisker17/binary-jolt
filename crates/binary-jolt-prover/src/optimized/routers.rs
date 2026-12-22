@@ -6,6 +6,7 @@ mod cycle;
 pub(crate) mod links;
 use attached::{AttachedReads, RegisterCycleTerms};
 mod exit;
+mod fold;
 mod lane;
 mod shapes;
 

@@ -13,7 +13,6 @@ use crate::hash_suite::{HashSuite, SuiteHasher};
 use crate::program::ProgramMode;
 use crate::{
     commitment::{BitsCommitmentScheme, ByteSink, StaticGeometry, StaticWire},
-    continuation::Continuation,
     transcript::BinaryJoltVerifierTranscript,
 };
 use binary_jolt_arith::{
@@ -232,7 +231,6 @@ impl ProgramMetadata {
         }
         if let Some(index) = self.pad_index {
             if !configuration.ap()
-                || !Continuation::supports_configuration(configuration)
                 || index != self.extent
                 || index
                     .checked_add(1)

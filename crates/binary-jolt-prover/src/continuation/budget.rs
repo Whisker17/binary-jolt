@@ -268,6 +268,7 @@ pub struct RecordBudget {
     reservation: Option<Reservation>,
     m_records: u64,
     xbigint: bool,
+    registered_configuration: Option<Configuration>,
     joint_row: Option<RegistrationDescriptor>,
 }
 
@@ -290,11 +291,13 @@ impl RecordBudget {
                 return Err(DomainError::RecordDomains);
             }
         }
+        let configuration = row.fields().configuration;
         Self::counting(
             bytecode,
             domains,
             Limits::new(limits),
-            row.fields().configuration.xbigint(),
+            configuration.xbigint(),
+            Some(configuration),
             joint.then(|| row.clone()),
         )
     }
@@ -313,7 +316,7 @@ impl RecordBudget {
             domains: vec![u64::MAX; domains.types.len() + 1],
             m_records: u64::MAX,
         };
-        Self::counting(bytecode, domains, limits, xbigint, None)
+        Self::counting(bytecode, domains, limits, xbigint, None, None)
     }
 
     fn counting(
@@ -321,6 +324,7 @@ impl RecordBudget {
         domains: DomainIndex,
         limits: Limits,
         xbigint: bool,
+        registered_configuration: Option<Configuration>,
         joint_row: Option<RegistrationDescriptor>,
     ) -> Result<Self, DomainError> {
         let unknown = u8::try_from(domains.types.len()).map_err(|_| DomainError::RecordDomains)?;
@@ -363,6 +367,7 @@ impl RecordBudget {
             successor_limits: None,
             m_records: 0,
             xbigint,
+            registered_configuration,
             joint_row,
         })
     }
@@ -466,6 +471,14 @@ impl RecordBudget {
         matches!(self.domain_types.get(domain), Some(RecordType::M(_)))
     }
 
+    fn is_bigint(&self, domain: usize) -> bool {
+        matches!(self.domain_types.get(domain), Some(RecordType::Bigint(_)))
+    }
+
+    fn is_integer(&self, domain: usize) -> bool {
+        self.is_m(domain) || self.is_bigint(domain)
+    }
+
     #[cfg(test)]
     fn limit_successor(&mut self, domain: usize, cap: u64) {
         let next = self
@@ -474,19 +487,46 @@ impl RecordBudget {
         Arc::make_mut(next).domains[domain] = cap;
     }
 
+    // A ladder step can exhaust the joint M budget before the live counts reach it.
+    fn m_growth_fits(&self, reservation: &Reservation, growth: u64) -> bool {
+        growth == 0
+            || self
+                .m_domains
+                .iter()
+                .flatten()
+                .map(|&d| reservation.capacity(d))
+                .sum::<u64>()
+                + growth
+                <= self.limits.m_records
+    }
+
     fn fits(&self, domain: usize, added: u64) -> bool {
         let within = |count: u64, limit: u64| count.checked_add(added).is_some_and(|n| n <= limit);
-        self.counts
+        let scalar = self
+            .counts
             .get(domain)
             .zip(self.limits.domains.get(domain))
             .is_some_and(|(&count, &limit)| {
                 within(count, limit)
-                    && self
-                        .reservation
-                        .as_ref()
-                        .is_none_or(|r| r.growth(domain, count + added, limit).is_some())
+                    && self.reservation.as_ref().is_none_or(|r| {
+                        r.growth(domain, count + added, limit)
+                            .is_some_and(|delta| !self.is_m(domain) || self.m_growth_fits(r, delta))
+                    })
             })
-            && (!self.is_m(domain) || within(self.m_records, self.limits.m_records))
+            && (!self.is_m(domain) || within(self.m_records, self.limits.m_records));
+        if !scalar || !self.is_integer(domain) {
+            return scalar;
+        }
+        if let Some(r) = &self.reservation {
+            if self
+                .counts
+                .get(domain)
+                .is_some_and(|&count| count + added <= r.capacity(domain))
+            {
+                return true;
+            }
+        }
+        self.integer_budget_fits(Some((domain, added)), None)
     }
 
     fn add(&mut self, domain: usize, added: u64) {
@@ -663,6 +703,8 @@ impl RecordBudget {
         }
         let mut m_added = 0_u64;
         let mut growth = 0;
+        let mut m_growth = 0;
+        let mut integer_grew = false;
         for (domain, ((&count, &limit), &added)) in self
             .counts
             .iter()
@@ -680,13 +722,31 @@ impl RecordBudget {
             if let Some(r) = &self.reservation {
                 let delta = r.growth(domain, count + added, limit)?;
                 growth += delta;
+                if self.is_m(domain) {
+                    m_growth += delta;
+                }
                 if growth > r.remaining() || (stable_bucket && delta != 0) {
                     return None;
                 }
+                if delta != 0 && self.is_integer(domain) {
+                    integer_grew = true;
+                }
+            } else if added != 0 && self.is_integer(domain) {
+                integer_grew = true;
             }
             if self.is_m(domain) {
                 m_added = m_added.checked_add(added)?;
             }
+        }
+        if self
+            .reservation
+            .as_ref()
+            .is_some_and(|r| !self.m_growth_fits(r, m_growth))
+        {
+            return None;
+        }
+        if integer_grew && !self.integer_budget_fits(None, Some(added)) {
+            return None;
         }
         self.m_records
             .checked_add(m_added)
@@ -716,6 +776,7 @@ impl RecordBudget {
             .zip(&self.limits.domains)
             .all(|(count, limit)| count <= limit)
             && self.m_records <= self.limits.m_records
+            && self.integer_budget_fits(None, None)
     }
 
     /// Starts a successor chunk with the carried facts and `next`; false when they

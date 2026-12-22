@@ -1,6 +1,6 @@
 //! Cache-blocked multi-layer top passes and fused coset-replication pass for [`Encoder`].
 
-use super::{Encoder, PACKED_TILE_BYTES};
+use super::{Encoder, APPLE_ARM64, STRIDED_TILE_BYTES};
 #[cfg(feature = "arch")]
 use crate::arch::ntt::{FullTwiddle, PreparedTwiddle};
 use crate::parallel::par_init_coset_tiles_reuse;
@@ -14,10 +14,15 @@ use std::ops::Range;
 
 #[cfg(all(
     feature = "arch",
-    target_arch = "aarch64",
-    target_feature = "neon",
-    target_feature = "aes",
-    target_endian = "little"
+    any(
+        target_arch = "x86_64",
+        all(
+            target_arch = "aarch64",
+            target_feature = "neon",
+            target_feature = "aes",
+            target_endian = "little"
+        )
+    )
 ))]
 use crate::arch::ntt::butterfly_radix8_origin;
 
@@ -25,7 +30,7 @@ use crate::arch::ntt::butterfly_radix8_origin;
 // fuse all top layers into a single DRAM pass.
 pub(crate) const FUSED_LAYERS: usize = 6;
 pub(super) const FUSED_ROWS: usize = 1 << FUSED_LAYERS;
-// All rows of one fused tile; keeps in-place tiles in L1/L2 without excessive fragmentation.
+// Smaller tiles bound scratch space when the first pass needs a coset copy.
 pub(crate) const FUSED_TILE_BYTES: usize = 1 << 16;
 
 // At most this many pieces per thread in one fused pass. Every split spends
@@ -152,7 +157,7 @@ impl<F: OpeningField> Encoder<'_, F> {
     ) {
         let rows = 1usize << layers.len();
         let row_len = lanes << layers.start;
-        let tile = (FUSED_TILE_BYTES / (rows * std::mem::size_of::<F>())).clamp(1, row_len);
+        let tile = (STRIDED_TILE_BYTES / (rows * std::mem::size_of::<F>())).clamp(1, row_len);
         let shape = FusedShape {
             rows,
             row_len,
@@ -450,10 +455,15 @@ impl<F: OpeningField> Encoder<'_, F> {
 
     #[cfg(all(
         feature = "arch",
-        target_arch = "aarch64",
-        target_feature = "neon",
-        target_feature = "aes",
-        target_endian = "little"
+        any(
+            target_arch = "x86_64",
+            all(
+                target_arch = "aarch64",
+                target_feature = "neon",
+                target_feature = "aes",
+                target_endian = "little"
+            )
+        )
     ))]
     fn radix8_origin(
         buf: &mut [F128],
@@ -481,11 +491,14 @@ impl<F: OpeningField> Encoder<'_, F> {
         twiddles: &[PreparedTwiddle; FUSED_ROWS],
     ) {
         let mut l = layers.end;
-        #[cfg(all(
-            target_arch = "aarch64",
-            target_feature = "neon",
-            target_feature = "aes",
-            target_endian = "little"
+        #[cfg(any(
+            target_arch = "x86_64",
+            all(
+                target_arch = "aarch64",
+                target_feature = "neon",
+                target_feature = "aes",
+                target_endian = "little"
+            )
         ))]
         if layers.len() >= 3
             && layers.len() != 4
@@ -705,8 +718,8 @@ impl Encoder<'_, F128> {
         debug_assert!(row_len.is_multiple_of(2));
         // A streaming commit has no second coset tile. Use that space to
         // double the contiguous read from each of the power-of-two-strided rows.
-        let tile_bytes = if coset_count == 1 {
-            PACKED_TILE_BYTES
+        let tile_bytes = if coset_count == 1 && APPLE_ARM64 {
+            2 * STRIDED_TILE_BYTES
         } else {
             FUSED_TILE_BYTES
         };
@@ -841,11 +854,14 @@ impl TopLayerTwiddles {
                 (active_mask & bits) != 0
             };
             let mut l = self.layers.end;
-            #[cfg(all(
-                target_arch = "aarch64",
-                target_feature = "neon",
-                target_feature = "aes",
-                target_endian = "little"
+            #[cfg(any(
+                target_arch = "x86_64",
+                all(
+                    target_arch = "aarch64",
+                    target_feature = "neon",
+                    target_feature = "aes",
+                    target_endian = "little"
+                )
             ))]
             if self.layers.len() >= 5
                 && (0..8).all(|i| has_range(i * (rows / 8), rows / 8))

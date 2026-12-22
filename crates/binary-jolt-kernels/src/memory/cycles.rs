@@ -14,11 +14,12 @@
 
 mod pairs;
 
-use self::pairs::{bound_quads, quads, sum_pairs, Job};
+use self::pairs::{bound_quads, quads, sum_pairs, Job, QuadSums};
 use crate::error::BinaryJoltKernelError;
 use crate::par::{piece_len, CycleChunks};
 use crate::round::eq::{bind_eq, split_eq};
 use crate::round::RoundError;
+use crate::simd::Sums;
 use jolt_field::{Accumulator, F128Accumulator, F128};
 use jolt_poly::GruenSplitEqPolynomial;
 use jolt_sumcheck::SumcheckError;
@@ -472,7 +473,7 @@ fn constant(values: &[F128]) -> bool {
 struct QuadRun {
     active: bool,
     y: F128,
-    entries: [F128Accumulator; 4],
+    entries: Sums,
     x: F128,
     w: F128,
     flat: F128,
@@ -483,14 +484,14 @@ impl QuadRun {
         Self {
             active: false,
             y: ZERO,
-            entries: [F128Accumulator::default(); 4],
+            entries: Sums::default(),
             x: ZERO,
             w: ZERO,
             flat: ZERO,
         }
     }
 
-    fn flush(&mut self, inner: &mut [[F128Accumulator; 3]; 3], inner_entries: &mut [F128; 4]) {
+    fn flush(&mut self, inner: &mut QuadSums, inner_entries: &mut [F128; 4]) {
         if !self.active {
             return;
         }
@@ -500,18 +501,15 @@ impl QuadRun {
             } else {
                 ZERO
             };
-        let reduced = std::array::from_fn::<F128, 4, _>(|i| self.entries[i].reduce() + wa);
+        let reduced = crate::simd::xor(self.entries.reduce(), [wa; 4]);
         for (sum, value) in inner_entries.iter_mut().zip(reduced) {
             *sum += value;
         }
         if self.y != ZERO {
-            inner[0][0].fmadd(self.y, reduced[0]);
-            inner[0][2].fmadd(self.y, reduced[1]);
-            inner[2][0].fmadd(self.y, reduced[2]);
-            inner[2][2].fmadd(self.y, reduced[3]);
+            inner.corners.fmadd::<4>([self.y; 4], reduced);
         }
         self.active = false;
-        self.entries = [F128Accumulator::default(); 4];
+        self.entries = Sums::default();
         self.w = ZERO;
         self.flat = ZERO;
     }
@@ -525,7 +523,7 @@ fn sum_quads<'a, const A: bool>(
     let mut totals = [[F128Accumulator::default(); 3]; 3];
     let mut entries = [F128Accumulator::default(); 4];
     for &outer in high {
-        let mut inner = [[F128Accumulator::default(); 3]; 3];
+        let mut inner = QuadSums::default();
         let mut inner_entries = [ZERO; 4];
         let mut run = QuadRun::new();
         for ((x, y), &weight) in quads.by_ref().take(low.len()).zip(low) {
@@ -550,9 +548,7 @@ fn sum_quads<'a, const A: bool>(
                             run.w = weight;
                         }
                     } else {
-                        for (sum, &entry) in run.entries.iter_mut().zip(x) {
-                            sum.fmadd(weight, entry);
-                        }
+                        run.entries.fmadd::<4>(*x, [weight; 4]);
                     }
                     continue;
                 }
@@ -560,29 +556,18 @@ fn sum_quads<'a, const A: bool>(
             }
             // The same four weighted entries supply all nine pair products
             // and the correction for an accumulated chunk's starting value.
-            let x = x.map(|entry| weight * entry);
-            let pairs = [
-                ([x[0], x[1]], [y[0], y[1]]),
-                ([x[0] + x[2], x[1] + x[3]], [y[0] + y[2], y[1] + y[3]]),
-                ([x[2], x[3]], [y[2], y[3]]),
-            ];
-            for (sums, ([p, q], [s, t])) in inner.iter_mut().zip(pairs) {
-                sums[0].fmadd(p, s);
-                sums[1].fmadd(p + q, s + t);
-                sums[2].fmadd(q, t);
-            }
+            let x = crate::simd::mul(*x, [weight; 4]);
+            inner.add(x, *y);
             if A {
-                for (sum, entry) in inner_entries.iter_mut().zip(x) {
-                    *sum += entry;
-                }
+                inner_entries = crate::simd::xor(inner_entries, x);
             }
         }
         if A {
             run.flush(&mut inner, &mut inner_entries);
         }
-        for (total, sums) in totals.iter_mut().zip(inner) {
+        for (total, sums) in totals.iter_mut().zip(inner.reduce()) {
             for (total, sum) in total.iter_mut().zip(sums) {
-                total.fmadd(outer, sum.reduce());
+                total.fmadd(outer, sum);
             }
         }
         if A {

@@ -89,7 +89,6 @@ pub fn descriptor(entry: &Entry) -> Result<Option<RegistrationDescriptor>, Catal
     let row = match entry.constructor {
         Constructor::None => return Ok(None),
         Constructor::Fixture => rows::fixture(configuration, mode),
-        Constructor::Named("union-benchmark") => rows::union_benchmark(),
         Constructor::Named(name) => rows::named(name, configuration, mode),
         Constructor::Production if mode == 2 => rows::scoped_eth_block(configuration),
         Constructor::Production => Err(DomainError::NotAdmitted),

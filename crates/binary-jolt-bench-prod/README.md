@@ -18,10 +18,10 @@ peak RSS and proof size in bytes.
 | --- | --- | --- | --- | --- | ---: |
 | `input-loop` | input-loop | Public RV64I | Fixture row, release policy | Unregistered | 6 |
 | `rv64i-public` | sha256-chain | Public RV64I | Fixture row, release policy | Unregistered | 20 |
-| `rv64im` | modmul256 | Committed RV64IM | Not available | Provisional benchmark row | 20 |
+| `rv64im` | modmul256 | Committed RV64IM | Not available | Fixture row | 20 |
 | `all-features-production` | m-keccak-mix-extended | Committed mask 63 | Fixture row, release policy | Unregistered | 20 |
 | `all-features-fixture` | m-keccak-mix-extended | Committed mask 63 | Not available | Fixture row | 20 |
-| `all-on-benchmark` | m-keccak-mix-extended | Committed mask 31 | Not available | Provisional benchmark row | 20 |
+| `all-on-benchmark` | m-keccak-mix-extended | Committed mask 31 | Not available | Fixture row | 20 |
 
 The default build registers the canonical SHA3-256 fixture row for the
 profile's configuration and program mode, and admits it under the release

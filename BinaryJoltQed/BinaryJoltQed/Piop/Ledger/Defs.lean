@@ -331,8 +331,7 @@ def ramProtectGroups (writer : Bool) (logKRam folds : ℕ) : List ChallengeGroup
     group (.linear folds) (if writer then 0 else 1)
 
 /-- The groups of the comparison phase of one comparing family: the point $\rho$ over its lane
-and record bits and its `ports` coefficients $\beta_\pi$, in one relation.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamReadPorts::comparison_groups` at `9780f8d31a` -/
+and record bits and its `ports` coefficients $\beta_\pi$, in one relation. -/
 def comparisonGroups (laneBits recordBits ports : ℕ) : List ChallengeGroup :=
   group (.point (laneBits + recordBits)) 0 ++ group (.linear ports) 0
 
@@ -554,7 +553,6 @@ def straddleParameters (shape : Shape) (family : StraddleFamily) (recordBits : �
 
 /-- Each occupied family compares the two old words of its one port, with one lane bit and
 one coefficient. The read batch folds each comparison once. The store is the only writer.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamReadPorts::comparison_groups` at `9780f8d31a`,
 `crates/binary-jolt-verifier/src/stages/memory/read/verify.rs::RamProtection::groups` -/
 def straddleReads (shape : Shape) (families : List (StraddleFamily × ℕ)) : ReadGrouping :=
   if families.isEmpty then .native else

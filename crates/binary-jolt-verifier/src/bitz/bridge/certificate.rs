@@ -10,13 +10,15 @@ use crate::stages::link::pointer::{
     AuxRead, MirrorCertificate, MirrorCoefficients, PointerFactor, PointerLayout,
 };
 use crate::stages::link::record::ProductTerm;
-use crate::stages::reduce::cycles::family::{RecordWindows, TensorClaim, TensorRead, Window};
+use crate::stages::reduce::cycles::family::{
+    RecordPieces, RecordWindows, SharedTable, TensorClaim, TensorRead, Window, MAX_TABLE_VARIABLES,
+};
 use binary_jolt_arith::family::pointer::packed::{RecordRects, RecordSpan};
 use binary_jolt_arith::family::pointer::Pointer;
 use binary_jolt_arith::integer::placement::RecordPlacement;
 use jolt_field::F128;
 use jolt_verifier::VerifierError;
-use std::ops::Range;
+use std::{ops::Range, sync::Arc};
 
 /// The P7 one-hot, mirror and padding relation of one affine-digit pointer at
 /// a cycle point. The M table's digits and the bigint offsets both certify
@@ -171,11 +173,21 @@ impl PointerCertificate {
         point: &[F128],
         values: &[F128],
     ) -> Result<Vec<TensorClaim>, VerifierError> {
+        self.claims_with(point, values, false)
+    }
+
+    pub(super) fn claims_with(
+        &self,
+        point: &[F128],
+        values: &[F128],
+        fused: bool,
+    ) -> Result<Vec<TensorClaim>, VerifierError> {
         if point.len() != self.tau.len() || values.len() != self.read_count() {
             return Err(failure("pointer certificate endpoint shape mismatch"));
         }
         self.linear_claims(
             point,
+            fused,
             self.relation.reads().zip(values).map(|(read, &value)| {
                 let (first, weights) = read.stored_weights();
                 (first, weights, value + read.constant())
@@ -186,8 +198,17 @@ impl PointerCertificate {
     fn linear_claims<'a>(
         &self,
         point: &[F128],
+        fused: bool,
         forms: impl Iterator<Item = (usize, &'a [F128], F128)>,
     ) -> Result<Vec<TensorClaim>, VerifierError> {
+        if fused
+            && self
+                .spans()
+                .iter()
+                .all(|span| span.log_width as usize <= MAX_TABLE_VARIABLES)
+        {
+            return self.fused_claims(point, forms);
+        }
         let ranks = self.rects.rank_spans().count();
         let mut points = Vec::with_capacity(ranks);
         let mut scales = Vec::with_capacity(ranks);
@@ -249,6 +270,51 @@ impl PointerCertificate {
                         })
                     })
                     .collect::<Result<_, VerifierError>>()?;
+                Ok(TensorClaim { reads, value })
+            })
+            .collect()
+    }
+
+    // A cell span has the same indicator weights across all its rank spans.
+    // RecordPieces applies the high rank selector once per span. Zeros outside
+    // the stored digit interval replace the aligned blocks of the expanded read.
+    fn fused_claims<'a>(
+        &self,
+        point: &[F128],
+        forms: impl Iterator<Item = (usize, &'a [F128], F128)>,
+    ) -> Result<Vec<TensorClaim>, VerifierError> {
+        let rects: Vec<_> = self.spans().iter().map(|s| s.rect).collect();
+        let invalid = || failure("invalid packed pointer span");
+        let pieces =
+            RecordPieces::new(self.rects.ranks(), point.to_vec(), &rects).ok_or_else(invalid)?;
+        let indicators = &self.relation.indicators;
+        forms
+            .map(|(first, weights, value)| {
+                let mut reads = Vec::new();
+                let weights = Arc::new(weights.to_vec());
+                for (segment, span) in self.spans().iter().step_by(pieces.len()).enumerate() {
+                    let width = 1usize << span.log_width;
+                    let base = indicators.start + span.offset as usize;
+                    let start = first.max(base);
+                    let end = (first + weights.len())
+                        .min(base + width)
+                        .min(indicators.end);
+                    if start >= end {
+                        continue;
+                    }
+                    let table = SharedTable::padded(
+                        &weights,
+                        start - first..end - first,
+                        start - base,
+                        width,
+                    )
+                    .ok_or_else(invalid)?;
+                    let mut windows = Vec::with_capacity(2);
+                    windows.push(Window::SharedTable(table));
+                    pieces
+                        .append_fused(&mut reads, segment, windows, 0)
+                        .ok_or_else(invalid)?;
+                }
                 Ok(TensorClaim { reads, value })
             })
             .collect()

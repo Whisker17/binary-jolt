@@ -393,13 +393,13 @@ impl Options {
     fn benchmark_row(&self, cell: &Cell) -> Result<RegistrationDescriptor, DomainError> {
         let configuration = cell.configuration;
         match self.opening {
-            _ if !configuration.m() => rows::benchmark_for_configuration(
+            _ if !configuration.m() => rows::fixture_for_scope(
                 configuration,
                 ProgramMode::Committed,
                 ContinuationScope::SingleOnly,
             ),
             BenchmarkOpening::Default => Err(DomainError::NotAdmitted),
-            BenchmarkOpening::BitZ => rows::benchmark(configuration, 2),
+            BenchmarkOpening::BitZ => rows::fixture(configuration, 2),
         }
     }
 

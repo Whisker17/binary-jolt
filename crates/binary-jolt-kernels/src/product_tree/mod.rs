@@ -37,11 +37,10 @@ use self::{
     pattern::{PairSums, PatternRounds},
     sparse::SparseColumns,
 };
-#[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-use crate::round::bind_pair;
 use crate::round::recipe::{self, Endpoint, EqEndpoint};
 use crate::round::{coefficients_from_nodes, BinaryField, RoundError};
-use jolt_field::{Accumulator, F128Accumulator, Field, F128};
+use crate::simd::{self, bind as fold_row, mul as mul_four, Sums};
+use jolt_field::{Field, F128};
 use std::sync::OnceLock;
 use thiserror::Error;
 
@@ -75,28 +74,7 @@ fn check_arity(arity_log: u32) -> Result<usize, ProductTreeError> {
     }
 }
 
-/// Independent field lanes. The field backend uses NEON PMULL on AArch64,
-/// including a precomputed multiplier for the transposed butterfly.
 type F128x4 = [F128; 4];
-
-#[inline(always)]
-fn mul_four(a: F128x4, b: F128x4) -> F128x4 {
-    std::array::from_fn(|i| a[i] * b[i])
-}
-
-#[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-#[inline(always)]
-fn fold_row<const A: usize>(mut low: [F128; A], mut high: [F128; A], challenge: F128) -> [F128; A] {
-    // (high, low) -> (high + low, low + challenge * (high + low)).
-    F128::transpose_butterfly_assign(&mut high, &mut low, challenge);
-    low
-}
-
-#[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-#[inline(always)]
-fn fold_row<const A: usize>(low: [F128; A], high: [F128; A], challenge: F128) -> [F128; A] {
-    std::array::from_fn(|i| bind_pair(low[i], high[i], challenge))
-}
 
 /// The CPU layer sums the selected endpoint and leading coefficient, then
 /// the values at 2 and 3 for arity four. The leading term is the product of
@@ -112,9 +90,25 @@ fn product_evals(values: &[F128], slopes: &[F128], endpoint: Endpoint) -> [F128;
             [at, da * db, ZERO, ZERO]
         }
         (&[a, b, c, d], &[da, db, dc, dd]) => {
-            let left = pair_evals([a, b], [da, db], endpoint);
-            let right = pair_evals([c, d], [dc, dd], endpoint);
-            mul_four(left, right)
+            #[cfg(all(target_arch = "x86_64", not(feature = "binary-mul-count")))]
+            {
+                let low = [a, b, c, d];
+                let delta = [da, db, dc, dd];
+                let at = match endpoint {
+                    Endpoint::Zero => low,
+                    Endpoint::One => simd::xor(low, delta),
+                };
+                let two = simd::xor(low, simd::mul_x(delta));
+                let three = simd::xor(two, delta);
+                let nodes = |i: usize| [at[i], delta[i], two[i], three[i]];
+                mul_four(mul_four(nodes(0), nodes(1)), mul_four(nodes(2), nodes(3)))
+            }
+            #[cfg(not(all(target_arch = "x86_64", not(feature = "binary-mul-count"))))]
+            {
+                let left = pair_evals([a, b], [da, db], endpoint);
+                let right = pair_evals([c, d], [dc, dd], endpoint);
+                mul_four(left, right)
+            }
         }
         _ => [ZERO; 4],
     }
@@ -135,23 +129,14 @@ fn quadratic_nodes([a, b, c]: [F128; 3], endpoint: Endpoint) -> [F128; 4] {
         Endpoint::Zero => a,
         Endpoint::One => a + delta,
     };
-    // PMULL keeps the four nodes in vector registers through the products.
-    #[cfg(all(target_arch = "aarch64", target_feature = "aes"))]
-    let two = {
-        let mut shifted = F128Accumulator::default();
-        shifted.fmadd_word(b, 2);
-        shifted.fmadd_word(c, 4);
-        a + shifted.reduce()
-    };
-    #[cfg(not(all(target_arch = "aarch64", target_feature = "aes")))]
-    let two = a + (b + c.mul_x()).mul_x();
+    let two = a + simd::double(b + simd::double(c));
     [at, c, two, two + delta]
 }
 
 /// Weighted sums of [`product_evals`] over the pairs of one round.
 #[derive(Clone, Copy, Default)]
 struct RoundSums {
-    lanes: [F128Accumulator; 4],
+    lanes: Sums,
     constant: F128,
 }
 
@@ -168,7 +153,7 @@ impl RoundSums {
             self.add_linear::<A>(weight, low[0], high[0], endpoint);
             return;
         }
-        let slopes: [F128; A] = std::array::from_fn(|h| low[h] + high[h]);
+        let slopes = simd::xor(low, high);
         self.add_of::<A>(weight, product_evals(&low, &slopes, endpoint));
     }
 
@@ -186,25 +171,19 @@ impl RoundSums {
             self.constant += if low == ONE { weight } else { low * weight };
             return;
         }
-        self.lanes[0].fmadd(weight, endpoint.select(low, high));
+        let mut nodes = [endpoint.select(low, high), ZERO, ZERO, ZERO];
         if A == 4 {
             let slope = low + high;
             let two = low + slope.mul_x();
-            self.lanes[2].fmadd(weight, two);
-            self.lanes[3].fmadd(weight, two + slope);
+            nodes[2] = two;
+            nodes[3] = two + slope;
         }
+        self.add_of::<A>(weight, nodes);
     }
 
     #[inline(always)]
     fn add_of<const A: usize>(&mut self, weight: F128, evals: F128x4) {
-        // The four unreduced products share the swapped limbs of the weight.
-        // Each lane reduces once when the equality block closes.
-        self.lanes[0].fmadd(evals[0], weight);
-        self.lanes[1].fmadd(evals[1], weight);
-        if A == 4 {
-            self.lanes[2].fmadd(evals[2], weight);
-            self.lanes[3].fmadd(evals[3], weight);
-        }
+        self.lanes.fmadd::<A>(evals, [weight; 4]);
     }
 
     #[inline(always)]
@@ -214,9 +193,13 @@ impl RoundSums {
 
     fn scaled_of<const A: usize>(self, scale: F128) -> [F128; 4] {
         let padding = sparse::constant_evals(A, self.constant);
+        let reduced = self.lanes.reduce();
+        if A == 4 {
+            return mul_four(simd::xor(reduced, padding), [scale; 4]);
+        }
         std::array::from_fn(|i| {
             if i < A {
-                (self.lanes[i].reduce() + padding[i]) * scale
+                (reduced[i] + padding[i]) * scale
             } else {
                 ZERO
             }
@@ -225,9 +208,7 @@ impl RoundSums {
 }
 
 fn add_evals(left: [F128; 4], right: [F128; 4]) -> [F128; 4] {
-    let [l0, l1, l2, l3] = left;
-    let [r0, r1, r2, r3] = right;
-    [l0 + r0, l1 + r1, l2 + r2, l3 + r3]
+    simd::xor(left, right)
 }
 
 /// A layer's children as [`ProductForest::into_layers`] hands them out.
@@ -551,8 +532,8 @@ impl<'a> LayerProver<'a> {
                 }
             }
             Stage::Words(bank) => {
-                let (dense, evals) = bank.bind(challenge, point, endpoint)?;
-                self.stage = Stage::Materialized(MaterializedLayer::Dense(dense));
+                let (layer, evals) = bank.bind(challenge, point, endpoint)?;
+                self.stage = Stage::Materialized(layer);
                 evals
             }
             Stage::Materialized(layer) => layer.bind(challenge, point, endpoint)?,

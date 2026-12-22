@@ -8,7 +8,7 @@ use crate::plane::DigitWord;
 use crate::stages::hosted::device::{AttachedLinkSpec, HostedDeviceSpec};
 use crate::stages::hosted::HostedProver;
 use crate::stages::router::cycles::links::{
-    missing, LinkCell, LinkCells, LinkGroup, LinkOutput, LinkSource,
+    checked_cycle, missing, LinkCell, LinkCells, LinkGroup, LinkOutput, LinkSource,
 };
 use crate::state::BinaryProofState;
 use binary_jolt_arith::straddle::Family;
@@ -94,18 +94,14 @@ impl<D: DigitWord> BinaryProofState<D> {
 impl LinkCycleTerms {
     /// Rejects an `advice` cycle past the trace.
     pub(crate) fn new(cells: LinkCells, advice: &[usize]) -> Result<Self, SumcheckError<F128>> {
-        if advice
-            .last()
-            .is_some_and(|&cycle| cycle >> cells.rounds != 0)
-        {
-            return Err(missing("an advice cycle past the trace"));
-        }
-        let advice = (advice.par_iter())
-            .map(|&cycle| (cycle, F128::one()))
-            .collect();
+        let mut support = CycleSupport::gather(advice.len(), 1, |index, pushes| {
+            let cycle = checked_cycle(cells.rounds, advice[index])?;
+            pushes.push(0, cycle, F128::one());
+            Ok::<_, SumcheckError<F128>>(())
+        })?;
         Ok(Self {
             cells,
-            advice: CycleSupport::from_entries(advice).map_err(SumcheckError::backend)?,
+            advice: support.swap_remove(0).into_support(),
             links: Vec::new(),
         })
     }

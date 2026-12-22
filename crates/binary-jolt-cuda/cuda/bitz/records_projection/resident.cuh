@@ -127,7 +127,7 @@ struct Borrowed {
     for (unsigned i = 0; i < shape.levels; ++i) {
       const auto n = shape.dimensions[i], r = shape.row_log[i];
       if (!r || r > 12 || r > n || (i && n >= shape.dimensions[i-1]) ||
-          (i+1 == shape.levels && n-r > 6)) return Status::BadPlan;
+          (i+1 == shape.levels && n-r > 13)) return Status::BadPlan;
     }
     if (shape.native && (m.slab != view.p[0] || m.active != expected.active ||
         m.active < shape.native || m.active > (U(1) << 32) ||

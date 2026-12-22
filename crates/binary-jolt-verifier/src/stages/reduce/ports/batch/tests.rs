@@ -561,17 +561,24 @@ fn stacked_span_rects(family: &PortFamily, span_logs: &[u32]) -> (Vec<Rect>, u64
     (rects, row)
 }
 
-// keep: (c) deferred port evaluation matches materialized TerminalPlan on Trace and Weights outputs.
+// keep: (c) compare deferred trace, weight and growth evaluations with materialized claims.
 #[test]
 fn deferred_port_evaluation_matches_materialized_terminal_plan() {
-    use super::deferred::DeferredPortFamily;
+    check_deferred_terminal(&[3], 6);
+    check_deferred_terminal(&[2, 1, 0], 6);
+    check_deferred_terminal(&[2, 1, 0], 1);
+}
+
+fn check_deferred_terminal(span_logs: &[u32], log_t: usize) {
+    use super::deferred::{evaluate_deferred_ports, DeferredPortFamily};
     use crate::stages::link::keccak::RoutedClaims;
+    use crate::stages::reduce::cycles::family::terminal::{CycleTables, TerminalOutput};
     use crate::stages::reduce::cycles::family::{FamilyClaims, FamilyMember};
     use binary_jolt_arith::SHEET_COLUMNS;
 
     let family = keccak_family(&KeccakPartition::Sponge.flavours());
     let records = family.records;
-    let (rects, row) = stacked_span_rects(&family, &[records as u32]);
+    let (rects, row) = stacked_span_rects(&family, span_logs);
     let geometry = PortGeometry {
         id: RamPortPlan::keccak_family(KeccakPartition::Sponge),
         family,
@@ -597,14 +604,13 @@ fn deferred_port_evaluation_matches_materialized_terminal_plan() {
     let deferred = DeferredPortFamily::from_deferred(&geometry, end, sent, record).unwrap();
     let claims = deferred.materialize_claims().unwrap();
 
-    let log_t = 6;
     let total_rows = row.next_power_of_two().max(1u64 << log_t);
     let log_sheets = (total_rows.trailing_zeros() as usize) - log_t;
     let mut deferred_claims = FamilyClaims::default();
     deferred_claims
         .extend_keccak(RoutedClaims {
             claims: Vec::new(),
-            deferred_ports: vec![deferred],
+            deferred_ports: vec![deferred.clone()],
             ram: Vec::new(),
         })
         .unwrap();
@@ -641,6 +647,63 @@ fn deferred_port_evaluation_matches_materialized_terminal_plan() {
         deferred_member.weight_at_cell(0, 0),
         materialized_member.weight_at_cell(0, 0),
     );
+
+    let columns: Vec<_> = random_fields(31).take(SHEET_COLUMNS).collect();
+    let sheets: Vec<_> = random_fields(41).take(1 << log_sheets).collect();
+    let flattened: Vec<_> = sheets
+        .iter()
+        .flat_map(|&sheet| columns.iter().map(move |&col| col * sheet))
+        .collect();
+    let growth = evaluate_deferred_ports(
+        &[deferred],
+        materialized_member.gammas(),
+        &cycle,
+        &mut CycleTables::new(&cycle),
+        &mut TerminalOutput::Growth {
+            columns: &columns,
+            sheets: &sheets,
+        },
+        log_t,
+        log_sheets,
+    )
+    .unwrap();
+    assert_eq!(
+        growth,
+        materialized_member
+            .trace_terminal(&cycle, &flattened)
+            .unwrap()
+    );
+}
+
+// keep: (d) identical Xbigint pointer reads still bind distinct class selectors
+#[test]
+fn bigint_read_cache_preserves_linked_class_members() {
+    use binary_jolt_isa::{BigintFlavour, PortCall};
+
+    let families = [0, 2].map(|class| {
+        let call = PortCall::Bigint(BigintFlavour::from_index(class).unwrap());
+        let mut family = mulmod_family(1, 2);
+        family.lowering = FamilyLowering::new(&[call]).unwrap();
+        family.selector = Selector::Tiles(TileTable::one_class(class, 2, 1).unwrap());
+        PortGeometry {
+            id: RamPortPlan::family(call),
+            family,
+            rects: Vec::new(),
+        }
+    });
+    let exponents = families.each_ref().map(|geometry| (geometry.id, 2));
+    let configuration = Configuration::RV64I.with(Addon::Xbigint);
+    let plan = RamPortPlan::of_configuration(configuration, &exponents).unwrap();
+    let links = PortLinks::new(&plan, &exponents).unwrap();
+    let fields = plan.fields(true);
+    let cache = PortPlanCache::default();
+    let cached = port_schedule_with_links_cached(&families, fields, &links, Some(&cache)).unwrap();
+    let direct = port_schedule_with_links(&families, fields, &links).unwrap();
+    assert!(Arc::ptr_eq(&cached.endpoints[0], &cached.endpoints[1]));
+    assert_ne!(cached.plans[0], cached.plans[1]);
+    assert_eq!(cached.plans, direct.plans);
+    assert_eq!(cached.endpoints, direct.endpoints);
+    assert_eq!(cached.schedule, direct.schedule);
 }
 
 // keep: (b) PortPlanCache hits across differing record widths recompute schedule.parameters from the current family

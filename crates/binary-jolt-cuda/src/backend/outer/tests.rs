@@ -651,7 +651,7 @@ fn rv64i_t26_arena_budget() {
 
     // Padding changes the trace exponent but leaves the halted program and final PC intact.
     let (statement, base, witness, _) = fixture(Configuration::RV64I, SESSION_LOG_T);
-    let row = rows::benchmark(Configuration::RV64I, 2).unwrap();
+    let row = rows::fixture(Configuration::RV64I, 2).unwrap();
     let prep = ProverPreprocessing::<WhirBits>::admitted(
         base.bytecode().clone(),
         base.image(),

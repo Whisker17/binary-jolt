@@ -90,10 +90,6 @@ pub enum Continuation {
     },
 }
 impl Continuation {
-    pub(crate) fn supports_configuration(configuration: Configuration) -> bool {
-        !configuration.zbc() || configuration.m()
-    }
-
     pub fn role(&self) -> Role {
         match self {
             Self::First { .. } => Role::First,
@@ -184,8 +180,7 @@ impl Continuation {
         log_K_ram: u8,
     ) -> Result<(), BinaryJoltVerifierError> {
         let _admitted = TraceExponent::try_from(u64::from(log_T))?;
-        if !Self::supports_configuration(configuration)
-            || configuration.ap() && !has_pad
+        if configuration.ap() && !has_pad
             || log_T < Self::min_log_trace(configuration)
             || log_K_ram > CHUNK_LOG_RAM_MAX
         {

@@ -358,7 +358,7 @@ impl RamVersion {
 
     /// Writes this version into a freshly zeroed dense RAM domain covering its
     /// extent and returns its nonzero `(word, value)` pairs in ascending order
-    /// in a single pass, leaving untouched zero pages unfaulted.
+    /// while leaving untouched zero pages unfaulted.
     pub fn copy_into_zeroed_and_sparse(
         &self,
         ram: &mut [u64],
@@ -375,75 +375,40 @@ impl RamVersion {
         ram: &mut [u64],
         sparse: &mut Vec<(u64, u64)>,
     ) -> Result<(), SegmentError> {
-        const STRIPE_PAGES: usize = 64;
-        const _: () = assert!(TILE_PAGES.is_multiple_of(STRIPE_PAGES));
         sparse.clear();
         let end = usize::try_from(self.nonzero_extent()).map_err(|_| SegmentError::Geometry)?;
-        if end > ram.len() {
-            return Err(SegmentError::Geometry);
-        }
-        if end == 0 {
-            return Ok(());
-        }
-        let page_words = PAGE_WORDS as usize;
-        let stripe_words = STRIPE_PAGES * page_words;
-        let parts: Vec<Vec<(u64, u64)>> = ram[..end]
-            .par_chunks_mut(stripe_words)
+        let dense = ram.get_mut(..end).ok_or(SegmentError::Geometry)?;
+        // Count during the dense copy so each page can write directly to its
+        // ordered range in the recycled buffer without temporary pair vectors.
+        let pages: Vec<_> = dense
+            .par_chunks_mut(PAGE_WORDS as usize)
             .enumerate()
-            .map(|(stripe, dst)| {
-                let first_page = stripe * STRIPE_PAGES;
-                let tile = self
-                    .directory
-                    .get(first_page / TILE_PAGES)
-                    .and_then(Option::as_ref);
-                let Some(tile) = tile else {
-                    return Vec::new();
-                };
-                let tile_offset = first_page % TILE_PAGES;
-                let mut sparse = Vec::new();
-                for (offset_page, target) in dst.chunks_mut(page_words).enumerate() {
-                    let Some(words) = tile.pages[tile_offset + offset_page].as_deref() else {
-                        continue;
-                    };
-                    let len = words.len().min(target.len());
-                    target[..len].copy_from_slice(&words[..len]);
-                    let base = (first_page + offset_page) as u64 * PAGE_WORDS;
-                    for (offset, &word) in words[..len].iter().enumerate() {
-                        if word != 0 {
-                            sparse.push((base + offset as u64, word));
-                        }
-                    }
-                }
-                sparse
+            .map(|(page, dst)| {
+                let words = self.words_from(page * PAGE_WORDS as usize);
+                dst[..words.len()].copy_from_slice(words);
+                (page, words, words.iter().filter(|&&word| word != 0).count())
             })
             .collect();
-        let total: usize = parts.iter().map(Vec::len).sum();
-        if total == 0 {
-            return Ok(());
-        }
-        if sparse.capacity() < total {
-            sparse.reserve_exact(total);
-        }
-        if total < (1 << 16) || parts.len() <= 1 {
-            for part in parts {
-                sparse.extend_from_slice(&part);
-            }
-            return Ok(());
-        }
+        let total = pages.iter().map(|&(_, _, count)| count).sum();
+        sparse.reserve_exact(total);
         let mut dst = &mut sparse.spare_capacity_mut()[..total];
-        let mut slices = Vec::with_capacity(parts.len());
-        for part in parts {
-            let (head, tail) = std::mem::take(&mut dst).split_at_mut(part.len());
-            dst = tail;
-            if !part.is_empty() {
-                slices.push((head, part));
+        let mut slices = Vec::with_capacity(pages.len());
+        for (page, words, count) in pages {
+            if count != 0 {
+                let (head, tail) = dst.split_at_mut(count);
+                dst = tail;
+                slices.push((head, page, words));
             }
         }
-        slices.into_par_iter().for_each(|(head, part)| {
-            let _ = head.write_copy_of_slice(&part);
-            drop(part);
+        slices.into_par_iter().for_each(|(head, page, words)| {
+            let mut filled = 0;
+            for pair in Self::page_nonzero_words((page, words)) {
+                let _ = head[filled].write(pair);
+                filled += 1;
+            }
+            assert_eq!(filled, head.len());
         });
-        // SAFETY: Every disjoint slice was filled with initialized pairs up to `total`.
+        // SAFETY: every slot in the disjoint page ranges was initialized above.
         unsafe { sparse.set_len(total) };
         Ok(())
     }
@@ -751,6 +716,27 @@ mod tests {
         RamVersion, SegmentError, SourceMemory, PAGE_WORDS, RAM_START_ADDRESS, TILE_PAGES,
     };
     use crate::source_trace::ram::RamWords;
+
+    // keep: (c) sparse RAM stays ordered across holes, partial pages and buffer reuse
+    #[test]
+    fn sparse_copy_matches_page_iteration() -> Result<(), SegmentError> {
+        let mut sparse = vec![(1, 1); 4];
+        for n in [80, 3, 0] {
+            let mut flat = vec![0; n * PAGE_WORDS as usize + 7];
+            for (page, words) in flat.chunks_mut(PAGE_WORDS as usize).enumerate() {
+                if page % 3 != 1 {
+                    words.fill(page as u64 + 1);
+                    words[2] = 0;
+                }
+            }
+            let version = RamVersion::from_flat(&flat);
+            let mut dense = vec![0; flat.len()];
+            version.copy_into_zeroed_and_sparse_reusing(&mut dense, &mut sparse)?;
+            assert_eq!(dense, flat);
+            assert_eq!(sparse, version.nonzero_words().collect::<Vec<_>>());
+        }
+        Ok(())
+    }
 
     // keep: (c) even a one-page cut copies RAM on an expansion worker.
     #[test]

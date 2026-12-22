@@ -4507,9 +4507,24 @@ fn pushed_prebank_matches_direct_eval() {
 #[test]
 #[ignore = "requires a CUDA device"]
 fn pushed_prebank_mixed_fold_matches_direct() -> Result<(), GpuError> {
+    check_mixed_fold(2)
+}
+
+// keep: (c) check every shuffled pair at the vector threshold and across two warps.
+#[cfg(feature = "cuda")]
+#[test]
+#[ignore = "requires a CUDA device"]
+fn pushed_prebank_vector_fold_matches_direct() -> Result<(), GpuError> {
+    check_mixed_fold(6)?;
+    check_mixed_fold(7)
+}
+
+#[cfg(feature = "cuda")]
+fn check_mixed_fold(record_bits: usize) -> Result<(), GpuError> {
     use super::{launch_compact_port_materialize_fold2, launch_compact_port_pushed_prebank};
 
-    let prefix = MockPrefix::build(0, 1, 0, 2, 777);
+    let rows = 1usize << record_bits;
+    let prefix = MockPrefix::build(0, 1, 0, record_bits, 777);
     let mut meta = vec![0u32; 4];
     for kind in [CompactFactorClass::Flag, CompactFactorClass::Pushed] {
         meta.extend(
@@ -4531,15 +4546,16 @@ fn pushed_prebank_mixed_fold_matches_direct() -> Result<(), GpuError> {
     let md = shape.table(meta.len(), 0..=0).expect("metadata");
     let pd = shape.table(prefix.fields.len(), 0..=0).expect("prefix");
     let sd = shape.table(state.len(), 0..=0).expect("state");
-    let ad = shape.table(4, 0..=0).expect("bank A");
-    let bd = shape.table(2, 0..=0).expect("bank B");
+    let ad = shape.table(rows, 0..=0).expect("bank A");
+    let bd = shape.table(rows / 2, 0..=0).expect("bank B");
     let fd = shape.table(1, 0..=0).expect("fault");
     let ctx = Device::new(0, &shape)?.begin()?;
     let metadata = DeviceTable::from_host(&ctx, md, &meta)?;
     let weights = DeviceTable::from_host(&ctx, pd, &prefix.fields)?;
     let data = DeviceTable::from_host(&ctx, sd, &state)?;
-    let a = DeviceTable::from_host(&ctx, ad, &[F128::zero(); 4])?;
-    let b = DeviceTable::from_host(&ctx, bd, &[F128::zero(); 2])?;
+    let a = DeviceTable::from_host(&ctx, ad, &vec![F128::zero(); rows])?;
+    let b = DeviceTable::from_host(&ctx, bd, &vec![F128::zero(); rows / 2])?;
+    assert_eq!((a.device().addr() | b.device().addr()) & 15, 0);
     let fault = DeviceTable::from_host(&ctx, fd, &[0u32])?;
     let leases = [
         &metadata.lease,
@@ -4549,7 +4565,7 @@ fn pushed_prebank_mixed_fold_matches_direct() -> Result<(), GpuError> {
         &b.lease,
         &fault.lease,
     ];
-    let mut source = call_source(&[], 1, 4, 2);
+    let mut source = call_source(&[], 1, rows as u32, record_bits as u32);
     source.headers_or_keys = metadata.device();
     source.flavour_base = 0;
     source.ports = 1;
@@ -4565,7 +4581,7 @@ fn pushed_prebank_mixed_fold_matches_direct() -> Result<(), GpuError> {
         challenge: null(),
         fault: fault.device_mut().cast(),
         src_stride: 0,
-        dst_stride: 4,
+        dst_stride: rows as u64,
         cols_at: 4,
         num_cols: 2,
         pushed_cols_at,
@@ -4577,8 +4593,8 @@ fn pushed_prebank_mixed_fold_matches_direct() -> Result<(), GpuError> {
         src_bank: a.device(),
         dst_bank: b.device_mut(),
         challenge: c0.cast(),
-        src_stride: 4,
-        dst_stride: 2,
+        src_stride: rows as u64,
+        dst_stride: (rows / 2) as u64,
         is_fold: 1,
         ..init
     };
@@ -4600,8 +4616,8 @@ fn pushed_prebank_mixed_fold_matches_direct() -> Result<(), GpuError> {
         fault: fault.device_mut().cast(),
         dst_witness_stride: 1,
         dst_pushed_base: 1,
-        dst_pushed_stride: 1,
-        src_pushed_stride: 2,
+        dst_pushed_stride: (rows / 4) as u64,
+        src_pushed_stride: (rows / 2) as u64,
         fold_steps: 2,
         cols_at: 4,
         num_cols: 2,
@@ -4622,9 +4638,122 @@ fn pushed_prebank_mixed_fold_matches_direct() -> Result<(), GpuError> {
     assert_eq!(fault.to_host()?, [0]);
     let bind = |x: F128, y: F128, c: F128| x + c * (x + y);
     let v = |g| prefix.eval(0, false, 0, g);
-    let pushed = bind(bind(v(0), v(1), r), bind(v(2), v(3), r), s);
+    let folded = |j: usize| bind(v(2 * j), v(2 * j + 1), r);
+    for (j, value) in b.to_host()?.into_iter().enumerate() {
+        assert_eq!(value, folded(j), "prebank row {j} of {}", rows / 2);
+    }
     let result = a.to_host()?;
     assert_eq!(result[0], (F128::one() + r) * (F128::one() + s));
-    assert_eq!(result[1], pushed);
+    for j in 0..rows / 4 {
+        assert_eq!(result[1 + j], bind(folded(2 * j), folded(2 * j + 1), s));
+    }
+    Ok(())
+}
+
+// keep: (c) a full pushed column selects vector bind while odd witnesses need distinct tails.
+#[cfg(feature = "cuda")]
+#[test]
+#[ignore = "requires a CUDA device"]
+fn pingpong_vector_bind_tails_match_host() -> Result<(), GpuError> {
+    use super::launch_compact_port_pingpong_bind;
+
+    // 509 live source rows give seven full warps, 31 scalar rows and one untouched slot.
+    const SRC_LIVE: u32 = 509;
+    let mut meta = Vec::new();
+    for (bank_col, kind) in [
+        (0, CompactFactorClass::DictPtr),
+        (1, CompactFactorClass::Flag),
+        (0, CompactFactorClass::Pushed),
+    ] {
+        meta.extend(
+            CompactColDesc {
+                kind: kind as u32,
+                bank_col,
+                data_offset: 1,
+                ..const_one_column()
+            }
+            .to_words(),
+        );
+    }
+    let witness_cols_at = meta.len() as u32;
+    meta.extend([0, 1]);
+    let tables = [f(11), f(13)];
+    let mut state = init_fold_state(SRC_LIVE, 0);
+    let src: Vec<_> = (0..3 * 512).map(f).collect();
+    let mut expected = vec![f(9999); 3 * 256];
+    let mut shape = Shape::new(16, 1, Vec::new());
+    let md = shape.table(meta.len(), 0..=0).expect("metadata");
+    let td = shape
+        .table(tables.len(), 0..=0)
+        .expect("challenge and dictionary tail");
+    let sd = shape.table(state.len(), 0..=0).expect("state");
+    let ad = shape.table(src.len(), 0..=0).expect("bank A");
+    let bd = shape.table(expected.len(), 0..=0).expect("bank B");
+    let fd = shape.table(1, 0..=0).expect("fault");
+    let ctx = Device::new(0, &shape)?.begin()?;
+    let metadata = DeviceTable::from_host(&ctx, md, &meta)?;
+    let weights = DeviceTable::from_host(&ctx, td, &tables)?;
+    let data = DeviceTable::from_host(&ctx, sd, &state)?;
+    let a = DeviceTable::from_host(&ctx, ad, &src)?;
+    let b = DeviceTable::from_host(&ctx, bd, &expected)?;
+    let fault = DeviceTable::from_host(&ctx, fd, &[0u32])?;
+    assert_eq!((a.device().addr() | b.device().addr()) & 15, 0);
+
+    let mut host_fault = 0u32;
+    let host = CompactPingPongBindArgs {
+        pub_tables: tables.as_ptr().cast(),
+        meta: meta.as_ptr().cast(),
+        fold_state: state.as_mut_ptr().cast(),
+        src_bank: src.as_ptr().cast(),
+        dst_bank: expected.as_mut_ptr().cast(),
+        challenge: tables.as_ptr().cast(),
+        fault: &raw mut host_fault,
+        src_witness_stride: 512,
+        dst_witness_stride: 256,
+        src_pushed_base: 2 * 512,
+        src_pushed_stride: 512,
+        dst_pushed_base: 2 * 256,
+        dst_pushed_stride: 256,
+        record_round: 2,
+        record_bits: 11,
+        live: SRC_LIVE * 4,
+        cols_at: 0,
+        num_cols: 3,
+        witness_cols_at,
+        num_witness_cols: 2,
+        num_pushed_cols: 1,
+        split_eq_at: 0,
+        split_eq_count: 0,
+        has_tile: 1,
+        reserved: 0,
+    };
+    // SAFETY: the disjoint banks each hold two padded witnesses and a full pushed column.
+    assert_eq!(unsafe { compact_port_pingpong_bind_host(&host) }, 0);
+    assert_eq!(host_fault, 0);
+    let args = CompactPingPongBindArgs {
+        pub_tables: weights.device(),
+        meta: metadata.device(),
+        fold_state: data.device_mut(),
+        src_bank: a.device(),
+        dst_bank: b.device_mut(),
+        challenge: weights.device(),
+        fault: fault.device_mut().cast(),
+        ..host
+    };
+    let leases = [
+        &metadata.lease,
+        &weights.lease,
+        &data.lease,
+        &a.lease,
+        &b.lease,
+        &fault.lease,
+    ];
+    ctx.launch_leases("vector bind", leases.into_iter(), |stream| {
+        // SAFETY: the leased buffers have the same layout as the host mirror.
+        unsafe { launch_compact_port_pingpong_bind(&args, stream) }
+    })?;
+    assert_eq!(fault.to_host()?, [0]);
+    assert_eq!(b.to_host()?, expected);
+    assert_eq!(data.to_host()?, state);
     Ok(())
 }

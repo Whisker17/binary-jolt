@@ -12,19 +12,14 @@ fn canonical_catalogue_rejects_field_mutations() {
     {
         let original = row.fields();
         let mask = original.configuration.mask();
-        // Overlaps in the exported domains: the benchmark extends nine fixture
-        // configurations, and Union extends the mask-25 advice fixture.
-        let listed = (name, mask) != ("advice-fixture", 0);
-        assert_eq!(
+        assert!(
             TEST_CONTINUATIONS.admit(&row.encode()).is_ok(),
-            listed,
             "{name} {mask}"
         );
-        let extended = name == "fixture" && matches!(mask, 0 | 1 | 3 | 12 | 13 | 17 | 19 | 25 | 31);
         let exact = matches!(
             name,
             "continuation-advice-benchmark" | "scoped-eth-block" | "node"
-        );
+        ) || (name == "advice-fixture" && original.configuration.xbigint());
         let node = name == "node";
         if matches!(name, "scoped-eth-block" | "node" | "fixture") {
             let mutations: [fn(&mut StatementCaps); 5] = [
@@ -73,42 +68,34 @@ fn canonical_catalogue_rejects_field_mutations() {
                 );
             };
             type Mask = fn(&mut SizeMasks) -> &mut u64;
-            let masks: [(Mask, u32); 6] = [
-                (
-                    |m| &mut m.trace_bits,
-                    if extended || (name, mask) == ("advice-fixture", 25) {
-                        26
-                    } else {
-                        0
-                    },
-                ),
-                (
-                    |m| &mut m.ram_bits,
-                    if extended && mask == 19 { 26 } else { 0 },
-                ),
-                (|m| &mut m.bytecode_bits, 0),
-                (
-                    |m| &mut m.image_bits,
-                    if extended && mask == 19 { 22 } else { 0 },
-                ),
-                (|m| &mut m.static_row_bits, 0),
-                (|m| &mut m.committed_row_bits, if extended { 32 } else { 0 }),
+            let masks: [Mask; 6] = [
+                |m| &mut m.trace_bits,
+                |m| &mut m.ram_bits,
+                |m| &mut m.bytecode_bits,
+                |m| &mut m.image_bits,
+                |m| &mut m.static_row_bits,
+                |m| &mut m.committed_row_bits,
             ];
-            for (field, expansion) in masks {
+            for field in masks {
                 for bit in 0..u64::BITS {
                     let mut changed = original.clone();
                     let before = *field(&mut changed.sizes);
                     *field(&mut changed.sizes) ^= 1 << bit;
-                    let accepted = if before & (1 << bit) == 0 {
-                        bit >= before.bit_width() && bit <= expansion
+                    // The node also fits the general Xbigint advice cell.
+                    let covered = if node {
+                        let mut general = rows::general_sizes(original.configuration);
+                        *field(&mut general)
                     } else {
-                        let trace = changed.sizes.trace_bits != original.sizes.trace_bits;
-                        let committed =
-                            changed.sizes.committed_row_bits != original.sizes.committed_row_bits;
-                        let breaks_native_limit = !original.configuration.m()
-                            && (trace && bit == 1 || committed && bit == before.ilog2());
-                        listed && !(breaks_native_limit || exact && trace && bit == before.ilog2())
+                        before
                     };
+                    let in_domain = covered & (1 << bit) != 0;
+                    let trace = changed.sizes.trace_bits != original.sizes.trace_bits;
+                    let committed =
+                        changed.sizes.committed_row_bits != original.sizes.committed_row_bits;
+                    let breaks_native_limit = !original.configuration.m()
+                        && (trace && bit == 1 || committed && bit == before.ilog2());
+                    let loses_exact_route = exact && trace && bit >= before.ilog2();
+                    let accepted = in_domain && !(breaks_native_limit || loses_exact_route);
                     check(changed, accepted);
                 }
             }
@@ -117,36 +104,27 @@ fn canonical_catalogue_rejects_field_mutations() {
                 mutate(&mut changed);
                 check(changed, accepted);
             };
-            change(|f| f.native_policy.digit_width_max -= 1, listed);
-            change(|f| f.native_policy.digit_count_max -= 1, listed);
+            change(|f| f.native_policy.digit_width_max -= 1, true);
+            change(|f| f.native_policy.digit_count_max -= 1, true);
             change(|f| f.native_policy.digit_width_max += 1, false);
             change(|f| f.native_policy.digit_count_max += 1, false);
             change(|f| f.native_policy.native_sheets_max <<= 1, false);
-            change(|f| f.caps.tiles -= 1, listed);
-            change(|f| f.caps.expanded_coefficients -= 1, listed);
-            change(|f| f.caps.pointer_read_entries -= 1, listed);
+            change(|f| f.caps.tiles -= 1, true);
+            change(|f| f.caps.expanded_coefficients -= 1, true);
+            change(|f| f.caps.pointer_read_entries -= 1, true);
             change(|f| f.caps.tiles += 1, false);
             change(|f| f.caps.expanded_coefficients += 1, false);
             change(|f| f.caps.pointer_read_entries += 1, false);
-            change(|f| f.statement_caps.chunk_count_max -= 1, listed && !node);
-            change(|f| f.statement_caps.advice_bytes_max -= 1, listed);
-            change(|f| f.statement_caps.public_io_words_max -= 1, listed);
-            change(|f| f.statement_caps.snapshot_bits_max -= 1, listed);
-            change(|f| f.statement_caps.chunk_count_max += 1, false);
-            change(|f| f.statement_caps.advice_bytes_max += 1, false);
+            change(|f| f.statement_caps.chunk_count_max -= 1, !node);
+            change(|f| f.statement_caps.advice_bytes_max -= 1, true);
+            change(|f| f.statement_caps.public_io_words_max -= 1, true);
+            change(|f| f.statement_caps.snapshot_bits_max -= 1, true);
+            change(|f| f.statement_caps.chunk_count_max += 1, node);
+            change(|f| f.statement_caps.advice_bytes_max += 1, node);
             change(|f| f.statement_caps.public_io_words_max += 1, false);
             change(|f| f.statement_caps.snapshot_bits_max += 1, false);
-            change(
-                |f| f.program_modes ^= 3,
-                matches!(
-                    name,
-                    "fixture" | "benchmark" | "integer-continuation-benchmark"
-                ),
-            );
-            change(
-                |f| f.hash_suite ^= 3,
-                listed && !matches!(name, "continuation-advice-benchmark" | "node"),
-            );
+            change(|f| f.program_modes ^= 3, name == "fixture");
+            change(|f| f.hash_suite ^= 3, true);
             change(|f| f.parameter_set += 1, false);
             change(|f| f.commitment_backend += 1, false);
             change(
@@ -421,10 +399,11 @@ fn every_encoded_field_binds_the_digest() {
     let block = rows::scoped_eth_block(Configuration::ALL_ON.with(Addon::Xbigint)).unwrap();
     let mut fields = block.fields().clone();
     fields.continuation_scope = ContinuationScope::SingleOnly;
+    let single = Admission::admit(TEST_CONTINUATIONS, &fields.encode()).unwrap();
     assert_ne!(fields.digest(), block.digest());
     assert_eq!(
-        TEST_CONTINUATIONS.admit(&fields.encode()),
-        Err(AdmissionError::RouteUndefined)
+        single.resolve_row(&block.digest()),
+        Err(DomainError::NotAdmitted)
     );
 }
 

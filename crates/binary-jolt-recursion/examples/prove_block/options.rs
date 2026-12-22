@@ -74,8 +74,7 @@ pub struct Args {
     pub retain_scout: bool,
     #[arg(long, value_parser = clap::value_parser!(u8).range(1..=i64::from(LOG_T_MAX)))]
     pub log_t: Option<u8>,
-    /// Both rows admit chunks with the continuation opt-in; the benchmark row also has no
-    /// certified continuation profile.
+    /// Both rows have certified continuation profiles.
     #[arg(long, value_enum, default_value = "benchmark")]
     pub row: Row,
     #[arg(long, value_parser = clap::value_parser!(u32).range(2..=256))]

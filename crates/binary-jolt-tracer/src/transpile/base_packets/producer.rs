@@ -7,7 +7,7 @@ use binary_jolt_isa::DecodeMode;
 use common::protected_words::ProtectedWords;
 use jolt_program::execution::{TraceInputs, TraceOutput};
 
-use crate::BinaryJoltProgram;
+use crate::{source_trace::SourceProgram, BinaryJoltProgram};
 
 use super::super::{TranspileError, TranspiledProgram};
 use super::{execution::NativeBaseExecution, NativeBasePacket, NativeBasePlan};
@@ -20,6 +20,10 @@ pub struct NativeBaseProgram<'a> {
 }
 
 impl<'a> NativeBaseProgram<'a> {
+    pub(in crate::transpile) fn source(&self) -> &SourceProgram {
+        &self.native.program
+    }
+
     pub fn compile(
         program: &BinaryJoltProgram,
         mode: DecodeMode,

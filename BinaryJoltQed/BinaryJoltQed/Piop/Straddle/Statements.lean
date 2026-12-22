@@ -413,8 +413,7 @@ def ComparisonPathErrorLe : Prop :=
 /-- **The comparison replay preserves earlier reports and appends the supplied target.**
 The verifier consumes the lane and record coordinates, then the coefficient. The executable
 helper absorbs the target before the next draw. `runReplay` erases absorption events, so this
-refinement leaves their transcript order unchecked.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamReadPorts::draw_comparisons` at `9780f8d31a` -/
+refinement leaves their transcript order unchecked. -/
 def ComparisonReplayRefines : Prop :=
   ∀ (config : PortConfig) (port : config.Port) (previous : ComparisonPrefix config port.val)
     (data : config.Oracle.Data) (target : F128) (drawn : List F128)
@@ -630,8 +629,7 @@ def ProtectionOutputFeedsFolds : Prop :=
 
 /-- **A comparison leaves two claims about the target that the prover sent.** The read side equals
 the target exactly when the port discrepancy vanishes. The record side must still equal that
-same target, even when the discrepancy is zero.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamReadPorts::draw_comparisons` at `9780f8d31a` -/
+same target, even when the discrepancy is zero. -/
 def ComparisonOutputFeedsFolds : Prop :=
   ∀ {plan : Occupancy} {logK logT : ℕ} {recordBits : Family → ℕ}
     (trace : PortTrace plan logK logT recordBits) (protectedWords : List (ℕ × ℕ))

@@ -134,54 +134,28 @@ impl FqSites {
     /// `128 - g >= 127 - r - bitlen(c)`, and `L`, `U` are multiples of `2^(125-r)`. The sum is
     /// therefore exact over the integers in units of `2^e`.
     pub(super) fn expected_work(self, r: u8, eighths: u8) -> Result<Ratio, PlanError> {
-        let width = self
-            .sites()
-            .iter()
-            .map(|&(c, _)| c.bit_width())
-            .max()
-            .unwrap_or(0);
-        let unit = 127 - u32::from(r) - width.max(2);
-        let high = 1u128 << (128 - u32::from(r) - unit);
+        let width = self.joint.bit_width().max(2);
+        let high = 1u128 << (1 + width);
         let low = high / 8 * u128::from(eighths);
-        // Below `2^unit` the threshold is at most L (see above), so it reads as zero; past
-        // 128 bits it exceeds U, so it saturates.
-        let threshold = |c: u64, g: u32| -> u128 {
-            (128 - unit).checked_sub(g).map_or(0, |shift| {
-                shl_exact(u128::from(c), shift).unwrap_or(u128::MAX)
-            })
+        // At g = r + bitlen(c), the threshold t lies in [U/2,U).
+        // Each extra bit doubles work below its threshold. Only t and
+        // t/2 can contribute because t/4 < U/4 <= L.
+        let site = |c: u64| {
+            if c == 0 {
+                return Ok(high - low);
+            }
+            let t = u128::from(c) << (1 + width - c.bit_width());
+            let units = high - low + t.saturating_sub(low) + 2 * (t / 2).saturating_sub(low);
+            shl_exact(units, u32::from(r) + c.bit_width()).ok_or(PlanError::Overflow)
         };
-        let mut total = 0u128;
-        let two_rounds = u128::from(self.outer_rounds) + u128::from(self.inner_rounds);
-        for (c, count) in [(self.joint, 1u128), (1, 1u128), (2, two_rounds)] {
-            if count == 0 {
-                continue;
-            }
-            let mut site = 0u128;
-            let mut top = high;
-            // For c > 0 and g < r + bitlen(c), threshold(c, g) >= high, so (a, b) is empty.
-            let g_start = if c == 0 {
-                0
-            } else {
-                u32::from(r) + c.bit_width()
-            };
-            for g in g_start..=128u32 {
-                let bound = threshold(c, g);
-                let (a, b) = (low.max(bound), high.min(top));
-                if b > a {
-                    site = shl_exact(b - a, g)
-                        .and_then(|x| site.checked_add(x))
-                        .ok_or(PlanError::Overflow)?;
-                }
-                if bound <= low {
-                    break;
-                }
-                top = bound;
-            }
-            total = site
-                .checked_mul(count)
-                .and_then(|x| total.checked_add(x))
-                .ok_or(PlanError::Overflow)?;
-        }
+        let rounds = u128::from(self.outer_rounds) + u128::from(self.inner_rounds);
+        let joint = site(self.joint)?;
+        let lambda = site(1)?;
+        let total = site(2)?
+            .checked_mul(rounds)
+            .and_then(|work| work.checked_add(joint))
+            .and_then(|work| work.checked_add(lambda))
+            .ok_or(PlanError::Overflow)?;
         Ratio::new(total, high - low)
     }
 }
@@ -411,9 +385,14 @@ fn below_defect(defect_bits: u32, low_shift: u8, eighths: u8, k: u32) -> bool {
 /// Largest count of primes at least L whose product can be below the defect bound.
 fn bad_prime_count(defect_bits: u32, r: u8, eighths: u8) -> Result<u32, PlanError> {
     let low_shift = 125u8.checked_sub(r).ok_or(PlanError::Overflow)?;
-    let bound_bits = low_shift.checked_ilog2().ok_or(PlanError::Overflow)?;
-    let mut high = defect_bits >> bound_bits;
-    let mut low = 0;
+    // 2^floor <= L < 2^(floor+1). The lower endpoint is strict,
+    // so a product equal to the defect bound never counts.
+    let floor = u32::from(low_shift) + eighths.checked_ilog2().ok_or(PlanError::Overflow)?;
+    let mut high = defect_bits
+        .saturating_sub(1)
+        .checked_div(floor)
+        .ok_or(PlanError::Overflow)?;
+    let mut low = defect_bits / (floor + 1);
     while low < high {
         let mid = low + (high - low).div_ceil(2);
         if below_defect(defect_bits, low_shift, eighths, mid) {
@@ -440,7 +419,11 @@ pub(super) fn projection_grind(
         return Ok(0);
     }
     let bad = u128::from(bad);
-    (0..=128u8)
+    // For any smaller g, the shifted count has more bits than the entire
+    // prime count, even before subtracting the composite allowance.
+    let first = 128 + bad.bit_width() - prime_count_floor.bit_width();
+    let first = u8::try_from(first).map_err(|_| PlanError::Overflow)?;
+    (first..=128u8)
         .find(|&g| {
             let composite = ceil_shift(prime_count_floor, u32::from(g));
             let available = prime_count_floor - composite;

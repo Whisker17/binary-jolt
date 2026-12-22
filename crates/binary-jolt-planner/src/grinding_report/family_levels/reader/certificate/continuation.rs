@@ -18,7 +18,6 @@ use binary_jolt_verifier::{
     program::ProgramMode,
     snapshot::SnapshotIdentity,
     test_utils::snapshot_inventory::snapshot_inventory,
-    whir::params::DEFAULT_SET_ID,
 };
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -40,16 +39,37 @@ struct Candidate {
     mode: ProgramMode,
     set: u16,
     route: Route,
-    suites: &'static [HashSuite],
+    suites: Vec<HashSuite>,
 }
 
-const CANDIDATES: &[Candidate] = &[Candidate {
-    mask: 63,
-    mode: ProgramMode::Committed,
-    set: DEFAULT_SET_ID as u16,
-    route: Route::AdvisedChunks,
-    suites: &[HashSuite::Sha3_256, HashSuite::Keccak256],
-}];
+/// Every advised continuation row of the catalogue, with the suites that carry it.
+fn candidates() -> CertificateResult<Vec<Candidate>> {
+    let mut listed = BTreeMap::<(u16, u16), Vec<HashSuite>>::new();
+    for suite in HashSuite::ALL {
+        for (_, row) in rows::catalogue_for_suite(suite.id())? {
+            let fields = row.fields();
+            if row.route() == Some(Route::AdvisedChunks) && row.permits_chunk_roles() {
+                if fields.program_modes != 1 << ProgramMode::Committed as u8 {
+                    return Err("advised continuation row outside committed mode".into());
+                }
+                listed
+                    .entry((fields.configuration.mask(), fields.parameter_set))
+                    .or_default()
+                    .push(suite);
+            }
+        }
+    }
+    Ok(listed
+        .into_iter()
+        .map(|((mask, set), suites)| Candidate {
+            mask,
+            mode: ProgramMode::Committed,
+            set,
+            route: Route::AdvisedChunks,
+            suites,
+        })
+        .collect())
+}
 
 fn scaled(value: &Dyadic) -> String {
     value.ceil_scaled(BOUND_PRECISION).to_string()
@@ -210,13 +230,13 @@ pub(crate) static CERTIFIED_PROFILES: &[ContinuationProfile] = &[
     let mut index = String::new();
     let mut domains = BTreeMap::new();
     let mut offset = 0;
-    for &Candidate {
+    for Candidate {
         mask,
         mode,
         set,
         route,
         suites,
-    } in CANDIDATES
+    } in candidates()?
     {
         if suites.is_empty() {
             return Err("empty continuation suite set".into());

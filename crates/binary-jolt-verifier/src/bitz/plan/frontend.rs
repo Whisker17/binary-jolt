@@ -3,64 +3,20 @@
 //! verifier itself uses. The bigint fixture prices its aligned limb forms. Legacy bigint
 //! projections retain their stand-in cost.
 
-use std::sync::OnceLock;
-
 use crate::bitz::piop::{constant_forms, ClassKind, RectanglePlan};
 use binary_jolt_arith::family::capacity::{spans, tile_charge};
-use binary_jolt_arith::integer::bigint::BigintClass;
 
-use super::catalog::{IntegerClass, BIGINT_CLASSES};
+use super::catalog::IntegerClass;
 use super::layout::{Layout, Present};
 use super::{Part, PlanError};
 
 /// The highest dyadic block of a bigint rectangle: its 64-bit limbs.
 const BIGINT_HEIGHT: usize = 6;
-/// Slot 0 caches `Part::Whole`; slots `1..BIGINT_PART_SLOTS` cache `Part::Bit(0..12)`.
-const BIGINT_PART_SLOTS: usize = 13;
-
 /// One rectangle's `D_k(r)` products and highest block.
 #[derive(Clone, Copy)]
 struct Cost {
     multiplications: u64,
     height: usize,
-}
-
-#[derive(Clone, Copy)]
-struct CachedPlanCost {
-    log_width: usize,
-    cost: Cost,
-}
-
-static BIGINT_PLAN_COSTS: [[OnceLock<Option<CachedPlanCost>>; BIGINT_PART_SLOTS]; BIGINT_CLASSES] =
-    [const { [const { OnceLock::new() }; BIGINT_PART_SLOTS] }; BIGINT_CLASSES];
-
-fn bigint_part_slot(part: Part) -> Option<usize> {
-    match part {
-        Part::Whole => Some(0),
-        Part::Bit(bit) if usize::from(bit) + 1 < BIGINT_PART_SLOTS => Some(1 + usize::from(bit)),
-        Part::Bit(_) => None,
-    }
-}
-
-fn bigint_plan_cost(class: &'static BigintClass, part: Part) -> Option<CachedPlanCost> {
-    let compute = || {
-        let plan = RectanglePlan::of_part(ClassKind::Bigint(class), part)?;
-        Some(CachedPlanCost {
-            log_width: plan.log_width(),
-            cost: Cost {
-                multiplications: plan.multiplications() as u64,
-                height: plan.max_height(),
-            },
-        })
-    };
-    let Some(slot) = bigint_part_slot(part).and_then(|s| {
-        BIGINT_PLAN_COSTS
-            .get(usize::from(class.flavour().index()))?
-            .get(s)
-    }) else {
-        return compute();
-    };
-    *slot.get_or_init(compute)
 }
 
 impl Cost {
@@ -146,11 +102,7 @@ pub(super) fn multiplications(
             continue;
         }
         let cost = match class_kind(p) {
-            Some(ClassKind::Bigint(class)) => bigint_plan_cost(class, rectangle.part)
-                .filter(|cached| cached.log_width == log_width)
-                .map(|cached| cached.cost)
-                .ok_or(PlanError::Catalog(rectangle.class))?,
-            Some(kind @ ClassKind::M(_)) => {
+            Some(kind) => {
                 let plan = RectanglePlan::of_part(kind, rectangle.part)
                     .filter(|plan| plan.log_width() == log_width)
                     .ok_or(PlanError::Catalog(rectangle.class))?;

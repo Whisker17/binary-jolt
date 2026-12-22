@@ -103,8 +103,7 @@ abbrev linkDrawProtocolSpec (config : PortConfig) : OracleProtocolSpec :=
   OracleProtocolSpec.challenge (LinkVector config) (openingsProtocolSpec (config.Port → F128))
 
 /-- A comparison draws one vector $(\rho,\beta)$ and receives the prover's target before the
-next family draws.
-`crates/binary-jolt-verifier/src/stages/memory/read/ports.rs::RamReadPorts::draw_comparisons` at `9780f8d31a` -/
+next family draws. -/
 abbrev comparisonProtocolSpec (recordBits : ℕ) : OracleProtocolSpec :=
   FreeM.append (challengeProtocolSpec (ComparisonVector recordBits)) fun _ =>
     openingsProtocolSpec F128

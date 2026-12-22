@@ -1,5 +1,6 @@
 import hashlib
 import json
+import lzma
 import os
 from pathlib import Path
 import signal
@@ -12,8 +13,8 @@ import unittest
 from unittest.mock import patch
 
 from scripts.binary_jolt_regen import (
-    Input, Manifest, _relative_on_fs, _run_locked, _signal_group, bootstrap_cpu, copy_checkout,
-    cpu_commands, stage_inputs,
+    MANIFEST, SHAPE_ARCHIVE, SHAPE_GUEST, SHAPE_PLAN, Input, Manifest, _relative_on_fs,
+    _run_locked, _signal_group, bootstrap_cpu, copy_checkout, cpu_commands, stage_inputs,
 )
 
 
@@ -75,6 +76,47 @@ class ManifestTests(unittest.TestCase):
             self.read([artifact("old.bin", "frozen", "frozen: ")])
 
 
+class ShapeInputTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.checkout = Path(__file__).resolve().parents[2]
+        self.manifest = Manifest.read(self.checkout / MANIFEST)
+
+    def stage(self, inputs=None):
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        return stage_inputs(self.root, self.manifest, "cpu", inputs, scratch)
+
+    # keep: (a) CPU stages the pinned fixtures only when no override exists.
+    def test_cpu_defaults_and_overrides(self):
+        (self.root / "scripts").symlink_to(self.checkout / "scripts")
+        inputs = self.stage()
+        self.assertEqual((inputs / SHAPE_GUEST).stat().st_size, 34_174_472)
+        self.assertFalse((self.root / "shape-inputs").exists())
+        (self.root / "shape-inputs").mkdir()
+        with self.assertRaises(FileNotFoundError):
+            self.stage()
+        self.assertEqual(self.stage(inputs), inputs)
+        (inputs / SHAPE_PLAN).write_bytes(b"wrong")
+        with self.assertRaisesRegex(ValueError, "expected SHA-256"):
+            self.stage(inputs)
+
+    # keep: (b) Missing, malformed, oversized and unpinned bundled inputs fail before generation.
+    def test_cpu_bad_fixtures(self):
+        fixtures = self.root / "scripts/fixtures"
+        (fixtures / "shape-inputs").mkdir(parents=True)
+        (fixtures / SHAPE_PLAN).symlink_to(self.checkout / "scripts/fixtures" / SHAPE_PLAN)
+        with self.assertRaises(FileNotFoundError):
+            self.stage()
+        with patch("scripts.binary_jolt_regen.SHAPE_GUEST_BYTES", 4):
+            fake = lzma.compress(b"fake")
+            for data, error in [(fake[:-1], "truncated"), (fake + b"x", "trailing"),
+                                (b"invalid data", "invalid XZ"),
+                                (lzma.compress(b"large"), "exceeds"), (fake, "expected SHA-256")]:
+                (fixtures / SHAPE_ARCHIVE).write_bytes(data)
+                with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                    self.stage()
+
+
 class CheckoutTests(unittest.TestCase):
     # keep: (b) Guest-only runs can recover the pinned SDK without overriding supplied inputs.
     def test_guest_sdk_from_git(self):
@@ -128,7 +170,8 @@ class CheckoutTests(unittest.TestCase):
         manifest = Manifest.read(Path(__file__).resolve().parents[2] / "scripts/binary-jolt-epoch-artifacts.json")
         for glob, expected in [("*transcript_policy.json", ["transcript"]),
                                ("*", ["mul", "continuations", "bitz", "family", "transcript",
-                                      "digest", "routes", "decode", "shapes", "catalogue"])]:
+                                      "registration", "digest", "routes", "decode", "shapes",
+                                      "catalogue"])]:
             env = {}
             commands = dict.fromkeys(a.generator for a in manifest.select("cpu", glob))
             script, = cpu_commands(commands, env, Path("scratch"))
